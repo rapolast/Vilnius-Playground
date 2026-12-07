@@ -31,7 +31,7 @@ ENV_PASTATAI = "BNE_PASTATAI_DIR"
 ENV_I3S = "BNE_FACADE_I3S_DIR"
 ENV_TEXCONV = "BNE_TEXCONV_EXE"
 
-CACHE_VERSION = 5
+CACHE_VERSION = 6
 MAX_VERTS_PART = 58000
 MAX_PARTS = 4
 FLOOR_H_M = 2.9
@@ -556,10 +556,10 @@ def _assemble_and_save(bld_geoms, placed, atlas_size, mat_name, x0, y0, c_npz=No
 
     for P, tris, cls, baked_patches in bld_geoms:
         tri_to_patch = {}
-        for p_id, p in baked_patches:
-            if p_id in placed:
-                for ti in p["tris"]:
-                    tri_to_patch[int(ti)] = (p_id, p)
+        placed_bld = [(p_id, p) for p_id, p in baked_patches if p_id in placed]
+        for p_id, p in placed_bld:
+            for ti in p["tris"]:
+                tri_to_patch[int(ti)] = (p_id, p)
 
         v0, v1, v2 = P[tris[:, 0]], P[tris[:, 1]], P[tris[:, 2]]
         fn = np.cross(v1 - v0, v2 - v0)
@@ -573,8 +573,14 @@ def _assemble_and_save(bld_geoms, placed, atlas_size, mat_name, x0, y0, c_npz=No
 
         for ti in range(len(tris)):
             pts = P[tris[ti]]
-            if ti in tri_to_patch:
-                p_id, p = tri_to_patch[ti]
+            if placed_bld:
+                # Commit entire building to 3d.vilnius photomesh (never mix Tier-1 & Tier-2 on one building)
+                if ti in tri_to_patch:
+                    p_id, p = tri_to_patch[ti]
+                else:
+                    is_r = fn[ti, 2] > 0.3
+                    same_kind = [pp for pp in placed_bld if pp[1]["is_roof"] == is_r] or placed_bld
+                    p_id, p = max(same_kind, key=lambda pp: float(np.dot(pp[1]["n"], fn[ti])))
                 ax, ay, pw, ph = placed[p_id]
                 u_l = np.clip((pts @ p["u_ax"] - p["u_min"]) / p["w_m"], 0.0, 1.0)
                 v_l = np.clip((p["v_min"] + p["h_m"] - (pts @ p["v_ax"])) / p["h_m"], 0.0, 1.0)
@@ -661,8 +667,9 @@ def _bake_tier2_for_tile(state, frame, x0, y0, la_corners, lo_corners, bld_raw, 
                     pw = int(np.clip(round(p["w_m"] * p["px_per_m"]), 16, 256))
                     ph = int(np.clip(round(p["h_m"] * p["px_per_m"]), 16, 256))
                     rgb, cov = _bake_patch(p, i3s_chunks, pw, ph)
-                    if rgb is not None and cov >= 0.45:
-                        hit_a += p["area"]
+                    if rgb is not None:
+                        if cov >= 0.45:
+                            hit_a += p["area"]
                         cand.append((p, rgb, pw, ph))
                 if tot_a > 0.0 and (hit_a / tot_a) >= 0.75:
                     for p, rgb, pw, ph in cand:
