@@ -3,6 +3,7 @@
 Zero Blender required (<600 MB RAM). Makes in-game loading instant (~7 ms per tile).
 """
 import argparse
+import concurrent.futures
 import math
 import os
 import sys
@@ -63,6 +64,7 @@ def main():
     ap.add_argument("--west", type=float, default=25.268)
     ap.add_argument("--north", type=float, default=54.696)
     ap.add_argument("--east", type=float, default=25.298)
+    ap.add_argument("--workers", type=int, default=4, help="Parallel worker threads (default 4)")
     args = ap.parse_args()
 
     st = pastataibld._get_state()
@@ -72,20 +74,27 @@ def main():
     tx0, ty1 = geotiles.tile_of(args.south, args.west, 17)
     tx1, ty0 = geotiles.tile_of(args.north, args.east, 17)
     tiles = [(tx, ty) for tx in range(min(tx0, tx1), max(tx0, tx1) + 1) for ty in range(min(ty0, ty1), max(ty0, ty1) + 1)]
-    print(f"Pre-warming {len(tiles)} geotiles in Central Vilnius ({args.south}..{args.north}, {args.west}..{args.east})...")
+    print(f"Pre-warming {len(tiles)} geotiles in Central Vilnius ({args.south}..{args.north}, {args.west}..{args.east}, workers={args.workers})...")
 
     frame = geodesy.EnuFrame(54.6858, 25.2877, 0.0)
     ground = make_terrarium_ground(os.path.join(ROOT, "data", "lithuania", "terrarium"))
     t0 = time.perf_counter()
     built = 0
+    done = 0
     with tempfile.TemporaryDirectory() as td:
-        for i, (tx, ty) in enumerate(tiles, 1):
+        def _one(tx_ty):
+            tx, ty = tx_ty
             box = geotiles.geobox(tx, ty)
-            m, f = pastataibld.build_tile(frame, box, None, ground, None, td, "/levels/beamng_earth/art/shapes/session", sync_bake=True)
-            if m:
-                built += 1
-            if i % 10 == 0 or i == len(tiles):
-                print(f"  [{i}/{len(tiles)}] built={built} elapsed={time.perf_counter() - t0:.1f}s", flush=True)
+            m, _ = pastataibld.build_tile(frame, box, None, ground, None, td, "/levels/beamng_earth/art/shapes/session", sync_bake=True)
+            return bool(m)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            for ok in pool.map(_one, tiles):
+                done += 1
+                if ok:
+                    built += 1
+                if done % 10 == 0 or done == len(tiles):
+                    print(f"  [{done}/{len(tiles)}] built={built} elapsed={time.perf_counter() - t0:.1f}s", flush=True)
     print(f"Done! {built} building tiles cached in cache/facades_stream/ in {time.perf_counter() - t0:.1f}s.")
 
 
