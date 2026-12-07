@@ -762,6 +762,26 @@ def _get_static_chunk_boxes():
     return boxes
 
 
+def is_static_tile(frame, tx, ty):
+    """Return True if BNE_VILNIUS_LOD2_STATIC=1 and tile (tx, ty) overlaps an active static chunk."""
+    if os.environ.get("BNE_VILNIUS_LOD2_STATIC", "0").strip() != "1":
+        return False
+    import roads
+    import vilnius_classifier as vc
+    x0, y0, x1, y1 = roads.tile_bbox(tx, ty)
+    la_corners, lo_corners, _ = frame.enu_to_geodetic(
+        np.array([x0, x1, x0, x1]), np.array([y0, y0, y1, y1]), np.zeros(4)
+    )
+    lx0, ly0 = vc.latlon_to_local_m(float(la_corners.min()), float(lo_corners.min()))
+    lx1, ly1 = vc.latlon_to_local_m(float(la_corners.max()), float(lo_corners.max()))
+    t_minx, t_maxx = min(lx0, lx1), max(lx0, lx1)
+    t_miny, t_maxy = min(ly0, ly1), max(ly0, ly1)
+    for sx0, sy0, sx1, sy1 in _get_static_chunk_boxes():
+        if t_maxx > sx0 and t_minx < sx1 and t_maxy > sy0 and t_miny < sy1:
+            return True
+    return False
+
+
 def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, sync_bake=None):
     """Build real-time 2-tier Pastatai_3D LoD2/LoD3 meshes for road tile (tx, ty).
     On cold tiles (sync_bake=False), returns instant Tier-1 PBR geometry (<50 ms) so earthd never stalls,

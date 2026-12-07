@@ -7121,7 +7121,9 @@ def road_tile(
     bld_faces = None
     if out_dir and vfs_dir:
         import pastataibld
-        if pastataibld.enabled():
+        if pastataibld.is_static_tile(frame, tx, ty):
+            meshes = []
+        elif pastataibld.enabled():
             p_meshes, p_faces = pastataibld.build_tile(
                 frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=os.path.dirname(out_dir)
             )
