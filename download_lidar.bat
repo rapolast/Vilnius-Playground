@@ -22,6 +22,7 @@ echo Options:
 echo   - Enter numbers separated by spaces (e.g. 1 3 5) or ranges (e.g. 1-4)
 echo   - Or enter sheet IDs directly (e.g. 77/32 75/31)
 echo   - Or type ALL to download all remaining sheets
+echo   - Or type C to convert any already-downloaded local sheets in raw\
 echo   - Or type Q to quit
 echo.
 set "PICK="
@@ -33,6 +34,21 @@ if /i "%PICK%"=="ALL" (
   echo.
   echo Downloading and converting ALL remaining LiDAR sheets...
   "%PYTHON%" "%SCRIPT%" --all
+  echo.
+  pause
+  goto menu
+)
+
+if /i "%PICK%"=="C" (
+  set "LOCAL_SHEETS="
+  for /f "usebackq delims=" %%S in (`venv\Scripts\python.exe scripts\select_lidar.py --resolve-local`) do set "LOCAL_SHEETS=%%S"
+  echo.
+  if "!LOCAL_SHEETS!"=="" (
+    echo All already-downloaded local sheets in raw\ are already converted!
+  ) else (
+    echo Converting local unconverted sheets: !LOCAL_SHEETS!
+    "%PYTHON%" "%SCRIPT%" --sheets !LOCAL_SHEETS!
+  )
   echo.
   pause
   goto menu

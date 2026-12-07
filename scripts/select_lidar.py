@@ -34,6 +34,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--resolve", nargs="*")
+    ap.add_argument("--resolve-local", action="store_true")
     args = ap.parse_args()
 
     rows, done, in_parts, remaining = load_status()
@@ -69,6 +70,22 @@ def main():
             if norm in valid_ids:
                 out.append(norm)
         print(" ".join(dict.fromkeys(out)))
+        return
+
+    if args.resolve_local:
+        raw_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "lithuania", "raw")
+        converted = done | in_parts
+        pending_ids = {r["index"].replace("/", "_") for r in rows if r["index"] not in converted}
+        found = set()
+        if os.path.isdir(raw_dir):
+            for cur, _, files in os.walk(raw_dir):
+                for fn in files:
+                    if not fn.lower().endswith((".zip", ".laz")):
+                        continue
+                    for sid in pending_ids:
+                        if sid in fn:
+                            found.add(sid.replace("_", "/"))
+        print(" ".join(sorted(found)))
 
 
 if __name__ == "__main__":

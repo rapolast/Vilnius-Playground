@@ -13,7 +13,10 @@ Detailed runbooks, invariants, and verification commands live in `BeamNG.Earth/.
 4. `vilnius-mod-sync-and-guardrails/SKILL.md` — Never run `install.py`, always sync Lua to both repo and unpacked mod, keep `data/lithuania/{raw,terrarium,terrarium_parts}` strictly read-only, `download_lidar.bat`, `50 GB` cache, and VVT `LTBUS*` traffic zones.
 
 ## Current Active Setup
+- **GitHub Fork:** `rapolast/Vilnius-Playground` (default branch: `vilnius-playground`).
+- **All-in-one menu:** `vilnius_manager.bat` (launch server, pre-warm cache, download LiDAR, or run offline builder).
 - **Launch game server:** `run_vilnius.bat` (`BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=0`, `--cache-cap 50`, `BNE_REVISIT_MB=20000`, `--deshadow off`).
-- **Building data:** `data/lithuania/pastatai_3d/` (7,920 existing LoD2/LoD3 buildings, zero `Vizija_3D`/under-construction) + `data/lithuania/i3s_vilnius/manifest.json` (9,819 `Vilnius_mesh_2022` `L-1` nodes fetched on-demand).
+- **Pre-warm Central Vilnius cache:** `scripts/prewarm_vilnius_stream.py` (`--workers 4`).
+- **Building data:** `data/lithuania/pastatai_3d/` (7,920 existing LoD2/LoD3 buildings, zero `Vizija_3D`/under-construction, with lazy `.obj.npz` binary sidecars) + `data/lithuania/i3s_vilnius/manifest.json` (9,819 `Vilnius_mesh_2022` `L-1` nodes fetched on-demand).
 - **LiDAR 1 m DTM:** `data/lithuania/terrarium/` (12/23 sheets merged; run `download_lidar.bat` to selectively fetch remaining sheets).
 - **Offline static builder (optional):** `vilnius_builder.bat` (`scripts/vilnius_batch_pipeline.py`). To switch from live streaming to static `.dae` chunks, set `"stream_mode": false` in `chunks_manifest.json` and `BNE_VILNIUS_LOD2_STATIC=1`, `BNE_VILNIUS_STREAM=0` in `run_vilnius.bat`.

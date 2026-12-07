@@ -12,7 +12,7 @@ description: >-
 Streams real Vilnius LoD2/LoD3 buildings (`Pastatai_3D`) and street-level `Vilnius_mesh_2022` photomesh textures in real time (<600 MB RAM, zero Blender) as `earthd.py` generates road tiles.
 
 ## Key Files
-- Server streamer: `BeamNG.Earth/server/pastataibld.py` (`CACHE_VERSION = 5`)
+- Server streamer: `BeamNG.Earth/server/pastataibld.py` (`CACHE_VERSION = 6`)
 - Tile hook: `BeamNG.Earth/server/buildings.py` (`road_tile`, `_exclude_vilnius_custom`)
 - Lua material & trim loader: `BeamNG.Earth/mod/beamng_earth/lua/ge/extensions/beamngEarth/bldfaces.lua` (synced to unpacked mod)
 - Static chunk overlap guard: `BeamNG.Earth/mod/beamng_earth/lua/ge/extensions/beamngEarth/vilniuslod2.lua` (`stream_mode`)
@@ -31,6 +31,8 @@ Streams real Vilnius LoD2/LoD3 buildings (`Pastatai_3D`) and street-level `Vilni
 - **No Black Missed Edges:** Pre-fill `~hit_mask` pixels with the patch's median hit color before `cv2.inpaint(..., 6, cv2.INPAINT_TELEA)`.
 - **`bldfaces.lua` v1.0 Material:** Use `createObject('Material')` with `colorMap` and standard fields only (no v1.5-only `detailNormalMap`/`detailScale` fields, which break shader binding on dynamic Lua materials).
 - **`revisit.SHAPE_RE` packing:** `bld_faces` MUST return `{mat_name: {"texture": f"{vfs_dir}/{dds_name}"}}`.
+- **No `[NO MATERIAL]` on cold Tier-1:** `roads.lua` calls `bldfaces.ensureTrimMaterials()` unconditionally before `queueGeoParts` so trim materials exist before any Tier-1 tile spawns.
+- **All-or-nothing Tier-2 per-building commitment:** Buildings in Tier-2 tiles commit 100% to `3d.vilnius` photomesh textures (no mixed default + photomesh faces on the same building), using lazy `.obj.npz` binary geometry sidecars for fast reloads.
 - **No double-drawing:** Keep `"stream_mode": true` in `chunks_manifest.json` while `BNE_VILNIUS_STREAM=1`.
 
 ## Verification

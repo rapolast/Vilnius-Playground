@@ -26,7 +26,7 @@ Builds static 250 m (Old Town) and 500 m (outer city) `.dae` + `.color.dds` chun
 2. **Landmark & Corrupt Z Fixes:**
    - Fall back to mesh `z_max - z_min` when `f_8` (`geom_height`) is `0.0` (preserves Cathedral `bld_323667` and Bell Tower `bld_245314`).
    - Clamp corrupt `z = 0.0` base vertices (`z < 10.0` or `z < z_max - f8_h - 3.0`, fixing Tilto g. `bld_347389`).
-3. **16 GB RAM Subprocess Isolation:** Always run each chunk in a fresh `subprocess.run()` (`--workers 1` default) so Blender memory is reclaimed by the OS between chunks. Track progress in `data/lithuania/build_state.json`.
+3. **16 GB RAM Subprocess Isolation:** Always run each chunk in a fresh `subprocess.run()` (`vilnius_builder.bat` defaults to `WORKERS=2` with `[W]` selector for `1–4` workers) so Blender memory is reclaimed by the OS between chunks. Track progress in `data/lithuania/build_state.json`.
 4. **Lightweight Texture & Bake Settings:**
    - Split wall (`1.5 m`) and roof (`3.0 m`) raycast passes, `max_ray_distance = 8.0 m`, `(0,0,0,0)` alpha miss-mask.
    - `cv2.INPAINT_TELEA` (radius 8, 3 px dilation) + LAB dark-outlier check, S-curve + contrast `1.18` + saturation `1.20`, `>25%` missed-ray vanilla PBR fallback.
