@@ -18,9 +18,10 @@ echo   [1] Start BeamNG.Earth Server (Vilnius Live 2-Tier Streamer, Lean RAM)
 echo   [2] Download / Update Vilnius 3D Buildings (Pastatai_3D - No API Key)
 echo   [3] Selective LiDAR 1m DTM Downloader (Geoportal.lt - No API Key)
 echo   [4] Offline LoD2 + Photomesh Batch Builder (Headless Blender Cycles)
-echo   [5] First-Time Python Setup (Create venv + Install Dependencies)
-echo   [6] Check Status ^& Prerequisites
-echo   [7] Data ^& API Setup Instructions
+echo   [5] Pre-warm Central Vilnius Cache (Instant ~7ms In-Game Loads)
+echo   [6] First-Time Python Setup (Create venv + Install Dependencies)
+echo   [7] Check Status ^& Prerequisites
+echo   [8] Data ^& API Setup Instructions
 echo   [Q] Quit
 echo.
 set "CHOICE="
@@ -29,9 +30,10 @@ if /i "%CHOICE%"=="1" goto start_server
 if /i "%CHOICE%"=="2" goto ingest_pastatai
 if /i "%CHOICE%"=="3" goto lidar_dl
 if /i "%CHOICE%"=="4" goto offline_builder
-if /i "%CHOICE%"=="5" goto py_setup
-if /i "%CHOICE%"=="6" goto check_status
-if /i "%CHOICE%"=="7" goto data_guide
+if /i "%CHOICE%"=="5" goto prewarm_cache
+if /i "%CHOICE%"=="6" goto py_setup
+if /i "%CHOICE%"=="7" goto check_status
+if /i "%CHOICE%"=="8" goto data_guide
 if /i "%CHOICE%"=="Q" goto :eof
 goto menu
 
@@ -53,6 +55,14 @@ goto menu
 
 :offline_builder
 call "%ROOT%\vilnius_builder.bat"
+goto menu
+
+:prewarm_cache
+echo.
+echo Pre-warming Central Vilnius facade textures ^& binary .npz caches (zero Blender)...
+"%PYTHON%" "%ROOT%\scripts\prewarm_vilnius_stream.py"
+echo.
+pause
 goto menu
 
 :py_setup

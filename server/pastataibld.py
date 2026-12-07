@@ -149,18 +149,42 @@ def _get_state():
 
 
 def _parse_obj_subset(obj_path, want_bids):
-    """Parse only requested buildings from one node_*.obj file."""
+    """Parse only requested buildings from one node_*.obj file, using a binary .npz sidecar when available."""
+    npz_path = obj_path + ".npz"
+    if os.path.isfile(npz_path):
+        try:
+            z = np.load(npz_path, allow_pickle=False)
+            if int(z["v"]) == 1:
+                all_v = z["verts"]
+                bids = z["bids"]
+                t_all = z["tris"]
+                f_off = z["f_off"]
+                bid_map = {str(b): i for i, b in enumerate(bids)}
+                result = {}
+                for bid in want_bids:
+                    bi = bid_map.get(bid)
+                    if bi is None:
+                        continue
+                    faces = t_all[int(f_off[bi]) : int(f_off[bi + 1])]
+                    if len(faces) == 0:
+                        continue
+                    used, inv = np.unique(faces.ravel(), return_inverse=True)
+                    result[bid] = (all_v[used], inv.reshape(-1, 3).astype(np.int64))
+                return result
+        except Exception:
+            pass
+
     all_v = []
     cur_bid = None
     cur_f = []
-    out = {}
+    all_out = {}
     with open(obj_path, "r", encoding="utf-8") as f:
         for line in f:
             if line.startswith("o "):
-                if cur_bid in want_bids and cur_f:
-                    out[cur_bid] = cur_f
+                if cur_bid is not None and cur_f:
+                    all_out[cur_bid] = cur_f
                 cur_bid = line[2:].strip()
-                cur_f = [] if cur_bid in want_bids else None
+                cur_f = []
             elif line.startswith("v "):
                 p = line.split()
                 all_v.append((float(p[1]), float(p[2]), float(p[3])))
@@ -172,16 +196,37 @@ def _parse_obj_subset(obj_path, want_bids):
                 elif len(idx) > 3:
                     for k in range(1, len(idx) - 1):
                         cur_f.append((idx[0], idx[k], idx[k + 1]))
-    if cur_bid in want_bids and cur_f:
-        out[cur_bid] = cur_f
+    if cur_bid is not None and cur_f:
+        all_out[cur_bid] = cur_f
+
+    verts_arr = np.asarray(all_v, dtype=np.float64) if all_v else np.zeros((0, 3), dtype=np.float64)
+    if all_out:
+        try:
+            bids_list = list(all_out.keys())
+            f_off = [0]
+            t_chunks = []
+            for b in bids_list:
+                arr = np.asarray(all_out[b], dtype=np.int32)
+                t_chunks.append(arr)
+                f_off.append(f_off[-1] + len(arr))
+            t_cat = np.vstack(t_chunks) if t_chunks else np.zeros((0, 3), dtype=np.int32)
+            tmp_n = staging.tmp_for(npz_path) + ".npz"
+            np.savez(
+                tmp_n, v=np.array(1, dtype=np.int32), verts=verts_arr,
+                bids=np.array(bids_list), tris=t_cat, f_off=np.asarray(f_off, dtype=np.int32),
+            )
+            staging.replace(tmp_n, npz_path)
+        except Exception:
+            pass
 
     result = {}
-    for bid, faces in out.items():
-        used = sorted({vi for tri in faces for vi in tri})
-        vmap = {vi: i for i, vi in enumerate(used)}
-        verts = np.array([all_v[vi] for vi in used], dtype=np.float64)
-        tris = np.array([(vmap[a], vmap[b], vmap[c]) for a, b, c in faces], dtype=np.int64)
-        result[bid] = (verts, tris)
+    for bid in want_bids:
+        faces = all_out.get(bid)
+        if not faces:
+            continue
+        f_arr = np.asarray(faces, dtype=np.int64)
+        used, inv = np.unique(f_arr.ravel(), return_inverse=True)
+        result[bid] = (verts_arr[used], inv.reshape(-1, 3).astype(np.int64))
     return result
 
 
