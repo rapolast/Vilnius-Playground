@@ -732,6 +732,36 @@ def _submit_bg_bake(key16, fn, *args):
     _BG_EXEC.submit(fn, *args)
 
 
+_STATIC_CHUNKS_CACHE = None
+
+
+def _get_static_chunk_boxes():
+    """Return [(x0, y0, x1, y1), ...] in vilnius_classifier local meters for active static chunks."""
+    global _STATIC_CHUNKS_CACHE
+    if _STATIC_CHUNKS_CACHE is not None:
+        return _STATIC_CHUNKS_CACHE
+    boxes = []
+    candidates = [
+        r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked\beamng_earth\art\shapes\vilnius_lod2\chunks_manifest.json",
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mod", "beamng_earth", "art", "shapes", "vilnius_lod2", "chunks_manifest.json"),
+    ]
+    for mp in candidates:
+        if os.path.isfile(mp):
+            try:
+                with open(mp, encoding="utf-8") as f:
+                    data = json.load(f)
+                if not data.get("stream_mode", False):
+                    for ch in data.get("chunks", []):
+                        ox, oy = ch.get("origin_m", [0, 0])
+                        sz = float(ch.get("chunk_size_m", 250))
+                        boxes.append((float(ox), float(oy), float(ox) + sz, float(oy) + sz))
+                break
+            except Exception:
+                pass
+    _STATIC_CHUNKS_CACHE = boxes
+    return boxes
+
+
 def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, sync_bake=None):
     """Build real-time 2-tier Pastatai_3D LoD2/LoD3 meshes for road tile (tx, ty).
     On cold tiles (sync_bake=False), returns instant Tier-1 PBR geometry (<50 ms) so earthd never stalls,
@@ -752,6 +782,15 @@ def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, s
     )
     s, n = float(la_corners.min()), float(la_corners.max())
     w, e = float(lo_corners.min()), float(lo_corners.max())
+
+    if os.environ.get("BNE_VILNIUS_LOD2_STATIC", "0").strip() == "1":
+        lx0, ly0 = vc.latlon_to_local_m(s, w)
+        lx1, ly1 = vc.latlon_to_local_m(n, e)
+        t_minx, t_maxx = min(lx0, lx1), max(lx0, lx1)
+        t_miny, t_maxy = min(ly0, ly1), max(ly0, ly1)
+        for sx0, sy0, sx1, sy1 in _get_static_chunk_boxes():
+            if t_maxx > sx0 and t_minx < sx1 and t_maxy > sy0 and t_miny < sy1:
+                return None, None
 
     in_tile = np.where(
         (state["lats"] >= s) & (state["lats"] <= n) & (state["lons"] >= w) & (state["lons"] <= e)

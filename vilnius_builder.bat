@@ -20,7 +20,7 @@ echo   [5] Choose active zones for BeamNG (FPS / RAM control)
 echo   [6] Re-bake a single chunk
 echo   [7] Start Vilnius Server (run_vilnius.bat)
 echo   [W] Set parallel workers (1=safe 16GB, 2=fast default, 3-4=max)
-echo   [M] Toggle mode: Live Stream vs Static Baked Chunks
+echo   [M] Choose building mode (Live / Static / Hybrid)
 echo   [0] Exit
 echo.
 set "CHOICE="
@@ -108,7 +108,17 @@ goto menu
 
 :togglemode
 echo.
-"%PY%" "%CLI%" --toggle-mode
+echo Select building mode:
+echo   [1] Live Stream   (streams everywhere, zero static chunks)
+echo   [2] Static Baked  (loads active static zones only)
+echo   [3] Hybrid        (Static active zones + Live Stream around them)
+echo   [0] Cancel
+echo.
+set "MCHOICE="
+set /p MCHOICE="Pick mode (0-3): "
+if "%MCHOICE%"=="1" "%PY%" "%CLI%" --set-mode live
+if "%MCHOICE%"=="2" "%PY%" "%CLI%" --set-mode static
+if "%MCHOICE%"=="3" "%PY%" "%CLI%" --set-mode hybrid
 echo.
 pause
 goto menu

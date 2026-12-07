@@ -597,19 +597,24 @@ def parse_args():
     p.add_argument("--dds-format", default="", help="Override DDS format (BC1_UNORM_SRGB or BC7_UNORM_SRGB)")
     p.add_argument("--activate-zones", default="", help="Activate specific zones ('old_town,snipiskes' or 'all') and exit")
     p.add_argument("--toggle-mode", action="store_true", help="Toggle run_vilnius.bat & chunks_manifest.json between Live Stream and Static Baked Chunks")
+    p.add_argument("--set-mode", choices=["live", "static", "hybrid"], default="", help="Set building mode: live, static, or hybrid (static + live around static)")
     p.add_argument("--output-dir", default=DEFAULT_OUT)
     return p.parse_args()
 
 
-def toggle_building_mode(logger):
-    """Toggle run_vilnius.bat and chunks_manifest.json between Live Stream and Static Baked Chunks."""
+def set_building_mode(mode, logger):
+    """Set run_vilnius.bat and chunks_manifest.json to live, static, or hybrid mode."""
     import re
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bat_path = os.path.join(root_dir, "run_vilnius.bat")
     with open(bat_path, encoding="utf-8") as f:
         txt = f.read()
-    is_stream = "BNE_VILNIUS_STREAM=1" in txt
-    ns, nl = ("0", "1") if is_stream else ("1", "0")
+    modes = {
+        "live": ("1", "0", True, "LIVE STREAMING (streams everywhere, zero static chunks)"),
+        "static": ("0", "1", False, "STATIC BAKED CHUNKS (loads active zones only)"),
+        "hybrid": ("1", "1", False, "HYBRID (Static active zones + Live Stream around them)"),
+    }
+    ns, nl, stream_flag, label = modes[mode]
     txt = re.sub(r"BNE_VILNIUS_STREAM=[01]", f"BNE_VILNIUS_STREAM={ns}", txt)
     txt = re.sub(r"BNE_VILNIUS_LOD2_STATIC=[01]", f"BNE_VILNIUS_LOD2_STATIC={nl}", txt)
     with open(bat_path, "w", encoding="utf-8") as f:
@@ -623,17 +628,30 @@ def toggle_building_mode(logger):
         if os.path.isfile(mp):
             with open(mp, encoding="utf-8") as f:
                 data = json.load(f)
-            data["stream_mode"] = (ns == "1")
+            data["stream_mode"] = stream_flag
             with open(mp, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
 
-    mode_label = "STATIC BAKED CHUNKS (BNE_VILNIUS_LOD2_STATIC=1)" if nl == "1" else "LIVE STREAMING (BNE_VILNIUS_STREAM=1)"
-    logger.info("Switched building mode to: %s", mode_label)
+    logger.info("Switched building mode to: %s", label)
+
+
+def toggle_building_mode(logger):
+    """Toggle run_vilnius.bat and chunks_manifest.json between Live Stream and Static Baked Chunks."""
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bat_path = os.path.join(root_dir, "run_vilnius.bat")
+    with open(bat_path, encoding="utf-8") as f:
+        txt = f.read()
+    is_stream = "BNE_VILNIUS_STREAM=1" in txt
+    set_building_mode("static" if is_stream else "live", logger)
 
 
 def main():
     args = parse_args()
     logger = setup_logging()
+
+    if args.set_mode:
+        set_building_mode(args.set_mode, logger)
+        return
 
     if args.toggle_mode:
         toggle_building_mode(logger)
