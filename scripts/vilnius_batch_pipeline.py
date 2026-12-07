@@ -596,13 +596,48 @@ def parse_args():
     p.add_argument("--atlas-size", type=int, default=0, help="Override atlas size (1024/2048/4096; 0=auto 2048/1024)")
     p.add_argument("--dds-format", default="", help="Override DDS format (BC1_UNORM_SRGB or BC7_UNORM_SRGB)")
     p.add_argument("--activate-zones", default="", help="Activate specific zones ('old_town,snipiskes' or 'all') and exit")
+    p.add_argument("--toggle-mode", action="store_true", help="Toggle run_vilnius.bat & chunks_manifest.json between Live Stream and Static Baked Chunks")
     p.add_argument("--output-dir", default=DEFAULT_OUT)
     return p.parse_args()
+
+
+def toggle_building_mode(logger):
+    """Toggle run_vilnius.bat and chunks_manifest.json between Live Stream and Static Baked Chunks."""
+    import re
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bat_path = os.path.join(root_dir, "run_vilnius.bat")
+    with open(bat_path, encoding="utf-8") as f:
+        txt = f.read()
+    is_stream = "BNE_VILNIUS_STREAM=1" in txt
+    ns, nl = ("0", "1") if is_stream else ("1", "0")
+    txt = re.sub(r"BNE_VILNIUS_STREAM=[01]", f"BNE_VILNIUS_STREAM={ns}", txt)
+    txt = re.sub(r"BNE_VILNIUS_LOD2_STATIC=[01]", f"BNE_VILNIUS_LOD2_STATIC={nl}", txt)
+    with open(bat_path, "w", encoding="utf-8") as f:
+        f.write(txt)
+
+    manifests = [
+        os.path.join(root_dir, "BeamNG.Earth", "mod", "beamng_earth", "art", "shapes", "vilnius_lod2", "chunks_manifest.json"),
+        r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked\beamng_earth\art\shapes\vilnius_lod2\chunks_manifest.json",
+    ]
+    for mp in manifests:
+        if os.path.isfile(mp):
+            with open(mp, encoding="utf-8") as f:
+                data = json.load(f)
+            data["stream_mode"] = (ns == "1")
+            with open(mp, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+
+    mode_label = "STATIC BAKED CHUNKS (BNE_VILNIUS_LOD2_STATIC=1)" if nl == "1" else "LIVE STREAMING (BNE_VILNIUS_STREAM=1)"
+    logger.info("Switched building mode to: %s", mode_label)
 
 
 def main():
     args = parse_args()
     logger = setup_logging()
+
+    if args.toggle_mode:
+        toggle_building_mode(logger)
+        return
 
     def _sigint(_signum, _frame):
         _STOP_REQUESTED.set()

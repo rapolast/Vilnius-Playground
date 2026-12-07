@@ -108,7 +108,7 @@ goto menu
 
 :togglemode
 echo.
-"%PY%" -c "import json, os, re; root = r'%ROOT%'; bat = os.path.join(root, 'run_vilnius.bat'); txt = open(bat, encoding='utf-8').read(); is_stream = 'BNE_VILNIUS_STREAM=1' in txt; ns, nl = ('0', '1') if is_stream else ('1', '0'); txt = re.sub(r'BNE_VILNIUS_STREAM=[01]', f'BNE_VILNIUS_STREAM={ns}', txt); txt = re.sub(r'BNE_VILNIUS_LOD2_STATIC=[01]', f'BNE_VILNIUS_LOD2_STATIC={nl}', txt); open(bat, 'w', encoding='utf-8').write(txt); manifests = [os.path.join(root, 'BeamNG.Earth', 'mod', 'beamng_earth', 'art', 'shapes', 'vilnius_lod2', 'chunks_manifest.json'), r'K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked\beamng_earth\art\shapes\vilnius_lod2\chunks_manifest.json']; [open(p, 'w', encoding='utf-8').write(json.dumps({**json.load(open(p, encoding='utf-8')), 'stream_mode': (ns == '1')}, indent=2)) for p in manifests if os.path.isfile(p)]; print('Switched to:', 'STATIC BAKED CHUNKS (BNE_VILNIUS_LOD2_STATIC=1)' if nl == '1' else 'LIVE STREAMING (BNE_VILNIUS_STREAM=1)')"
+"%PY%" "%CLI%" --toggle-mode
 echo.
 pause
 goto menu
