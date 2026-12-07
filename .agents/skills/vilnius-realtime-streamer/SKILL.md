@@ -33,7 +33,7 @@ Streams real Vilnius LoD2/LoD3 buildings (`Pastatai_3D`) and street-level `Vilni
 - **`revisit.SHAPE_RE` packing:** `bld_faces` MUST return `{mat_name: {"texture": f"{vfs_dir}/{dds_name}"}}`.
 - **No `[NO MATERIAL]` on cold Tier-1:** `roads.lua` calls `bldfaces.ensureTrimMaterials()` unconditionally before `queueGeoParts` so trim materials exist before any Tier-1 tile spawns.
 - **All-or-nothing Tier-2 per-building commitment:** Buildings in Tier-2 tiles commit 100% to `3d.vilnius` photomesh textures (no mixed default + photomesh faces on the same building), using lazy `.obj.npz` binary geometry sidecars for fast reloads.
-- **No double-drawing:** Keep `"stream_mode": true` in `chunks_manifest.json` while `BNE_VILNIUS_STREAM=1`.
+- **No double-drawing / Hybrid mode:** Keep `"stream_mode": true` in `chunks_manifest.json` for `live` mode. In `hybrid` mode (`BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=1`, `stream_mode: false`), `pastataibld.is_static_tile(frame, tx, ty)` + `buildings.py` (`meshes = []`) suppress both live streaming and OSM fallback on active static chunk tiles.
 
 ## Verification
 Run `pastataibld.build_tile(...)` on Cathedral Square (`geobox(74741, 41655)`) or Gediminas' Tower (`geotiles.tile_of(54.68671, 25.29130, 17)`) with `sync_bake=True` and `sync_bake=False`:

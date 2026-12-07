@@ -35,4 +35,4 @@ Builds static 250 m (Old Town) and 500 m (outer city) `.dae` + `.color.dds` chun
 ## Common Commands & Mode Switching
 - Dry-run coverage check: `venv\Scripts\python.exe scripts/vilnius_batch_pipeline.py --dry-run`
 - Activate zones for static mode: `venv\Scripts\python.exe scripts/vilnius_batch_pipeline.py --activate-zones old_town,snipiskes`
-- To use static chunks in-game, ensure `"stream_mode": false` (or absent) in `chunks_manifest.json` and `BNE_VILNIUS_LOD2_STATIC=1`, `BNE_VILNIUS_STREAM=0` in `run_vilnius.bat`.
+- Switch building mode (`live`, `static`, `hybrid`): `venv\Scripts\python.exe scripts/vilnius_batch_pipeline.py --set-mode hybrid` (or `[M]` in `vilnius_builder.bat`). Note: `.bat` files must use Windows CRLF (`\r\n`) line endings so `cmd.exe` labels work.

@@ -16,7 +16,7 @@ description: >-
 4. **Never Write to Base Game or AppData:** Keep all edits inside `K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\` and `K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked\beamng_earth\`.
 
 ## LiDAR Selective Downloader (User-Run)
-- `download_lidar.bat` + `scripts/select_lidar.py` wrap `tools_lt_lidar.py` to selectively download/convert remaining Geoportal.lt 1 m DTM sheets (`12/23` merged in `terrarium/.done_sheets.txt`, `4` converted in `terrarium_parts/lidar-1..4`, `7` southern/outer sheets remaining).
+- `download_lidar.bat` + `scripts/select_lidar.py` wrap `tools_lt_lidar.py` to selectively download/convert remaining Geoportal.lt 1 m DTM sheets (`12/23` merged in `terrarium/.done_sheets.txt`, `4` converted in `terrarium_parts/lidar-1..4`, `7` southern/outer sheets remaining). Option **`C`** (`--resolve-local`) converts any already-downloaded `.zip`/`.laz` files in `data/lithuania/raw/` without re-downloading.
 - Note for `cmd.exe`: keep `for /f` backtick commands free of nested quotes (`venv\Scripts\python.exe scripts\select_lidar.py --resolve %PICK%`).
 
 ## 50 GB Vilnius Cache & Launcher (`run_vilnius.bat`)
