@@ -1299,8 +1299,10 @@ function M.onGeoTile(msg, currentAnchor, a)
     end
   end
   geoRows(key, t, data)
+  local bldfaces = require('beamngEarth/bldfaces')
+  bldfaces.ensureTrimMaterials()
   if type(data.bld_faces) == 'table' then
-    require('beamngEarth/bldfaces').register(data.bld_faces)
+    bldfaces.register(data.bld_faces)
   end
   queueGeoParts(key, t, data)
   if M.onKeepupTile then M.onKeepupTile(t, false) end

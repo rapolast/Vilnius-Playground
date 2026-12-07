@@ -16,12 +16,16 @@ local mats = {}
 local loadedTrimMats = false
 M.count = 0
 
-local function ensureTrimMaterials()
+function M.ensureTrimMaterials()
   if loadedTrimMats then return end
   loadedTrimMats = true
   if FS and FS:fileExists(M.VILNIUS_TRIM_MATS) then
     pcall(loadJsonMaterialsFile, M.VILNIUS_TRIM_MATS)
   end
+end
+
+function M.onExtensionLoaded()
+  M.ensureTrimMaterials()
 end
 
 local function texOf(v)
@@ -59,7 +63,7 @@ local function make(name, texture)
 end
 
 function M.register(faces)
-  ensureTrimMaterials()
+  M.ensureTrimMaterials()
   if not M.valid(faces) then return 0 end
   local n = 0
   for name, entry in pairs(faces) do
