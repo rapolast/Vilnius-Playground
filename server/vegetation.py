@@ -155,6 +155,9 @@ EDGE_P = 0.4
 MEM_CELLS = 16
 BUILD_SOON_MAX = 64          # cells build_soon keeps queued (the generated ground's blocks outside the warm-up)
 WARM_M = 1200.0              # cells within this of the player are built ahead (warm_around)
+WARM_BOX_PAUSE_S = 2.0       # warm_box: s between two cells (BNE_VEG_WARM_BOX)
+WARM_BOX_IDLE_WAIT_S = 2.0   # ... and between two looks at whether the live world is idle
+WARM_BOX_MAX_CELLS = 2000
 WC = {"tree": 10, "shrub": 20, "grass": 30, "crop": 40, "built": 50, "bare": 60, "snow": 70,
       "water": 80, "wetland": 90, "mangrove": 95, "moss": 100}
 
@@ -382,6 +385,65 @@ class Vegetation:
                 self._warm_thread.start()
             self._warm_cv.notify()
         return True
+
+    def warm_box(self, box, busy=None, driving=None, pause_s=WARM_BOX_PAUSE_S):
+        """Every cell of the lat / lon box (south, west, north, east) built to disk once, in the background: the city's
+        tree cells ready before the player gets there (Vilnius, BNE_VEG_WARM_BOX, 2026-12-08: a cold cell took seconds
+        inside a road process, and the trees geotile job holding it (VEG_GEO_BATCH tiles) waited for all of them:
+        "trees 0/198" long after the roads). Only while busy() and driving() say the live world is idle and parked (the
+        saved areas' gates, Server.live_busy / driving), one cell at a time, pause_s between; the cells are the same
+        files the road processes build and read (_path), not kept in this process's memory. Nearest the box's middle
+        first. Returns the thread (None: no cells)."""
+        s, w, n, e = (float(v) for v in box)
+        try:
+            keys = mapcells.cells_for_bbox(s, w, n, e, max_cells=WARM_BOX_MAX_CELLS)
+        except ValueError as ex:
+            log.warning("vegetation: warm box %s: %s", box, ex)
+            return None
+        if not keys or not self.dir:
+            return None
+        clat, clon = (s + n) / 2.0, (w + e) / 2.0
+        ck = max(dmath.cos(math.radians(clat)), 0.01)
+        keys = sorted(keys, key=lambda k: (k.center()[0] - clat) ** 2 + ((k.center()[1] - clon) * ck) ** 2)
+        cells = [(int(k.x), int(k.y)) for k in keys]
+
+        def idle():
+            try:
+                return not ((busy is not None and busy()) or (driving is not None and driving()))
+            except Exception:
+                return False
+
+        def run():
+            todo = [c for c in cells if not self.ready((mapcells.ZOOM, *c))]
+            log.info("vegetation: warm box: %d of %d tree cells to build (idle time only)", len(todo), len(cells))
+            built, t_all = 0, time.monotonic()
+            for x, y in todo:
+                while True:
+                    pacer.hold()
+                    if idle():
+                        break
+                    time.sleep(WARM_BOX_IDLE_WAIT_S)
+                if self.ready((mapcells.ZOOM, x, y)):
+                    continue            # (a road process built it meanwhile)
+                lock = None
+                with self._lock:
+                    lock = self._cell_locks.setdefault((x, y), threading.Lock())
+                t0 = time.monotonic()
+                try:
+                    with lock:
+                        if not self.ready((mapcells.ZOOM, x, y)):
+                            self._load(x, y)        # (built and written; not kept in _mem)
+                    built += 1
+                    log.info("vegetation: warm box: cell %d_%d in %.1f s (%d/%d)", x, y, time.monotonic() - t0,
+                             built, len(todo))
+                except Exception as ex:
+                    log.info("vegetation: warm box: cell %d_%d skipped: %s: %s", x, y, type(ex).__name__, ex)
+                time.sleep(pause_s)
+            log.info("vegetation: warm box done: %d cells built in %.0f s", built, time.monotonic() - t_all)
+
+        t = threading.Thread(target=run, daemon=True, name="veg-warm-box")
+        t.start()
+        return t
 
     def _warm_cells(self, lat, lon, radius_m):
         """The cells within radius_m of (lat, lon) not built yet, nearest first (the warm thread's: file checks)."""
@@ -699,8 +761,12 @@ class Vegetation:
     def _mapped_trees(self, lands, tx, ty, hs, solid, road, curb, push, chm, bounds, lat):
         """(the cell's mapped trees placed: natural_trees' arrays, the canopy tops (tx, ty) to keep)."""
         ef = natural.require()
+        import citytrees
+        bx0, by0, bx1, by1 = (float(b) for b in bounds)
+        pad = 60.0      # Web Mercator m (~35 ground m at Vilnius): the trees just past the cell, as the neighbours' are
+        extra = citytrees.in_box_3857(bx0 - pad, by0 - pad, bx1 + pad, by1 + pad)
         (pts, slot, hh, cr, circ, tleaf, rows, roff, rslot, rh, rcr, rleaf) = natural.tree_inputs(
-            [lands[k] for k in sorted(lands)], _to3857)
+            [lands[k] for k in sorted(lands)], _to3857, extra=extra)
         sec = 1.0 / max(0.05, dmath.cos(dmath.radians(min(abs(float(lat)), 85.0))))
         u8 = lambda a: np.ascontiguousarray(a, np.uint8)        # noqa: E731
         f32 = lambda a: np.ascontiguousarray(a, np.float32)     # noqa: E731

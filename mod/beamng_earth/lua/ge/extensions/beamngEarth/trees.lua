@@ -576,6 +576,19 @@ M.CATALOG.container = {
   { WCA .. 'objects/s_containers_40_white', 2.59 }, { WCA .. 'objects/s_containers_40_brown', 2.59 },
 }
 M.CATALOG.billboard = { { WCA .. 'objects/dragbillboard', 11.95 } }
+-- Vilnius's advertising boards, pylons and city info boards (server vilniusads.py, the city's register; the mod's own
+-- models from tools/build_vilnius_ads.py, front local -Y, made-up posters): four spellings each that differ only in
+-- their posters (the row's rank picks one)
+do local VADS = '/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_'
+for _, a in ipairs({ { 'lt_ad_large', 14.0, 1200 }, { 'lt_ad_medium', 6.0, 700 }, { 'lt_ad_city', 2.6, 350 },
+    { 'lt_ad_triple', 3.6, 400 }, { 'lt_pylon_l', 6.0, 600 }, { 'lt_pylon_s', 2.0, 300 }, { 'lt_info', 4.0, 350 } }) do
+  local list = {}
+  for _, v in ipairs({ 'a', 'b', 'c', 'd' }) do list[#list + 1] = { VADS .. a[1] .. '_' .. v, a[2] } end
+  M.CATALOG[a[1]] = list
+  M.GROUP_MAX_M[a[1]] = a[3]
+  M.ONE_SPELLING[a[1]] = true
+end
+end
 M.CATALOG.barn = { { '/levels/hirochi_raceway/art/shapes/buildings/farm_barn', 8.41 } }
 -- New York's rooftop water tanks (server buildings.tank_rows): Small Island's tank on legs (its materials with Small
 -- Island's buildings)
