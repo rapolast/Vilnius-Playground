@@ -236,11 +236,23 @@ end
 
 -- winter.lua: a snowstate (its look: nil with winter's roads off on the server).
 local lastLook = nil
+-- Vilnius fork: a weather preset or Off shown (weather.lua realWinterShown false): the skins drawn snow-free (paint
+-- shown, no deck or sidewalk snow, white banks) until the Real weather is back. winter.lua sets it each second.
+M.CLEAR_LOOK = {}
+M.suppressed = false
+local function effective() return M.suppressed and M.CLEAR_LOOK or lastLook end
+function M.setSuppressed(on)
+  on = on and true or false
+  if on == M.suppressed then return 0 end
+  M.suppressed = on
+  if not lastLook or M.localMode then return 0 end
+  return M.apply(effective())
+end
 function M.onState(msg)
   if type(msg) ~= 'table' or type(msg.look) ~= 'table' then return 0 end
   if M.localMode then return 0 end        -- (the local road state: its skins use the level materials, never written)
   lastLook = msg.look
-  return M.apply(msg.look)
+  return M.apply(effective())
 end
 
 -- winter.lua's once-a-second check: our values still on the materials? The engine can hand a shape that loads
@@ -262,12 +274,12 @@ function M.check()
       if a and b and math.abs(a - b) > 0.002 then
         written = {}
         M.rewrites = M.rewrites + 1
-        M.apply(lastLook)
+        M.apply(effective())
         return true
       end
     elseif want and not mat then
       loaded = false
-      M.apply(lastLook)
+      M.apply(effective())
       return true
     end
   end

@@ -2055,6 +2055,18 @@ end
 -- shown (realRainShown); a preset, a guest's relayed weather or Off keeps only Winter's snow, slush, frost and ice from
 -- the server (tq279, Codex P2, r279-round2 P2)
 function M.serverWetGrip() return M.WET_GRIP and M.realRainShown() end
+-- Vilnius fork (2026-12-09, Rapolas: "the weather wouldn't follow my settings"): may the server's REAL snow and ice
+-- (winter.lua's snowstate: grip, the status bar's "Dusting of snow, -3 C", the road skins' snow; winterlook.lua: the
+-- snow on the ground photos) show? Only with the Real weather mode (or a BeamMP host's relayed real weather). A preset
+-- or Off now wins: no real snow or ice under a 19 C Few clouds preset. M.WINTER_FOLLOWS_MODE = false: upstream's
+-- behaviour (winter's snow and ice kept under any weather).
+M.WINTER_FOLLOWS_MODE = true
+function M.realWinterShown()
+  if not M.WINTER_FOLLOWS_MODE then return true end
+  if mode == 'manual' or (S and S.mission) then return false end
+  if preset then return preset.preset == 'real-host' end
+  return mode == 'real'
+end
 function M.setPuddleLook(on) M.PUDDLE_LOOK = on and true or false end
 function M.setRainVisibility(v) choice.visibility = clamp(tonumber(v) or M.RAIN_VISIBILITY, 0.25, 3) end
 -- the parts of the real weather kept (clouds, fog, wind, precip; false: as on a clear day)
