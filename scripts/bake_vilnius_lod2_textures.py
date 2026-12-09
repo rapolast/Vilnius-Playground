@@ -24,18 +24,28 @@ if SCRIPT_DIR not in sys.path:
 import vilnius_classifier as vc
 import process_vilnius_lod2 as pvl
 
-ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+import vilnius_paths as vp  # noqa: E402
+
+ROOT_DIR = vp.ROOT
 DEFAULT_PASTATAI = os.path.join(ROOT_DIR, "data", "lithuania", "pastatai_3d")
 DEFAULT_I3S = os.path.join(ROOT_DIR, "data", "lithuania", "i3s_vilnius")
 DEFAULT_DTM = os.path.join(ROOT_DIR, "data", "lithuania", "terrarium")
-DEFAULT_OUT = (
-    r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked"
-    r"\beamng_earth\levels\beamng_earth\art\shapes\vilnius_lod2"
-)
+DEFAULT_OUT = vp.LOD2_OUT
 DEFAULT_TEXCONV = os.path.join(ROOT_DIR, "tools", "texconv.exe")
 DEFAULT_VENV_PY = os.path.join(ROOT_DIR, "venv", "Scripts", "python.exe")
 DETAIL_NORMAL_VFS = "/assets/materials/tileable/plaster/m_stucco_white/t_stucco_white_nm.normal.png"
-MISS_FALLBACK_THRESH = 0.25
+# 2026-12-08: a tangent-space normal map baked from the 2022 photomesh's own shape (balconies, recesses, cornices
+# lit as relief on the flat LoD2 walls). BNE_VILNIUS_BAKE_NORMALS=0: colour only, as before.
+BAKE_NORMALS = os.environ.get("BNE_VILNIUS_BAKE_NORMALS", "1").strip() != "0"
+NORMAL_BAKE_STRENGTH = float(os.environ.get("BNE_VILNIUS_NORMAL_STRENGTH", "0.7") or 0.7)
+NORMAL_FLIP_G = os.environ.get("BNE_VILNIUS_NORMAL_FLIP_G", "1").strip() != "0"   # DirectX-style, as pastataibld
+# A building whose walls / roofs the photomesh rays missed on more than this share falls back to plain materials.
+# 2026-12-08: 0.25 -> 0.5. Measured on Old Town chunk 250_4_-2: the 2022 mesh misses ~30% of low walls even where it
+# is all there (courtyards, trees, blob-like L-1 walls), so 0.25 sent most buildings to grey; postprocess inpaints the
+# missed texels from the hit ones around them. BNE_VILNIUS_MISS_MAX overrides.
+MISS_FALLBACK_THRESH = float(os.environ.get("BNE_VILNIUS_MISS_MAX", "0.5") or 0.5)
+# A first, wider pass (cage / ray x2) paints what the exact passes then miss: a little blurrier, never grey.
+WIDE_FILL = os.environ.get("BNE_VILNIUS_WIDE_FILL", "1").strip() != "0"
 
 
 def epsg3857_to_latlon(mx, my):
@@ -112,6 +122,35 @@ def assign_all_fallback(dst_obj, bld_meta):
     dst_obj.data.update()
 
 
+def _chunk_passages(cx, cy, chunk_size_m):
+    """The road passages (vilnius_passages.py) near chunk (cx, cy) as local-metre boxes; [] without a passages file."""
+    try:
+        import vilnius_passages as vp
+    except Exception as ex:
+        print(f"[bake] passages unavailable: {ex}", flush=True)
+        return []
+    x0, y0 = cx * chunk_size_m, cy * chunk_size_m
+    # (a building is in the chunk by its centre: its footprint reaches past the chunk's edge)
+    return vp.boxes_local(vc.latlon_to_local_m, bbox=(x0, y0, x0 + chunk_size_m, y0 + chunk_size_m), margin=150.0)
+
+
+def _cut_passages(verts, tris, boxes, z_min):
+    """(verts, tris, lined): a building with the passages under it cut through; lined None when none touched it."""
+    import numpy as np
+    import vilnius_passages as vp
+    v = np.asarray(verts, np.float64)
+    x0, y0, x1, y1 = v[:, 0].min(), v[:, 1].min(), v[:, 0].max(), v[:, 1].max()
+    near = [b for b in boxes
+            if max(b[0], b[2]) + b[4] + b[6] + b[7] >= x0 and min(b[0], b[2]) - b[4] - b[6] - b[7] <= x1
+            and max(b[1], b[3]) + b[4] + b[6] + b[7] >= y0 and min(b[1], b[3]) - b[4] - b[6] - b[7] <= y1]
+    if not near:
+        return verts, tris, None
+    v2, t2, n_cut, lined = vp.cut(v, np.asarray(tris, np.int64), near, float(z_min), with_mask=True)
+    if not n_cut:
+        return verts, tris, None
+    return [tuple(map(float, p)) for p in v2[:, :3]], [tuple(map(int, t)) for t in t2], lined.tolist()
+
+
 def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, chunk_name, mat_name, atlas_img):
     """Load and DTM-seat all Pastatai_3D LoD2 buildings in chunk (cx, cy) into one target object."""
     meta_path = os.path.join(pastatai_dir, "metadata.json")
@@ -121,8 +160,11 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
 
     bm = bmesh.new()
     bld_layer = bm.faces.layers.int.new("bld_idx")
+    pas_layer = bm.faces.layers.int.new("passage")
     bld_meta = {}
     n_blds = 0
+    passages = _chunk_passages(cx, cy, chunk_size_m)
+    n_passage_blds = 0
     for fname in sorted(f for f in os.listdir(meshes_dir) if f.lower().endswith(".obj")):
         for bid, verts, tris in pvl._parse_obj_buildings(os.path.join(meshes_dir, fname)):
             if not verts or not tris:
@@ -136,10 +178,20 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
             lon = float(info.get("lon", vc.ORIGIN_LON))
             zs = [v[2] for v in verts]
             height_m = float(info.get("height_m", max(zs) - min(zs)))
-            ground_z = dtm.sample(lat, lon, fallback_z=100.0)
             z_min = min(zs)
+            # 2026-12-08: where the LiDAR tiles have holes (6.3k buildings, mostly the south/east ring) the old 100 m /
+            # -32768 m ground sank the buildings out of the photomesh (every ray missed) and out of sight in game.
+            # Pastatai_3D heights are absolute and sit within ~0.4 m of the DTM elsewhere: keep them as they are.
+            ground_z = dtm.sample(lat, lon, fallback_z=None)
+            if ground_z is None:
+                ground_z = z_min
             dz = ground_z - z_min
             base_thresh = ground_z + 0.35
+            lined = None
+            if passages:        # a road tunnel's mouth / a covered road under it: an arch cut through (vilnius_passages)
+                verts, tris, lined = _cut_passages(verts, tris, passages, z_min)
+                if lined is not None:
+                    n_passage_blds += 1
 
             bld_idx = n_blds
             bld_meta[bld_idx] = {
@@ -157,10 +209,12 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
                 if nz <= base_thresh:
                     nz -= skirt_m
                 bm_verts.append(bm.verts.new((vx, vy, nz)))
-            for a, b, c in tris:
+            for t_i, (a, b, c) in enumerate(tris):
                 try:
                     face = bm.faces.new((bm_verts[a], bm_verts[b], bm_verts[c]))
                     face[bld_layer] = bld_idx
+                    if lined is not None and lined[t_i]:
+                        face[pas_layer] = 1
                 except ValueError:
                     pass
             n_blds += 1
@@ -171,7 +225,9 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
 
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bottom_faces = [f for f in bm.faces if f.normal.z < -0.5]
+    if n_passage_blds:
+        print(f"[bake] road passages cut through {n_passage_blds} building(s)", flush=True)
+    bottom_faces = [f for f in bm.faces if f.normal.z < -0.5 and not f[pas_layer]]
     if bottom_faces:
         bmesh.ops.delete(bm, geom=bottom_faces, context="FACES")
 
@@ -218,6 +274,9 @@ def split_wall_and_roof_targets(dst_obj):
     return make_subset("_tmp_walls", False), make_subset("_tmp_roofs", True)
 
 
+MISS_STATS = {}
+
+
 def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
     """Detect buildings with >25% missed rays (alpha==0), route them to vanilla BeamNG PBR
     fallback materials with world-space 2.9m/floor UVs, and return UV tris of baked faces.
@@ -259,6 +318,12 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
             stats[b_idx][0] += area * (misses / 7.0)
             stats[b_idx][1] += area
 
+    fracs = sorted(mw / tw for mw, tw in stats.values() if tw > 0.0)
+    if fracs:
+        q = lambda p: fracs[min(len(fracs) - 1, int(p * len(fracs)))]  # noqa: E731
+        print(f"[bake] ray misses per building: median {q(0.5):.0%}, p75 {q(0.75):.0%}, p90 {q(0.9):.0%} "
+              f"(fallback above {MISS_FALLBACK_THRESH:.0%})", flush=True)
+        MISS_STATS.update(median=round(q(0.5), 3), p90=round(q(0.9), 3))
     fallback_blds = set()
     for b_idx, (mw, tw) in stats.items():
         if tw > 0.0 and (mw / tw) > MISS_FALLBACK_THRESH:
@@ -311,7 +376,140 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
 
 
 def build_photomesh_source(i3s_dir, cx, cy, chunk_size_m):
-    """Load Vilnius_mesh_2022 nodes intersecting chunk (cx, cy) into one source object."""
+    """Load Vilnius_mesh_2022 nodes intersecting chunk (cx, cy) into one source object.
+    2026-12-08: only the nodes the pipeline chose for the chunk (vilnius_i3s_select: those near a building; the
+    list in <i3s>/chunk_nodes/, none = every node), and the mesh built with numpy + foreach_set instead of a Python
+    call per vertex (a 500 m chunk held ~8M photomesh vertices). Any error there: the per-vertex path."""
+    only = None
+    try:
+        import vilnius_i3s_select as sel
+        only = sel.read_chunk_list(i3s_dir, cx, cy, chunk_size_m)
+    except Exception as ex:  # noqa: BLE001
+        print(f"[bake] chunk node list unreadable ({ex}); using every node", flush=True)
+    if only is not None:
+        print(f"[bake] {len(only)} photomesh nodes near buildings (chunk list)", flush=True)
+    try:
+        return _build_photomesh_source_fast(i3s_dir, cx, cy, chunk_size_m, only)
+    except Exception as ex:  # noqa: BLE001
+        print(f"[bake] fast photomesh load failed ({ex!r}); per-vertex path", flush=True)
+        for o in [o for o in bpy.data.objects if o.name.startswith("photomesh_source")]:
+            bpy.data.objects.remove(o, do_unlink=True)
+        return _build_photomesh_source_bmesh(i3s_dir, cx, cy, chunk_size_m, only)
+
+
+def _decode_i3s_np(raw_bytes, obb_center):
+    """decode_i3s_buffer0 with numpy: (pos (n,3) EPSG:3857 + z, uv (n,2) with v flipped)."""
+    import numpy as np
+    vc_cnt, fc_cnt = struct.unpack_from("<II", raw_bytes, 0)
+    expected = 8 + vc_cnt * 32 + fc_cnt * 16
+    if len(raw_bytes) != expected:
+        raise ValueError(f"Unexpected Buffer 0 length {len(raw_bytes)} != {expected}")
+    pos = np.frombuffer(raw_bytes, dtype="<f4", count=vc_cnt * 3, offset=8).reshape(-1, 3).astype(np.float64)
+    pos += np.asarray([float(obb_center[0]), float(obb_center[1]), float(obb_center[2])])
+    uv = np.frombuffer(raw_bytes, dtype="<f4", count=vc_cnt * 2, offset=8 + vc_cnt * 24).reshape(-1, 2).astype(np.float64)
+    uv[:, 1] = 1.0 - uv[:, 1]
+    return pos, uv
+
+
+def _local_m_np(mx, my):
+    """epsg3857_to_latlon + vc.latlon_to_local_m on arrays."""
+    import numpy as np
+    r_earth = 6378137.0
+    lon = np.degrees(mx / r_earth)
+    lat = np.degrees(2.0 * np.arctan(np.exp(my / r_earth)) - math.pi * 0.5)
+    ex, ey = vc.latlon_to_local_m(float(lat[0]), float(lon[0]))
+    x = np.radians(lon - vc.ORIGIN_LON) * r_earth * math.cos(math.radians(vc.ORIGIN_LAT))
+    y = np.radians(lat - vc.ORIGIN_LAT) * r_earth
+    if abs(x[0] - ex) > 0.05 or abs(y[0] - ey) > 0.05:
+        raise ValueError("vectorised local-metre conversion disagrees with vilnius_classifier")
+    return x, y
+
+
+def _build_photomesh_source_fast(i3s_dir, cx, cy, chunk_size_m, only):
+    import numpy as np
+    with open(os.path.join(i3s_dir, "spatial_index.json"), encoding="utf-8") as f:
+        sidx = json.load(f)
+    with open(os.path.join(i3s_dir, "calibration.json"), encoding="utf-8") as f:
+        dz_offset = float(json.load(f)["dz_offset_m"])
+
+    x0_c, y0_c = cx * chunk_size_m - 12.0, cy * chunk_size_m - 12.0
+    x1_c, y1_c = (cx + 1) * chunk_size_m + 12.0, (cy + 1) * chunk_size_m + 12.0
+
+    mats, cos, uvs, mids = [], [], [], []
+    seen = set()
+    for nd in sidx["nodes"]:
+        g = int(nd["geom_resource"])
+        if g in seen or (only is not None and g not in only):
+            continue
+        ab = nd["aabb_3857"]
+        la0, lo0 = epsg3857_to_latlon(ab[0], ab[1])
+        la1, lo1 = epsg3857_to_latlon(ab[3], ab[4])
+        nx0, ny0 = vc.latlon_to_local_m(la0, lo0)
+        nx1, ny1 = vc.latlon_to_local_m(la1, lo1)
+        if nx1 < x0_c or nx0 > x1_c or ny1 < y0_c or ny0 > y1_c:
+            continue
+        gp = os.path.join(i3s_dir, "geom", f"{nd['geom_resource']}.bin")
+        tp = os.path.join(i3s_dir, "tex", f"{nd['tex_resource']}.jpg")
+        if not (os.path.isfile(gp) and os.path.isfile(tp)):
+            continue
+        with open(gp, "rb") as f:
+            pos, uv = _decode_i3s_np(f.read(), nd["obb_center"])
+        ntri = len(pos) // 3
+        if ntri == 0:
+            continue
+        pos, uv = pos[:ntri * 3], uv[:ntri * 3]
+        seen.add(g)
+
+        mat_idx = len(mats)
+        mat = bpy.data.materials.new(name=f"src_{nd['tex_resource']}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+        diff_n = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        tex_n = nt.nodes.new("ShaderNodeTexImage")
+        img = bpy.data.images.load(tp, check_existing=True)
+        img.colorspace_settings.name = "sRGB"
+        tex_n.image = img
+        nt.links.new(tex_n.outputs["Color"], diff_n.inputs["Color"])
+        nt.links.new(diff_n.outputs["BSDF"], out_n.inputs["Surface"])
+        mats.append(mat)
+
+        lx, ly = _local_m_np(pos[:, 0], pos[:, 1])
+        cos.append(np.column_stack((lx, ly, pos[:, 2] - dz_offset)))
+        uvs.append(uv)
+        mids.append(np.full(ntri, mat_idx, np.int32))
+
+    mesh = bpy.data.meshes.new("photomesh_source")
+    for m in mats:
+        mesh.materials.append(m)
+    if cos:
+        co = np.concatenate(cos).astype(np.float32)
+        uv = np.concatenate(uvs).astype(np.float32)
+        mid = np.concatenate(mids)
+        nv = len(co)
+        nf = nv // 3
+        mesh.vertices.add(nv)
+        mesh.vertices.foreach_set("co", co.ravel())
+        mesh.loops.add(nv)
+        mesh.loops.foreach_set("vertex_index", np.arange(nv, dtype=np.int32))
+        mesh.polygons.add(nf)
+        mesh.polygons.foreach_set("loop_start", np.arange(0, nv, 3, dtype=np.int32))
+        mesh.polygons.foreach_set("loop_total", np.full(nf, 3, np.int32))
+        mesh.polygons.foreach_set("material_index", mid)
+        uv_layer = mesh.uv_layers.new(name="UVMap")
+        uv_layer.data.foreach_set("uv", uv.ravel())
+        mesh.update(calc_edges=True)
+        if mesh.validate(verbose=False):
+            print("[bake] photomesh source: Blender fixed invalid geometry", flush=True)
+    obj = bpy.data.objects.new("photomesh_source", mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj, len(mats)
+
+
+def _build_photomesh_source_bmesh(i3s_dir, cx, cy, chunk_size_m, only=None):
+    """Load Vilnius_mesh_2022 nodes intersecting chunk (cx, cy) into one source object (per-vertex bmesh: the
+    fallback of build_photomesh_source)."""
     with open(os.path.join(i3s_dir, "spatial_index.json"), encoding="utf-8") as f:
         sidx = json.load(f)
     with open(os.path.join(i3s_dir, "calibration.json"), encoding="utf-8") as f:
@@ -332,6 +530,8 @@ def build_photomesh_source(i3s_dir, cx, cy, chunk_size_m):
         nx0, ny0 = vc.latlon_to_local_m(la0, lo0)
         nx1, ny1 = vc.latlon_to_local_m(la1, lo1)
         if nx1 < x0_c or nx0 > x1_c or ny1 < y0_c or ny0 > y1_c:
+            continue
+        if only is not None and int(nd["geom_resource"]) not in only:
             continue
 
         gp = os.path.join(i3s_dir, "geom", f"{nd['geom_resource']}.bin")
@@ -405,10 +605,13 @@ def configure_device(scene):
     return "CPU"
 
 
-def bake_pass(src_obj, target_obj, cage_extrusion, max_ray_dist, margin, use_clear):
+def bake_pass(src_obj, target_obj, cage_extrusion, max_ray_dist, margin, use_clear, bake_type="DIFFUSE"):
     if len(target_obj.data.polygons) == 0:
         return
     scene = bpy.context.scene
+    if bake_type == "NORMAL":
+        scene.render.bake.normal_space = "TANGENT"
+        scene.render.bake.normal_r, scene.render.bake.normal_g, scene.render.bake.normal_b = "POS_X", "POS_Y", "POS_Z"
     scene.render.bake.use_pass_direct = False
     scene.render.bake.use_pass_indirect = False
     scene.render.bake.use_pass_color = True
@@ -422,7 +625,88 @@ def bake_pass(src_obj, target_obj, cage_extrusion, max_ray_dist, margin, use_cle
     src_obj.select_set(True)
     target_obj.select_set(True)
     bpy.context.view_layer.objects.active = target_obj
-    bpy.ops.object.bake(type="DIFFUSE")
+    bpy.ops.object.bake(type=bake_type)
+
+
+def _lock_file(path, timeout=120.0):
+    t0 = time.time()
+    while True:
+        try:
+            return os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY), path
+        except FileExistsError:
+            try:
+                if time.time() - os.path.getmtime(path) > 300:   # a crashed holder's leftover
+                    os.remove(path)
+                    continue
+            except OSError:
+                pass
+            if time.time() - t0 > timeout:
+                return None, path
+            time.sleep(0.2)
+
+
+def _unlock_file(lock):
+    fd, path = lock
+    if fd is not None:
+        os.close(fd)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def _set_bake_image(mat, img):
+    """Point the target material's active image node (the one Cycles bakes into) at img."""
+    nt = mat.node_tree
+    node = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image == img), None)
+    if node is None:
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = img
+    nt.nodes.active = node
+
+
+def bake_normals(src_obj, dst_walls, dst_roofs, mat, atlas_img, size, args):
+    """Tangent-space normal map of the photomesh's shape into a new image. Misses stay flat. Returns the image."""
+    nimg = bpy.data.images.new(name=f"{atlas_img.name}_normal", width=size, height=size, alpha=False)
+    nimg.colorspace_settings.name = "Non-Color"
+    nimg.generated_color = (0.5, 0.5, 1.0, 1.0)
+    try:
+        import numpy as np
+        flat = np.empty((size * size, 4), np.float32)
+        flat[:] = (0.5, 0.5, 1.0, 1.0)
+        nimg.pixels.foreach_set(flat.ravel())
+    except Exception:  # noqa: BLE001
+        nimg.pixels = [0.5, 0.5, 1.0, 1.0] * (size * size)
+    _set_bake_image(mat, nimg)
+    try:
+        print("[bake] Pass N (relief normal map, walls + roofs)...", flush=True)
+        bake_pass(src_obj, dst_walls, args.wall_extrusion, args.max_ray_distance, args.margin, False, "NORMAL")
+        bake_pass(src_obj, dst_roofs, args.roof_extrusion, args.max_ray_distance, args.margin, False, "NORMAL")
+    finally:
+        _set_bake_image(mat, atlas_img)
+    return nimg
+
+
+def finish_normal_png(nimg, out_png):
+    """Soften the baked normals (NORMAL_BAKE_STRENGTH toward flat: the photomesh is noisy), flip green for the
+    game (DirectX-style) and save as a non-colour PNG."""
+    import numpy as np
+    w, h = nimg.size
+    px = np.empty(w * h * 4, np.float32)
+    nimg.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    n = px[:, :3] * 2.0 - 1.0
+    n[:, :2] *= NORMAL_BAKE_STRENGTH
+    n[:, 2] = np.maximum(n[:, 2], 0.05)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+    if NORMAL_FLIP_G:
+        n[:, 1] = -n[:, 1]
+    px[:, :3] = n * 0.5 + 0.5
+    px[:, 3] = 1.0
+    nimg.pixels.foreach_set(px.ravel())
+    nimg.filepath_raw = out_png
+    nimg.file_format = "PNG"
+    nimg.save()
 
 
 def parse_args():
@@ -492,6 +776,7 @@ def main():
     print(f"[bake] Source: {n_nodes} I3S nodes, {len(src_obj.data.polygons)} tris", flush=True)
 
     dt_bake = 0.0
+    dev_used = "-"
     dt_inpaint = 0.0
     dt_texconv = 0.0
     dds_path = None
@@ -505,10 +790,24 @@ def main():
         dev_used = configure_device(scene)
         dst_walls, dst_roofs = split_wall_and_roof_targets(dst_obj)
         t0 = time.time()
+        exact_clear = True
+        if WIDE_FILL:
+            print("[bake] Pass 0 (wide fill: cage / ray x2, under the exact passes)...", flush=True)
+            bake_pass(src_obj, dst_walls, args.wall_extrusion * 2.0, args.max_ray_distance * 2.0, args.margin, use_clear=True)
+            bake_pass(src_obj, dst_roofs, args.roof_extrusion * 2.0, args.max_ray_distance * 2.0, args.margin, use_clear=False)
+            exact_clear = False
         print(f"[bake] Pass 1/2 (walls: {len(dst_walls.data.polygons)} tris, cage={args.wall_extrusion}m, ray={args.max_ray_distance}m)...", flush=True)
-        bake_pass(src_obj, dst_walls, args.wall_extrusion, args.max_ray_distance, args.margin, use_clear=True)
+        bake_pass(src_obj, dst_walls, args.wall_extrusion, args.max_ray_distance, args.margin, use_clear=exact_clear)
         print(f"[bake] Pass 2/2 (roofs: {len(dst_roofs.data.polygons)} tris, cage={args.roof_extrusion}m, ray={args.max_ray_distance}m)...", flush=True)
         bake_pass(src_obj, dst_roofs, args.roof_extrusion, args.max_ray_distance, args.margin, use_clear=False)
+        normal_img = None
+        if BAKE_NORMALS:
+            try:
+                normal_img = bake_normals(src_obj, dst_walls, dst_roofs, dst_obj.data.materials[0], atlas_img,
+                                          args.atlas_size, args)
+            except Exception as ex:  # noqa: BLE001
+                normal_img = None
+                print(f"[bake] relief normal map failed ({ex!r}); colour only", flush=True)
         dt_bake = time.time() - t0
         print(f"[bake] Bake finished on {dev_used} in {dt_bake:.2f}s", flush=True)
 
@@ -541,8 +840,18 @@ def main():
         subprocess.run([args.texconv, "-f", dds_format, "-srgb", "-m", "0", "-y", "-o", tex_dir, color_png], check=True)
         dt_texconv = time.time() - t_tc0
         dds_path = os.path.join(tex_dir, f"{mat_name}.color.dds")
+        normal_vfs = None
+        if normal_img is not None:
+            try:
+                normal_png = os.path.join(tex_dir, f"{mat_name}.normal.png")
+                finish_normal_png(normal_img, normal_png)
+                subprocess.run([args.texconv, "-f", "BC1_UNORM", "-m", "0", "-y", "-o", tex_dir, normal_png], check=True)
+                normal_vfs = f"/levels/beamng_earth/art/shapes/vilnius_lod2/textures/baked/{mat_name}.normal.dds"
+            except Exception as ex:  # noqa: BLE001
+                print(f"[bake] relief normal map not written ({ex!r}); colour only", flush=True)
 
         mat_json_path = os.path.join(args.output_dir, "main.materials.json")
+        lock = _lock_file(mat_json_path + ".lock")   # two Blenders side by side: no lost entries
         mats_json = {}
         if os.path.isfile(mat_json_path):
             with open(mat_json_path, encoding="utf-8") as f:
@@ -566,8 +875,16 @@ def main():
                 }
             ],
         }
-        with open(mat_json_path, "w", encoding="utf-8") as f:
+        if normal_vfs:
+            st0 = mats_json[mat_name]["Stages"][0]
+            st0["normalMap"] = normal_vfs
+            st0["normalMapStrength"] = 1.0
+            st0["detailNormalMapStrength"] = 0.25    # the real relief carries the wall now; plaster grain stays faint
+        tmp = f"{mat_json_path}.tmp.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(mats_json, f, indent=2)
+        os.replace(tmp, mat_json_path)
+        _unlock_file(lock)
 
     t_dae0 = time.time()
     dae_path = os.path.join(args.output_dir, f"{chunk_name}.dae")
@@ -592,6 +909,10 @@ def main():
         "inpaint_color_s": round(dt_inpaint, 2),
         "texconv_dds_s": round(dt_texconv, 2),
         "dae_export_s": round(dt_dae, 2),
+        "device": dev_used,
+        "miss_median": MISS_STATS.get("median"),
+        "miss_p90": MISS_STATS.get("p90"),
+        "photomesh_nodes": n_nodes,
         "dae_path": dae_path,
         "dds_path": dds_path,
     }
