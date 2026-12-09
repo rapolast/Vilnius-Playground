@@ -6070,6 +6070,7 @@ BORE_FIT = os.environ.get("BNE_TUNNEL_BORE_FIT", "on") != "off"   # a tube no ta
 BORE_FIT_M = 0.7        # m kept between a tube's vault and a road over it (arch_raise's soil + 0.1)
 BORE_FIT_MAX_M = 250.0  # m: covered sections up to this long are fitted under the roads over them
 TUNNEL_FULL_H = 6.8     # m: roadmesh.TUNNEL_H (a full tube's height: the shorter ones are kept in heights)
+THIN_TUBE_FIT = os.environ.get("VILNIUS_THIN_TUBE_FIT", "on") != "off"   # (local) a full tube under thin ground lowered
 CHAIN_PORTAL_M = 3.0    # m: a tunnel part's end this near its own road's ground part is a portal (_chain_pins) ...
 CHAIN_END_M = 1.0       # ... or this near another ground road's end, or on one running on in line with it
 CHAIN_JOIN_M = 1.5      # m: tunnel parts' ends this near one another are one joint of the network
@@ -6508,6 +6509,8 @@ def walk_sides(spec, left_hand=False):
     if street is not None:
         return tuple(side for side, walk in street.walks() if walk.setback == 0.)
     if getattr(spec, "sides", None):
+        if MEDIAN_LAWN_ON and spec.oneway and has_median(spec):     # (no sidewalk on the median's side: its band)
+            return tuple(s for s in spec.sides if s != median_side(spec, left_hand))
         return tuple(spec.sides)
     if (spec.cls == "trunk" or has_median(spec)) and spec.oneway:     # (a divided road's median: its curbed band)
         right = -1 if spec.dir >= 0 else 1
@@ -6521,6 +6524,23 @@ MEDIAN_CURB_W = 0.6     # ... a curbed band this wide along each carriageway, ..
 MEDIAN_MIN_M = 0.8      # ... where its ground between them is this wide or more (Boston Street's is ~1.5 m of concrete
                         # curb, Mapillary 2026-10-17), lawn on one wider than MEDIAN_SLAB_M (surface.paint_roads), ...
 MEDIAN_MAX_M = 16.0     # ... and no wider (two one-way streets a block apart are not one road with a median)
+# Vilnius (Rapolas, 2026-12-09: Konstitucijos pr. and Laisvės pr. "should have parts with the green island in the middle
+# of the road"): a median's raised band is grass inside its curb, not a concrete slab (the city's aerial photo: a ~3.5 m
+# strip of grass and trees on Konstitucijos pr., 12-16 m of grass on Laisvės pr.), and Laisvės pr.'s widest parts (8 m
+# carriageways 24.6 m apart: 16.7 m of ground) are still a median: they had a sidewalk on the median's side instead.
+# BNE_MEDIAN_LAWN=on / off (a build switch: revisit.code_key); on with the Vilnius streamer.
+MEDIAN_LAWN_ON = os.environ.get("BNE_MEDIAN_LAWN", "on" if os.environ.get("BNE_VILNIUS_STREAM", "").strip() not in (
+    "", "0", "off") else "off").strip().lower() in ("on", "1", "yes", "true")
+MEDIAN_LAWN_MIN_W = 0.45    # m: a band at least this wide has grass past its curb top (sidewalks.CURB_W: 0.15 m)
+MEDIAN_HALF_GAP_M = 0.15    # m a slab median's half keeps short of the middle (extras)
+if MEDIAN_LAWN_ON:
+    MEDIAN_MAX_M = 22.0     # (medians.MAX_GAP_M)
+    MEDIAN_HALF_GAP_M = 0.02    # (the two halves' backs met in a 0.3 m groove of curb concrete down the lawn's middle)
+    # a city's divided road with no surveyed width: its carriageways out to 3.5 m of median, not 1.5 m (Konstitucijos
+    # pr.: 14.3 m centre to centre, three lanes of ~11 m each side of 3.5 m of grass and trees on the 2024 aerial; they
+    # were 12 m each with 2.3 m between). 22 of central Vilnius's 188 divided pieces change (Konstitucijos pr., Ukmergės
+    # g., Kalvarijų g., Tuskulėnų g., Gelvonų g., Oslo g.): 0.5-2 m narrower, towards their lanes' own width.
+    URBAN_MEDIAN_M = 3.5
 
 
 def has_median(spec):
@@ -6532,6 +6552,9 @@ def median_side(spec, left_hand=False):
     """The side (+1 left / -1 right of the geometry) of a divided road's carriageway that faces its median, or None."""
     if not has_median(spec):
         return None
+    if MEDIAN_LAWN_ON:      # (by its direction: the driver's left; the map's own sidewalk sides say nothing of it)
+        right = -1 if (spec.dir or 1) >= 0 else 1
+        return right if left_hand else -right
     return -walk_sides(spec, left_hand)[0]
 
 
@@ -6722,7 +6745,7 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
             mw = median_width(spec)
             # (each carriageway's half, a hair short of the middle: touching the other's carriageway where the gap
             # narrows, the band was cut away)
-            band = max(0.3, mw / 2 - 0.15) if mw <= MEDIAN_SLAB_M else MEDIAN_CURB_W
+            band = max(0.3, mw / 2 - MEDIAN_HALF_GAP_M) if mw <= MEDIAN_SLAB_M else MEDIAN_CURB_W
             out.append(({**SIDEWALK, "side": ms, "median": True}, band, offset_polyline(pts, ms * (wv / 2 + band / 2))))
             if kind == "paved":     # a double yellow line along it (Boston Street, Mapillary 2026-10-17) ...
                 look = {"m": st.centre, "tl": CENTRE["tl"], "p": CENTRE["p"]}
@@ -6731,6 +6754,12 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
                     out.append((look, st.w, offset_polyline(
                         pts, ms * (wv / 2 - EDGE_LINE["inset"] - k * (st.w + st.double_gap)))))
             out.append(({**GUTTER, "side": ms}, GUTTER["w"], offset_polyline(pts, ms * (wv / 2 - GUTTER["w"] / 2))))
+    elif MEDIAN_LAWN_ON and median_side(spec, left_hand) is not None:
+        # a divided road with no sidewalks of its own (the map draws them apart: Konstitucijos pr.) still has its
+        # median's curbed band (the gap was bare ground between two edge lines)
+        ms, mw = median_side(spec, left_hand), median_width(spec)
+        band = max(0.3, mw / 2 - MEDIAN_HALF_GAP_M) if mw <= MEDIAN_SLAB_M else MEDIAN_CURB_W
+        out.append(({**SIDEWALK, "side": ms, "median": True}, band, offset_polyline(pts, ms * (wv / 2 + band / 2))))
     base = pts                              # (the asphalt's own line: its edge decal)
     if shift is not None:                   # (the markings from here on: shifted at a merge / split)
         pts = offset_polyline(pts, shift)
@@ -6805,6 +6834,9 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
                 if sweden and how == "bus":      # (M6: broken, wider than the lane lines)
                     mark("lane", "line_white", max(lw_, markings.M6_W), along, markings.M6_PATTERN)
                     continue
+                if how == "bus" and st is markings.STYLES.get("LT"):     # (KET 1.2: a wide solid line)
+                    mark("lane", "line_white", max(lw_, markings.LT_BUS_W), along)
+                    continue
                 if lane_growth is None:
                     mark("lane", "line_white", lw_, along, None if how else pat)
                     continue
@@ -6818,11 +6850,12 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
             elif role == "twltl":           # solid on the through side, broken on the turn lane's (MUTCD 3B.05)
                 mark("centre", st.centre, lw_, at(off + how * d))
                 mark("centre", st.centre, lw_, at(off - how * d), cpat)
-            elif how == "double" or (sweden and lanes >= 4 and how is None):     # (TSFS 2010:171 2 kap. 17 §)
+            elif how == "double" or (sweden and lanes >= 4 and how is None) \
+                    or (how is None and st.double_from and max(lanes, len(plan) + 1) >= st.double_from):     # (TSFS 2010:171 2 kap. 17 §; LT 1.3)
                 if st.warning and w < markings.WARNING_BELOW_M:
                     mark("centre", st.centre, lw_, at(off), st.warning)
                 elif st.centre == "line_yellow" or sweden or st is markings.STYLES.get("GB") \
-                        or st is markings.STYLES.get("PL"):      # (P-4: two continuous 0.12 m lines)
+                        or st is markings.STYLES.get("PL") or st.double_from:      # (P-4: two continuous 0.12 m lines)
                     for sd in (1, -1):
                         mark("centre", st.centre, lw_, at(off + sd * d))
                 else:
@@ -6840,7 +6873,7 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
         # more get a solid line (the Americas: double solid yellow), and in the US a town's street a double solid one;
         # otherwise one broken line in the country's colour and town / country pattern
         solid = lanes >= 4 or (st.double_centre_urban and urban)
-        if solid and (st.centre == "line_yellow" or sweden):
+        if solid and (st.centre == "line_yellow" or sweden or st.double_from):
             for side in (1, -1):
                 mark("centre", st.centre, lw_, offset_polyline(pts, side * (st.double_gap + lw_) / 2))
         elif solid:
@@ -7626,6 +7659,9 @@ def lane_tags(feats, i):
         col = feats.attrs.get(railtags.lane_attr(k))
         if col is not None and col[i] not in (None, ""):
             out[k] = col[i]
+    vb = feats.attrs.get("vilnius_bus")         # (the city's bus lanes where the map has none: vilniuscity.py)
+    if vb is not None and vb[i] is not None:
+        out["vilnius:bus"] = vb[i]
     import franceroads
     return franceroads.observed_lane_tags(feats, i, out)
 
@@ -7642,6 +7678,9 @@ def lane_tag_parts(feats, i):
         fast.require(383, "lane_tag_parts")
         got = fast._ef.lane_tag_parts(parts[i])
         if got is not None:
+            vb = feats.attrs.get("vilnius_bus")     # (vilniuscity.py's bus lanes on each way's tags)
+            if vb is not None and vb[i] is not None:
+                got = [(a, b, w, {**(t or {}), "vilnius:bus": vb[i]}) for a, b, w, t in got]
             return got
     rec = feats.attrs.get("src_record")
     return [(0.0, 1.0, railtags.way_id(str(rec[i])) if rec is not None else None, lane_tags(feats, i))]
@@ -10570,6 +10609,15 @@ class TunnelProfiles(BridgeProfiles):
                     # Tunnel's west portal: 1,600 lane cells short of clearance under its ramps' boxes))
                     low_h = MAJOR_LOW_H
                 room = math.inf             # (t1k: the tallest tube the ground and the roads over it leave room for)
+                if kd == 2 and not underwater and THIN_TUBE_FIT:
+                    # (a full tube under ground thinner than the tube over most of its length: sized from that cover as
+                    # a low arch is. One high DEM sample made Gelezinio Vilko's 330 m west bore in Vilnius a 6.8 m tube
+                    # under ~5.7 m of square, its roof standing ~1 m out of Gedimino pr.; its twin bore is a 5 m box)
+                    c_ = cover[a:b + 1]
+                    if len(c_) >= 3 and float(np.median(c_)) < roadmesh.TUNNEL_H + TUNNEL_SOIL_M:
+                        k0, k1 = int(len(c_) * 0.2), max(int(len(c_) * 0.8), int(len(c_) * 0.2) + 1)
+                        th = float(np.clip(float(np.percentile(c_[k0:k1], 20)) - TUNNEL_SOIL_M, low_h,
+                                           roadmesh.TUNNEL_H))
                 if kd == 1:
                     c_ = cover[a:b + 1]
                     k0, k1 = int(len(c_) * 0.2), max(int(len(c_) * 0.8), int(len(c_) * 0.2) + 1)
@@ -16115,6 +16163,10 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
                 ramps = [] if detached else junctions.ramp_ranges(run, rl)
                 walks.append({"pts": run, "side": side, "caps": caps, "ramps": ramps, "w": w, "fid": fid,
                               "median": rn.get("median", False), **style, **v2_extra})
+                if MEDIAN_LAWN_ON and rn.get("median") and w >= MEDIAN_LAWN_MIN_W and not style:
+                    # (a median's band: lawn inside its curb, as a roundabout island's planting: sidewalks.PLANTINGS)
+                    walks[-1].update(brick=True, mat=_sw.PLANTINGS[0])
+                    walks[-1].pop("town_mat", None)
                 if v2_extra:
                     ends = []
                     for q in (run[0, :2], run[-1, :2]):

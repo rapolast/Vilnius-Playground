@@ -650,6 +650,7 @@ class MapData:
         self._rails(key, layer, c)
         self._lanes(key, layer, c)
         self._drive(key, layer, c)
+        self._city(c)
         if all(c.__dict__.get(f) == feats.__dict__.get(f) for f in ("_rails_built", "_lanes_built", "_drive_built")):
             return feats                    # (nothing joined: unreachable again, faulted by the join)
         k = (str(_key(key)), layer)
@@ -675,6 +676,15 @@ class MapData:
                 feats.__dict__["_drive_built"] = built
         except Exception as e:      # (the roads as they are)
             log.debug("drivetags join %s: %s: %s", key, type(e).__name__, e)
+
+    def _city(self, feats):
+        """Vilnius municipality street data on the roads layer (vilniuscity.py: surfaces, bus lanes), in place; after
+        _drive (it rewrites osm_surface). Nothing without the city's file."""
+        try:
+            import vilniuscity
+            vilniuscity.join(feats)
+        except Exception as e:      # (the roads as they are)
+            log.debug("vilniuscity join: %s: %s", type(e).__name__, e)
 
     # --- the roads layer as decoded, on disk (roadlayercache.py) ---------------------------------
     def _dec_dir(self, key, layer):
@@ -1960,6 +1970,7 @@ class MapData:
                         self._dec_store(key, layer, dec, f, ctx, vers)
                 if layer == "roads":
                     self._drive(key, layer, f)             # (after the decode is kept: drivefeat's way tags)
+                    self._city(f)                          # (Vilnius municipality surfaces / bus lanes: vilniuscity.py)
                 if layer == "buildings":
                     f = mapgeom.drop_huge(f, BUILDING_MAX_M2)
                     # (OpenStreetMap over machine-learned outlines where OSM maps the cell's buildings: osmml.py)
