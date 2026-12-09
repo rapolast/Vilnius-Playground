@@ -3281,6 +3281,21 @@ local function onUpdate(dtReal, dtSim)
     end
     return
   end
+  do    -- (Vilnius static LoD2 chunks: only those near the camera and ahead of the car stay loaded, vilniuslod2.lua)
+    local vl = package.loaded['beamngEarth/vilniuslod2']
+    if vl and vl.update then
+      local ok, err = pcall(vl.update, dtReal)
+      if not ok then log('W', 'beamngEarth', 'vilniuslod2 update: ' .. tostring(err)) end
+    end
+  end
+  do    -- (Vilnius traffic: car mix, driving style, cars by the clock, vilniustraffic.lua)
+    local ok, err = pcall(function()
+      local a = st.inOurLevel and st.anchor
+      local inV = a and require('beamngEarth/vilniusbus').inVilnius(a.lat, a.lon) or false
+      require('beamngEarth/vilniustraffic').update(dtReal, inV, navgraph.ADAPTIVE)
+    end)
+    if not ok then log('W', 'beamngEarth', 'vilniustraffic update: ' .. tostring(err)) end
+  end
   do    -- (the land's heights a mod asked for past the block: sent while any wait, ground.lua)
     local gm = package.loaded['beamngEarth/ground']
     if gm and gm.dirty then
