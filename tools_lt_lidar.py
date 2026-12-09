@@ -23,7 +23,10 @@ from PIL import Image
 from pyproj import Transformer
 from scipy import ndimage
 
-ROOT = r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+import vilnius_paths as vp  # noqa: E402  (where the install folder is: scripts/vilnius_paths.py)
+
+ROOT = vp.ROOT
 DEFAULT_CSV = os.path.join(ROOT, "data", "lithuania", "raw", "LiDAR_lapai_URL.csv")
 DEFAULT_OUT = os.path.join(ROOT, "data", "lithuania", "terrarium")
 DEFAULT_TMP = os.path.join(ROOT, "data", "lithuania", "raw", "tmp")

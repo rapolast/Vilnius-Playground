@@ -104,6 +104,12 @@ def tile_props(frame, tx, ty, md, elev, lamps=None):
                     _billboards(frame, feats, None, (x0, y0, x1, y1), roads_xy, placed)
         except Exception as ex:
             log.warning("billboards: %s: %s", type(ex).__name__, ex)
+    try:                # (Vilnius: the city's advertising register, vilniusads.py; nothing elsewhere or without its file)
+        import vilniusads
+        vilniusads.rows(frame, (x0, y0, x1, y1), _Once(lambda: _drive_polylines(
+            frame, _layer(md, roads.cells_of_tile(frame, tx, ty, margin=vilniusads.ROAD_M), "roads"))), placed)
+    except Exception as ex:
+        log.warning("vilnius ads: %s: %s", type(ex).__name__, ex)
     for feats, rows in blds:
         _barns(frame, feats, rows, (x0, y0, x1, y1), placed, skip)
     boxes.sort(key=lambda b: (b["x"], b["y"]))
@@ -783,6 +789,26 @@ def _polylines(frame, layers):
         got, at = _memo(feats, "lines", frame, lambda: _layer_lines(frame, feats))
         pick = _picked(feats, rows, at)
         lines.extend(got if pick is None else (got[k] for k in np.flatnonzero(pick).tolist()))
+    return lines
+
+
+DRIVE_CLASSES = {"motorway", "trunk", "primary", "secondary", "tertiary", "residential", "living_street",
+                 "unclassified", "service", "unknown"}
+
+
+def _drive_polylines(frame, layers):
+    """_polylines of the roads cars drive on (not footways, paths, cycleways, steps or rails)."""
+    lines = []
+    for feats, rows in layers:
+        got, at = _memo(feats, "lines", frame, lambda: _layer_lines(frame, feats))
+        pick = _picked(feats, rows, at)
+        cls = _cls(feats)
+        for k, i in enumerate(at):
+            if pick is not None and not pick[k]:
+                continue
+            if cls is not None and str(cls[i]) not in DRIVE_CLASSES:
+                continue
+            lines.append(got[k])
     return lines
 
 

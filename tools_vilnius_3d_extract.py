@@ -13,12 +13,15 @@ from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
 
-ROOT = r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth"
-SERVER_DIR = os.path.join(ROOT, "BeamNG.Earth", "server")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+import vilnius_paths as vp  # noqa: E402  (where the install folder is: scripts/vilnius_paths.py)
+
+ROOT = vp.ROOT
+SERVER_DIR = vp.SERVER_DIR
 I3S_DIR = os.path.join(ROOT, "data", "lithuania", "i3s_vilnius")
 DEM_DIR = os.path.join(ROOT, "data", "lithuania", "terrarium")
-CACHE_DIR = os.path.join(ROOT, "BeamNG.Earth", "cache")
-THREEDMR_CACHE = r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\temp\beamngEarth\threedmr_cache"
+CACHE_DIR = os.path.join(vp.EARTH_REPO, "cache")
+THREEDMR_CACHE = vp.THREEDMR_CACHE
 PREVIEW_PATH = os.path.join(ROOT, "data", "lithuania", "facades_preview", "3d_extract_preview.png")
 
 os.environ.setdefault("BNE_LOCAL_DEM_DIR", DEM_DIR)

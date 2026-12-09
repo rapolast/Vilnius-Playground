@@ -31,7 +31,9 @@ if SCRIPT_DIR not in sys.path:
 import ingest_vilnius_pastatai as ivp
 import vilnius_classifier as vc
 
-ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+import vilnius_paths as vp  # noqa: E402
+
+ROOT_DIR = vp.ROOT
 DATA_LT = os.path.join(ROOT_DIR, "data", "lithuania")
 TERRARIUM_DIRS = (
     os.path.join(DATA_LT, "terrarium"),
@@ -41,18 +43,17 @@ PASTATAI_DIR = os.path.join(DATA_LT, "pastatai_3d")
 I3S_DIR = os.path.join(DATA_LT, "i3s_vilnius")
 BUILD_STATE_PATH = os.path.join(DATA_LT, "build_state.json")
 LOG_PATH = os.path.join(ROOT_DIR, "logs", "vilnius_bake.log")
-BLENDER_EXE = r"C:\Program Files\Blender Foundation\Blender 3.2\blender.exe"
+BLENDER_EXE = vp.blender_exe()
 BAKE_SCRIPT = os.path.join(SCRIPT_DIR, "bake_vilnius_lod2_textures.py")
-DEFAULT_OUT = (
-    r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked"
-    r"\beamng_earth\levels\beamng_earth\art\shapes\vilnius_lod2"
-)
+DEFAULT_OUT = vp.LOD2_OUT
 I3S_BASE_URL = "https://opencity.idvilnius.lt/server/rest/services/3D/Vilnius_mesh_2022/SceneServer/layers/0"
 
 # Old Town 250m BC7 zone bounds (WGS84 lat/lon)
 OLD_TOWN_BBOX = (54.6745, 25.2740, 54.6885, 25.2990)
 
 _STOP_REQUESTED = threading.Event()
+import vilnius_progress as _vprog  # noqa: E402
+BOARD = _vprog.NULL   # the live progress board while a batch runs (vilnius_progress.Board)
 _FETCH_LOCK = threading.Lock()
 _STATE_LOCK = threading.Lock()
 
@@ -311,6 +312,19 @@ def discover_chunks(lidar, p3d_boxes, i3s_boxes):
     return chunks
 
 
+PM_VERSION = 2          # [U] generation: near-building photomesh, 50% miss rule, wide fill, relief normal maps
+PM_V2_SINCE = "2026-12-08T16:50"   # (the first v2 run's records carry no pm_v: they are the ones written since)
+
+
+def _done_this_pass(out_dir, ch, rec):
+    """Whether this chunk was baked by the current [U] generation (so [U] --upgrade-all does not start over)."""
+    if rec.get("pm_v", 0) >= PM_VERSION or str(rec.get("updated_at", "")) >= PM_V2_SINCE:
+        return True
+    cx, cy, sz = ch["cx"], ch["cy"], ch["chunk_size"]
+    tag = "250_" if abs(sz - 250.0) < 1.0 else ""
+    return os.path.isfile(os.path.join(out_dir, "textures", "baked", f"vilnius_baked{tag}_{cx}_{cy}.normal.dds"))
+
+
 def existing_chunk_dae(out_dir, ch):
     cx, cy, sz = ch["cx"], ch["cy"], ch["chunk_size"]
     if sz <= 250.0:
@@ -345,7 +359,9 @@ def ensure_chunk_inputs(ch, logger):
     lat_s, lon_w = local_m_to_latlon(cx * sz - 15.0, cy * sz - 15.0)
     lat_n, lon_e = local_m_to_latlon((cx + 1) * sz + 15.0, (cy + 1) * sz + 15.0)
 
+    BOARD.stage(ch.get("id"), "waiting for the other chunk's download")
     with _FETCH_LOCK:
+        BOARD.stage(ch.get("id"), "reading Pastatai_3D buildings")
         # 1. Pastatai_3D (existing buildings only)
         np_dir = os.path.join(PASTATAI_DIR, "nodepages")
         nodes_dir = os.path.join(PASTATAI_DIR, "nodes")
@@ -371,9 +387,13 @@ def ensure_chunk_inputs(ch, logger):
             os.replace(tmp, meta_path)
 
         # 2. Vilnius_mesh_2022 L-1 nodes (only where manifest covers this chunk)
+        if not ch["has_i3s"]:
+            return
+        if _ensure_i3s_selected(ch, logger):
+            return
         man_path = os.path.join(I3S_DIR, "manifest.json")
         sidx_path = os.path.join(I3S_DIR, "spatial_index.json")
-        if ch["has_i3s"] and os.path.isfile(man_path) and os.path.isfile(sidx_path):
+        if os.path.isfile(man_path) and os.path.isfile(sidx_path):
             from_3857 = Transformer.from_crs("EPSG:3857", "EPSG:4326", always_xy=True)
             with open(man_path, encoding="utf-8") as f:
                 man = json.load(f)
@@ -423,6 +443,99 @@ def ensure_chunk_inputs(ch, logger):
                 os.replace(tmp, sidx_path)
 
 
+# 2026-12-08 (builder [U] speed): only the photomesh nodes that come near a building are fetched and baked
+# (vilnius_i3s_select: ~19% of a chunk's nodes), several downloads at once, and the city index read from
+# manifest_index.npz instead of the 190 MB manifest.json with a pyproj call per node. BNE_VILNIUS_I3S_ALL=1: as before.
+DL_THREADS = max(1, min(8, int(os.environ.get("BNE_VILNIUS_DL_THREADS", "6") or 6)))
+MIN_FREE_GB = float(os.environ.get("BNE_VILNIUS_MIN_FREE_GB", "15") or 15)
+_SIDX_LOCK = threading.Lock()
+
+
+def _free_gb(path):
+    import shutil
+    try:
+        return shutil.disk_usage(path).free / 1e9
+    except OSError:
+        return 1e9
+
+
+def _ensure_i3s_selected(ch, logger):
+    """Fetch the chunk's building-touching photomesh nodes and write the chunk's node list for the bake.
+    False when the selection can't be used (no manifest_index.npz, BNE_VILNIUS_I3S_ALL=1): the old path runs."""
+    if os.environ.get("BNE_VILNIUS_I3S_ALL", "").strip() == "1":
+        return False
+    import vilnius_i3s_select as sel
+    man = sel.manifest_local(I3S_DIR)
+    if man is None:
+        return False
+    cx, cy, sz = ch["cx"], ch["cy"], ch["chunk_size"]
+    bld = sel.building_boxes(PASTATAI_DIR)
+    idx = sel.chunk_nodes(man, bld, cx, cy, sz)
+    todo = []
+    for j in idx:
+        g, t = int(man["gres"][j]), int(man["tres"][j])
+        gp = os.path.join(I3S_DIR, "geom", f"{g}.bin")
+        tp = os.path.join(I3S_DIR, "tex", f"{t}.jpg")
+        if not (os.path.isfile(gp) and os.path.isfile(tp)):
+            todo.append((j, g, t, gp, tp))
+    if todo:
+        free = _free_gb(I3S_DIR)
+        need = len(todo) * 1.7e-3
+        if free - need < MIN_FREE_GB:
+            raise RuntimeError(f"disk nearly full: {free:.0f} GB free, this chunk needs ~{need:.1f} GB "
+                               f"(stop at {MIN_FREE_GB:.0f} GB free, BNE_VILNIUS_MIN_FREE_GB)")
+        os.makedirs(os.path.join(I3S_DIR, "geom"), exist_ok=True)
+        os.makedirs(os.path.join(I3S_DIR, "tex"), exist_ok=True)
+
+        def fetch(item):
+            j, g, t, gp, tp = item
+            gb = _dl_if_missing(f"{I3S_BASE_URL}/nodes/{g}/geometries/0", gp)
+            tb = _dl_if_missing(f"{I3S_BASE_URL}/nodes/{t}/textures/0", tp)
+            return j, g, t, gb, tb
+
+        got = []
+        BOARD.stage(ch.get("id"), f"downloading photos 0/{len(todo)}")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=DL_THREADS) as dl:
+            for r in dl.map(fetch, todo):
+                got.append(r)
+                BOARD.downloaded(r[3] + r[4])
+                BOARD.stage(ch.get("id"), f"downloading photos {len(got)}/{len(todo)}")
+        _add_to_spatial_index(man, got)
+    sel.write_chunk_list(I3S_DIR, cx, cy, sz, [int(man["gres"][j]) for j in idx])
+    return True
+
+
+def _add_to_spatial_index(man, got):
+    """New nodes into spatial_index.json (the bake reads its obb centres and boxes from it). Written compact:
+    with indent=2 it grew past 100 MB and was rewritten after every chunk."""
+    sidx_path = os.path.join(I3S_DIR, "spatial_index.json")
+    with _SIDX_LOCK:
+        sidx = {"nodes": []}
+        if os.path.isfile(sidx_path):
+            with open(sidx_path, encoding="utf-8") as f:
+                sidx = json.load(f)
+        have = {int(nd["geom_resource"]) for nd in sidx.get("nodes", [])}
+        for j, g, t, gb, tb in got:
+            if g in have:
+                continue
+            a = [float(v) for v in man["aabb"][j]]
+            sidx.setdefault("nodes", []).append({
+                "node_index": -g,             # (the npz index has no node ids; unique and apart from real ones)
+                "geom_resource": g,
+                "tex_resource": t,
+                "vertex_count": 0,
+                "obb_center": [float(v) for v in man["center"][j]],
+                "aabb_3857": [a[0], a[1], 0.0, a[2], a[3], 0.0],
+                "geom_bytes": gb,
+                "tex_bytes": tb,
+            })
+            have.add(g)
+        tmp = f"{sidx_path}.tmp.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(sidx, f, separators=(",", ":"))
+        os.replace(tmp, sidx_path)
+
+
 def _dl_if_missing(url, dst, retries=4):
     if os.path.isfile(dst):
         return os.path.getsize(dst)
@@ -462,12 +575,17 @@ def run_chunk_subprocess(ch, out_dir, logger, dds_format_override="", atlas_size
         "--zone", ch["zone"],
         "--output-dir", out_dir,
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    BOARD.stage(ch.get("id"), "Blender: starting")
+    # its own process group on Windows: the console's Ctrl+C (stop after the current chunks) must not kill Blender
+    flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if os.name == "nt" else 0
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                            errors="replace", creationflags=flags)
     metrics = None
     lines_tail = collections.deque(maxlen=25)
     for line in proc.stdout:
         line_s = line.rstrip("\r\n")
         lines_tail.append(line_s)
+        BOARD.blender_line(ch.get("id"), line_s)
         if line_s.startswith("[BAKE_METRICS] "):
             try:
                 metrics = json.loads(line_s[len("[BAKE_METRICS] "):])
@@ -481,6 +599,9 @@ def run_chunk_subprocess(ch, out_dir, logger, dds_format_override="", atlas_size
         metrics = {"status": "ok", "total_blds": 0, "baked_blds": 0, "fallback_blds": 0}
     metrics["peak_ram_mb"] = peak_mb
     return metrics
+
+
+MANIFEST_TUNING = ("load_radius_m", "ahead_s", "ahead_max_m", "ahead_radius_m", "skyline_min_m", "skyline_far_m")
 
 
 def activate_zones(zones_arg, out_dir, all_chunks, logger):
@@ -533,8 +654,22 @@ def activate_zones(zones_arg, out_dir, all_chunks, logger):
     with open(os.path.join(out_dir, "active_zones.json"), "w", encoding="utf-8") as f:
         json.dump({"active_zones": active, "available_zones": sorted(by_zone.keys())}, f, indent=2)
 
-    with open(os.path.join(out_dir, "chunks_manifest.json"), "w", encoding="utf-8") as f:
-        json.dump({"active_zones": active, "chunks": active_chunks}, f, indent=2)
+    man_path = os.path.join(out_dir, "chunks_manifest.json")
+    manifest = {"active_zones": active, "chunks": active_chunks}
+    # Keep the building mode (--set-mode): dropping stream_mode would make vilniuslod2.lua spawn static chunks
+    # in live mode again after every batch run or zone change.
+    try:
+        with open(man_path, encoding="utf-8") as f:
+            prev = json.load(f)
+        if "stream_mode" in prev:
+            manifest["stream_mode"] = bool(prev["stream_mode"])
+        for k in MANIFEST_TUNING:   # (the loader's radii, vilniuslod2.lua: hand-set ones survive a re-activation)
+            if k in prev:
+                manifest[k] = prev[k]
+    except (OSError, ValueError):
+        pass
+    with open(man_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2)
 
     logger.info("Activated zones %s -> %d active chunks in chunks_manifest.json", active, len(active_chunks))
 
@@ -592,6 +727,12 @@ def parse_args():
     p.add_argument("--chunk-size", type=int, default=0, help="Override chunk size (250 or 500) with --chunk")
     p.add_argument("--force", action="store_true", help="Ignore build_state.json and overwrite existing outputs")
     p.add_argument("--retry-failed", action="store_true", help="Re-run only chunks marked failed in build_state.json")
+    p.add_argument("--upgrade-photomesh", action="store_true",
+                   help="Re-bake chunks baked with no photomesh (all buildings on plain materials) that the 2022 photomesh "
+                        "covers now, nearest the centre first; resumable")
+    p.add_argument("--limit", type=int, default=0, help="Process at most this many chunks (0 = all)")
+    p.add_argument("--upgrade-all", action="store_true",
+                   help="with --upgrade-photomesh: also re-bake the chunks that already have photo facades")
     p.add_argument("--workers", type=int, default=1, help="Parallel Blender subprocesses (default 1 for 16GB RAM safety)")
     p.add_argument("--atlas-size", type=int, default=0, help="Override atlas size (1024/2048/4096; 0=auto 2048/1024)")
     p.add_argument("--dds-format", default="", help="Override DDS format (BC1_UNORM_SRGB or BC7_UNORM_SRGB)")
@@ -602,11 +743,23 @@ def parse_args():
     return p.parse_args()
 
 
-def set_building_mode(mode, logger):
+def _run_bat():
+    """The run_vilnius.bat the menus start: the one beside the calling .bat (BNE_VILNIUS_RUN_BAT), else the install
+    folder's, else the repo's."""
+    env = os.environ.get("BNE_VILNIUS_RUN_BAT", "").strip()
+    if env and os.path.isfile(env):
+        return env
+    for d in (vp.ROOT, vp.EARTH_REPO):
+        p = os.path.join(d, "run_vilnius.bat")
+        if os.path.isfile(p):
+            return p
+    return os.path.join(vp.ROOT, "run_vilnius.bat")
+
+
+def set_building_mode(mode, logger, out_dir=None):
     """Set run_vilnius.bat and chunks_manifest.json to live, static, or hybrid mode."""
     import re
-    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    bat_path = os.path.join(root_dir, "run_vilnius.bat")
+    bat_path = _run_bat()
     with open(bat_path, encoding="utf-8") as f:
         txt = f.read()
     modes = {
@@ -620,29 +773,36 @@ def set_building_mode(mode, logger):
     with open(bat_path, "w", encoding="utf-8") as f:
         f.write(txt)
 
-    manifests = [
-        os.path.join(root_dir, "BeamNG.Earth", "mod", "beamng_earth", "art", "shapes", "vilnius_lod2", "chunks_manifest.json"),
-        r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked\beamng_earth\art\shapes\vilnius_lod2\chunks_manifest.json",
-    ]
+    # The manifest vilniuslod2.lua and the server read: the one activate_zones() writes in the output dir
+    # (levels/beamng_earth/art/shapes/vilnius_lod2), not the mod's top-level art/ folder.
+    manifests = [os.path.join(out_dir or DEFAULT_OUT, "chunks_manifest.json")]
+    env_mp = os.environ.get("BNE_VILNIUS_CHUNKS_MANIFEST", "").strip()
+    if env_mp and env_mp not in manifests:
+        manifests.append(env_mp)
+    found = False
     for mp in manifests:
         if os.path.isfile(mp):
+            found = True
             with open(mp, encoding="utf-8") as f:
                 data = json.load(f)
             data["stream_mode"] = stream_flag
             with open(mp, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
+            logger.info("Set stream_mode=%s in %s", stream_flag, mp)
+    if not found:
+        logger.warning("No chunks_manifest.json in %s yet (build or activate zones first); only run_vilnius.bat changed",
+                       manifests[0])
 
     logger.info("Switched building mode to: %s", label)
 
 
-def toggle_building_mode(logger):
+def toggle_building_mode(logger, out_dir=None):
     """Toggle run_vilnius.bat and chunks_manifest.json between Live Stream and Static Baked Chunks."""
-    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    bat_path = os.path.join(root_dir, "run_vilnius.bat")
+    bat_path = _run_bat()
     with open(bat_path, encoding="utf-8") as f:
         txt = f.read()
     is_stream = "BNE_VILNIUS_STREAM=1" in txt
-    set_building_mode("static" if is_stream else "live", logger)
+    set_building_mode("static" if is_stream else "live", logger, out_dir)
 
 
 def main():
@@ -650,11 +810,11 @@ def main():
     logger = setup_logging()
 
     if args.set_mode:
-        set_building_mode(args.set_mode, logger)
+        set_building_mode(args.set_mode, logger, args.output_dir)
         return
 
     if args.toggle_mode:
-        toggle_building_mode(logger)
+        toggle_building_mode(logger, args.output_dir)
         return
 
     def _sigint(_signum, _frame):
@@ -715,21 +875,77 @@ def main():
             if st == "failed":
                 queue.append(ch)
             continue
+        if args.upgrade_photomesh:
+            rec = state["chunks"].get(ch["id"], {})
+            # completed with every building plain (or, --upgrade-all, any completed chunk: the depth maps and the
+            # 50% miss rule reach the photo-textured ones too), and chunks a stopped [U] left "failed"
+            plain = rec.get("baked_blds", 0) == 0 and rec.get("total_blds", 0) > 0
+            if st == "completed" and _done_this_pass(args.output_dir, ch, rec) and not args.force:
+                continue        # re-baked by this [U] generation already (a stopped run resumes where it was)
+            if (ch["has_i3s"] and os.path.isfile(existing_chunk_dae(args.output_dir, ch))
+                    and ((st == "completed" and (plain or (args.upgrade_all and rec.get("total_blds", 0) > 0)))
+                         or (st == "failed" and rec.get("upgrade_try")))):
+                queue.append(ch)
+            continue
         if not args.force:
             if st in ("completed", "skipped") and (st == "skipped" or os.path.isfile(existing_chunk_dae(args.output_dir, ch))):
                 continue
         queue.append(ch)
 
+    if args.upgrade_photomesh and os.environ.get("BNE_VILNIUS_I3S_ALL", "").strip() != "1":
+        try:    # a chunk whose buildings no photomesh node reaches would only bake grey again (and stay queued)
+            import vilnius_i3s_select as _sel
+            _man = _sel.manifest_local(I3S_DIR)
+            if _man is not None:
+                _bld = _sel.building_boxes(PASTATAI_DIR)
+                n0 = len(queue)
+                queue = [c for c in queue if len(_sel.chunk_nodes(_man, _bld, c["cx"], c["cy"], c["chunk_size"]))]
+                if n0 != len(queue):
+                    logger.info("Upgrade: %d chunk(s) left out: no photomesh near their buildings", n0 - len(queue))
+        except Exception as ex:  # noqa: BLE001
+            logger.warning("Upgrade: node selection unavailable (%s); queue unchanged", ex)
+    if args.upgrade_photomesh:      # (the centre outwards: what the player sees most improves first)
+        queue.sort(key=lambda c: ((c["cx"] + 0.5) * c["chunk_size"]) ** 2 + ((c["cy"] + 0.5) * c["chunk_size"]) ** 2)
+    if args.limit > 0:
+        queue = queue[:args.limit]
     logger.info("Batch queue: %d chunk(s) to process (workers=%d)", len(queue), max(1, args.workers))
     if not queue:
         return
 
     t_batch0 = time.time()
     done_cnt = 0
+    global BOARD
+    title = ("photo facades [U]" if args.upgrade_photomesh else "chunk bake") + f"   {max(1, args.workers)} Blender(s)"
+    BOARD = _vprog.Board(title, len(queue), I3S_DIR if os.path.isdir(I3S_DIR) else DATA_LT, max(1, args.workers))
+    console_handlers = []
+    if BOARD.enabled:
+        console_handlers = [h for h in logger.handlers if type(h) is logging.StreamHandler]
+        for h in console_handlers:
+            logger.removeHandler(h)
+        bh = _vprog.BoardHandler(BOARD)
+        bh.setFormatter(logging.Formatter("%(asctime)s | %(levelname)-5s | %(message)s", datefmt="%H:%M:%S"))
+        logger.addHandler(bh)
+        if os.environ.get("BNE_VILNIUS_I3S_ALL", "").strip() != "1":
+            try:    # how many photo pieces this run still has to download (the Photos bar)
+                import vilnius_i3s_select as _sel
+                _man = _sel.manifest_local(I3S_DIR)
+                if _man is not None:
+                    _bld = _sel.building_boxes(PASTATAI_DIR)
+                    need = set()
+                    for c in queue:
+                        if c.get("has_i3s"):
+                            for j in _sel.chunk_nodes(_man, _bld, c["cx"], c["cy"], c["chunk_size"]):
+                                g = int(_man["gres"][j])
+                                if g not in need and not os.path.isfile(os.path.join(I3S_DIR, "geom", f"{g}.bin")):
+                                    need.add(g)
+                    BOARD.set_photos_total(len(need))
+            except Exception:  # noqa: BLE001
+                pass
 
     def process_one(idx, ch):
         if _STOP_REQUESTED.is_set():
             return None
+        BOARD.start(ch["id"], ch["zone"])
         t0 = time.time()
         metrics = run_chunk_subprocess(ch, args.output_dir, logger, args.dds_format, args.atlas_size)
         elapsed = time.time() - t0
@@ -758,29 +974,49 @@ def main():
                     "fallback_blds": m.get("fallback_blds", 0),
                     "peak_ram_mb": m.get("peak_ram_mb", 0.0),
                     "elapsed_s": round(elapsed, 2),
+                    "pm_v": PM_VERSION,
                     "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                 }
                 save_build_state(state)
+                BOARD.finish(ch["id"], m, elapsed)
                 logger.info(
-                    "[%d/%d] %s (%s) | align=%.1fs bake=%.1fs inpaint=%.1fs dds=%.1fs dae=%.1fs | "
-                    "baked=%d/%d fallback=%d | peak_ram=%.0fMB | ETA=%.1fmin",
-                    i, len(queue), ch["id"], ch["zone"],
-                    m.get("load_align_s", 0), m.get("cycles_bake_s", 0),
+                    "[%d/%d] %s (%s) | total=%.0fs align=%.1fs bake=%.1fs(%s, %s nodes) inpaint=%.1fs dds=%.1fs dae=%.1fs | "
+                    "baked=%d/%d fallback=%d (misses median %s) | peak_ram=%.0fMB | ETA=%.1fmin",
+                    i, len(queue), ch["id"], ch["zone"], elapsed,
+                    m.get("load_align_s", 0), m.get("cycles_bake_s", 0), m.get("device", "-"), m.get("photomesh_nodes", "-"),
                     m.get("inpaint_color_s", 0), m.get("texconv_dds_s", 0), m.get("dae_export_s", 0),
                     m.get("baked_blds", 0), m.get("total_blds", 0), m.get("fallback_blds", 0),
+                    "-" if m.get("miss_median") is None else f"{m['miss_median']:.0%}",
                     m.get("peak_ram_mb", 0.0), eta_min,
                 )
             except Exception as ex:
                 state["chunks"][ch["id"]] = {
                     "status": "failed",
+                    "upgrade_try": bool(args.upgrade_photomesh),
                     "zone": ch["zone"],
                     "error": str(ex),
                     "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                 }
                 save_build_state(state)
+                BOARD.finish(ch["id"], failed=True)
                 logger.error("[%d/%d] %s (%s) FAILED: %s", i, len(queue), ch["id"], ch["zone"], ex)
 
-    activate_zones("all", args.output_dir, all_chunks, logger)
+    BOARD.close()
+    if BOARD.enabled:
+        for h in [h for h in logger.handlers if isinstance(h, _vprog.BoardHandler)]:
+            logger.removeHandler(h)
+        for h in console_handlers:
+            logger.addHandler(h)
+    BOARD = _vprog.NULL
+
+    zones = "all"
+    if args.chunk or args.upgrade_photomesh:      # (chunks re-baked, vilnius_passages.py --rebake: the zones the user chose stay as they were)
+        try:
+            with open(os.path.join(args.output_dir, "active_zones.json"), encoding="utf-8") as f:
+                zones = ",".join(json.load(f).get("active_zones", [])) or "all"
+        except (OSError, ValueError):
+            pass
+    activate_zones(zones, args.output_dir, all_chunks, logger)
 
 
 if __name__ == "__main__":

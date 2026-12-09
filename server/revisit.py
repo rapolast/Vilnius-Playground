@@ -439,6 +439,7 @@ NOT_SWITCHES = ("BNE_CW_BUDGET_S",  # retired wall-clock solver budget
                 "BNE_REVISIT", "BNE_REVISIT_MB", "BNE_REVISIT_SKIP", "BNE_ROADS_SEND_M", "BNE_ROADS_DROP_M",
                 "BNE_ROADS_LEAD_S", "BNE_ROADS_LEAD_M", "BNE_NETSTATS_PROC", "BNE_LIDAR_GAPS_WAIT",
                 "BNE_TELEMETRY",
+                "BNE_VEG_WARM_BOX",         # (which tree cells are built ahead in idle time: the same cells)
                 "BNE_PHOTO_SURFACE",        # (retired 2026-11-26: a player's old setting is ignored, the default's keys)
                 "BNE_ROADSYS_TUNNELS",      # (retired 2026-12-03, tq259 round 14: the record-built tunnels are removed;
                                             # nothing reads it, a leftover value keys as unset: the default's items)
@@ -844,6 +845,27 @@ def code_key():
             import heightmap        # (the lighter ground's 2 m squares: road tiles drape on its lattice; 1 m keys as before)
             if heightmap.SQUARE != 1.0:
                 h.update(f"square={heightmap.SQUARE:g}".encode())
+            vp = os.environ.get("BNE_VILNIUS_PASSAGES", "").strip()
+            if vp:                  # (the Vilnius buildings' road passages, scripts/vilnius_passages.py: its content
+                try:                # cuts the streamed buildings, so a new scan builds their tiles again)
+                    with open(vp, "rb") as f:
+                        h.update(b"vpass" + hashlib.sha1(f.read()).digest())
+                except OSError:
+                    pass
+            try:                    # (the Vilnius city street data, vilniuscity.py: its content changes the roads)
+                import vilniuscity
+                vc = vilniuscity.key()
+                if vc:
+                    h.update(b"vcity" + vc.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius advertising register, vilniusads.py: the road tiles' props)
+                import vilniusads
+                va = vilniusads.key()
+                if va:
+                    h.update(b"vads" + va.encode())
+            except Exception:
+                pass
             if SIM_BUMP:            # (tests, measurements: an update's new code without one)
                 h.update(f"sim={SIM_BUMP}".encode())
             _code.append(h.hexdigest()[:16])
@@ -1660,7 +1682,8 @@ def swap(text, tokens):
     return text
 
 
-SHAPE_RE = re.compile(r'"(?:shape|texture)":"([^"]+)"')   # (texture: a town sign's face, townsigns.write_face)
+SHAPE_RE = re.compile(r'"(?:shape|texture|normal|spec)":"([^"]+)"')   # (texture: a town sign's face, townsigns.write_face;
+# normal / spec: a Vilnius photomesh atlas' derived maps, pastataibld._faces_entry)
 
 
 def shapes_in(text, vfs_dir):

@@ -31,13 +31,36 @@ ENV_PASTATAI = "BNE_PASTATAI_DIR"
 ENV_I3S = "BNE_FACADE_I3S_DIR"
 ENV_TEXCONV = "BNE_TEXCONV_EXE"
 
-CACHE_VERSION = 6
+CACHE_VERSION = 9  # 9: the meshes' local metres read as vilnius_classifier's equirectangular grid (they stood 2 m per km
+# from the centre off to the east-west, and their photomesh bakes missed the photomesh there); 7: several atlases per tile (no dropped patches) + derived normal / specular maps; 8: 2x texel density
+ATLAS_MAX = 2048      # one atlas' side at most ...
+MAX_ATLASES = 6       # ... and this many per tile (each its own Material) before patches are dropped
+ATLAS_FILL = 0.72     # shelf packing reaches about this much of an atlas' area
+ENV_PBR = "BNE_VILNIUS_PBR_MAPS"            # "0": colour atlas only (no derived normal / specular maps)
+ENV_NORMAL_FLIP_G = "BNE_VILNIUS_NORMAL_FLIP_G"  # "0": OpenGL-style green (+V up); default DirectX-style
+# Bake density (px per metre of wall / roof). The Vilnius_mesh_2022 L-1 nodes hold ~14-20 px/m (measured on 25 nodes,
+# 2026-12-07), so the old 5 / 2.5 px/m threw most of it away. BNE_VILNIUS_TEX_DENSITY scales all three (1.0 = these).
+ENV_DENSITY = "BNE_VILNIUS_TEX_DENSITY"
+PX_M_STREET_WALL = 10.0   # walls within 65 m of a road (what the driver sees)
+PX_M_WALL = 6.0           # other walls
+PX_M_ROOF = 5.0           # roofs
+PATCH_MAX_PX = 512        # one wall / roof patch's side at most
+
+
+def _density():
+    try:
+        return min(3.0, max(0.25, float(os.environ.get(ENV_DENSITY, "1.0"))))
+    except ValueError:
+        return 1.0
+
+
+NORMAL_STRENGTH = 2.2  # height-from-luminance slope scale: subtle relief (mortar, window recesses, cornices)
 MAX_VERTS_PART = 58000
 MAX_PARTS = 4
 FLOOR_H_M = 2.9
 UV_HORIZ_M = 6.0
 
-_SCRIPTS_DIR = r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\scripts"
+_SCRIPTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
 if _SCRIPTS_DIR not in sys.path and os.path.isdir(_SCRIPTS_DIR):
     sys.path.insert(0, _SCRIPTS_DIR)
 
@@ -59,9 +82,10 @@ def _get_state():
     with _LOCK:
         if _STATE is not None:
             return _STATE or None
-        p_dir = os.environ.get(ENV_PASTATAI, r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\data\lithuania\pastatai_3d").strip()
-        i_dir = os.environ.get(ENV_I3S, r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\data\lithuania\i3s_vilnius").strip()
-        texconv = os.environ.get(ENV_TEXCONV, r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\tools\texconv.exe").strip()
+        import vilnius_paths as vp
+        p_dir = os.environ.get(ENV_PASTATAI, "").strip() or vp.PASTATAI_DIR
+        i_dir = os.environ.get(ENV_I3S, "").strip() or vp.I3S_DIR
+        texconv = os.environ.get(ENV_TEXCONV, "").strip() or vp.TEXCONV
 
         meta_path = os.path.join(p_dir, "metadata.json")
         meshes_dir = os.path.join(p_dir, "meshes")
@@ -107,7 +131,22 @@ def _get_state():
                 with open(cal_p, encoding="utf-8") as f:
                     dz_offset = float(json.load(f).get("dz_offset_m", 0.2931))
             src_nodes = ()
-            if os.path.isfile(man_p):
+            idx_p = os.path.join(i_dir, "manifest_index.npz")
+            idx_ok = os.path.isfile(idx_p) and (
+                not os.path.isfile(man_p) or os.path.getmtime(idx_p) >= os.path.getmtime(man_p) - 5.0)
+            if idx_ok:          # (tools_vilnius_i3s.py index: the compact form of a city-wide manifest)
+                try:
+                    zi = np.load(idx_p, allow_pickle=False)
+                    i3s_aabb = np.asarray(zi["aabb"], np.float64)
+                    i3s_center = np.asarray(zi["center"], np.float64)
+                    i3s_gres = np.asarray(zi["gres"], np.int64)
+                    i3s_tres = np.asarray(zi["tres"], np.int64)
+                except Exception as ex:
+                    log.warning("pastataibld: %s unreadable (%s), reading manifest.json", idx_p, ex)
+                    idx_ok = False
+            if idx_ok:
+                pass
+            elif os.path.isfile(man_p):
                 with open(man_p, encoding="utf-8") as f:
                     src_nodes = json.load(f).get("nodes", ())
             elif os.path.isfile(sidx_p):
@@ -145,6 +184,8 @@ def _get_state():
             "dz": dz_offset,
         }
         log.info("pastataibld: indexed %d Pastatai_3D buildings, %d I3S nodes (compact)", len(blds), len(i3s_gres))
+        if os.path.isdir(i_dir):
+            _prune_soon(i_dir)
         return _STATE
 
 
@@ -243,6 +284,71 @@ def _decode_i3s_buffer0(raw_bytes, obb_center):
     return pos, uv
 
 
+# The photomesh download cache (i3s_dir/geom, /tex) has a cap: city-wide, every street driven adds its nodes (a
+# central 3.5 km square was ~19 GB). Least recently used files go first (mtime, touched on use: NTFS keeps no atime).
+ENV_I3S_CAP = "BNE_I3S_CACHE_GB"
+I3S_CAP_GB_DEFAULT = 40.0
+_PRUNE_EVERY = 400          # downloads between checks
+_PRUNE_LOCK = threading.Lock()
+_DL_COUNT = [0]
+
+
+def _i3s_cap_bytes():
+    try:
+        return float(os.environ.get(ENV_I3S_CAP, I3S_CAP_GB_DEFAULT)) * (1024 ** 3)
+    except ValueError:
+        return I3S_CAP_GB_DEFAULT * (1024 ** 3)
+
+
+def prune_i3s_cache(i_dir, cap_bytes=None):
+    """Delete the least recently used geom/tex files until the two folders are under 90% of the cap.
+    Returns (bytes before, bytes deleted)."""
+    cap = _i3s_cap_bytes() if cap_bytes is None else float(cap_bytes)
+    if cap <= 0 or not _PRUNE_LOCK.acquire(blocking=False):
+        return 0, 0
+    try:
+        files = []
+        for sub in ("geom", "tex"):
+            d = os.path.join(i_dir, sub)
+            if not os.path.isdir(d):
+                continue
+            with os.scandir(d) as it:
+                for e in it:
+                    if e.is_file():
+                        st = e.stat()
+                        files.append((st.st_mtime, st.st_size, e.path))
+        total = sum(f[1] for f in files)
+        if total <= cap:
+            return total, 0
+        files.sort()
+        goal = total - 0.9 * cap
+        freed = 0
+        for _, size, path in files:
+            if freed >= goal:
+                break
+            try:
+                os.remove(path)
+                freed += size
+            except OSError:
+                pass
+        log.info("pastataibld: photomesh cache %.1f GB over its %.0f GB cap, freed %.1f GB",
+                 total / 1024 ** 3, cap / 1024 ** 3, freed / 1024 ** 3)
+        return total, freed
+    finally:
+        _PRUNE_LOCK.release()
+
+
+def _prune_soon(i_dir):
+    threading.Thread(target=prune_i3s_cache, args=(i_dir,), name="i3s_prune", daemon=True).start()
+
+
+def _touch(path):
+    try:
+        os.utime(path, None)
+    except OSError:
+        pass
+
+
 _I3S_BASE_URL = "https://opencity.idvilnius.lt/server/rest/services/3D/Vilnius_mesh_2022/SceneServer/layers/0/nodes"
 
 
@@ -263,6 +369,9 @@ def _ensure_i3s_resource(url, out_path):
         with open(tmp, "wb") as f:
             f.write(data)
         staging.replace(tmp, out_path)
+        _DL_COUNT[0] += 1
+        if _DL_COUNT[0] % _PRUNE_EVERY == 0:
+            _prune_soon(os.path.dirname(os.path.dirname(out_path)))
         return True
     except Exception as ex:
         log.debug("pastataibld fetch %s failed: %s", url, ex)
@@ -288,6 +397,8 @@ def _load_i3s_chunks(state, frame, x0, y0, box_3857):
             continue
         if not _ensure_i3s_resource(f"{_I3S_BASE_URL}/{tid}/textures/0", tp):
             continue
+        _touch(gp)
+        _touch(tp)
         with open(gp, "rb") as f:
             pos_3857, uv_raw = _decode_i3s_buffer0(f.read(), state["i3s_center"][idx])
         lo, la = _FROM_3857.transform(pos_3857[:, 0], pos_3857[:, 1])
@@ -358,7 +469,7 @@ def _extract_building_patches(P, T, is_street_near):
             "tris": ti_arr, "is_roof": is_roof, "area": area,
             "n": n, "u_ax": u_ax, "v_ax": v_ax, "d": d_c,
             "u_min": u_min, "v_min": v_min, "w_m": w_m, "h_m": h_m,
-            "px_per_m": (5.0 if is_street_near and not is_roof else 2.5),
+            "px_per_m": _density() * (PX_M_ROOF if is_roof else (PX_M_STREET_WALL if is_street_near else PX_M_WALL)),
         })
     return patches
 
@@ -530,33 +641,135 @@ def _pack_shelf(sizes, atlas_size, gutter=4):
     return placed
 
 
-def _postprocess_and_encode_dds(atlas_rgb, color_png, dds_out, texconv_exe):
+def _plan_atlases(sizes, gutter=4):
+    """Pack patches (idx, pw, ph) into as few atlases as they need, each sized by the patches' area (1024 when they
+    fit, else ATLAS_MAX), at most MAX_ATLASES. Returns ([atlas side, ...], {idx: (atlas k, x, y, pw, ph)}).
+    Before (one atlas of 1024 / 2048 picked by patch count) a dense tile's overflow was silently dropped and its faces
+    took a stretched copy of another face's texels."""
+    remaining = list(sizes)
+    sides, placed = [], {}
+    while remaining and len(sides) < MAX_ATLASES:
+        area = sum((pw + gutter) * (ph + gutter) for _, pw, ph in remaining)
+        side = 1024 if area <= ATLAS_FILL * 1024 * 1024 else ATLAS_MAX
+        got = _pack_shelf(remaining, side, gutter)
+        if side < ATLAS_MAX and len(got) < len(remaining):
+            side = ATLAS_MAX
+            got = _pack_shelf(remaining, side, gutter)
+        if not got:
+            break
+        k = len(sides)
+        sides.append(side)
+        for idx, (x, y, pw, ph) in got.items():
+            placed[idx] = (k, x, y, pw, ph)
+        remaining = [t for t in remaining if t[0] not in got]
+    if remaining:
+        log.info("pastataibld: %d patches did not fit %d atlases (their buildings use the trim sheets)", len(remaining), MAX_ATLASES)
+    return sides, placed
+
+
+def _pbr_enabled():
+    return os.environ.get(ENV_PBR, "1").strip() != "0"
+
+
+def _derive_normal_spec(atlas_rgb):
+    """Tangent-space normal map and specular map (uint8 RGB each) derived from a photomesh colour atlas.
+    Height is the blurred luminance (dark mortar, window recesses and shadowed cornice undersides sit lower), so
+    low sun picks out relief that the colour alone shows flat. Specular is high on glass (dark, unsaturated texels:
+    the photomesh's windows) and low on plaster, brick and roofing."""
+    f = atlas_rgb.astype(np.float32) / 255.0
+    lum = 0.2126 * f[..., 0] + 0.7152 * f[..., 1] + 0.0722 * f[..., 2]
+    h = cv2.GaussianBlur(lum, (0, 0), 1.0)
+    gx = cv2.Sobel(h, cv2.CV_32F, 1, 0, ksize=3) / 8.0
+    gy = cv2.Sobel(h, cv2.CV_32F, 0, 1, ksize=3) / 8.0
+    # texture V runs up the image (the atlas' UVs: v = 1 - row / side), so dh/dv = -gy
+    nx = -NORMAL_STRENGTH * gx * 255.0 / 16.0
+    ny = NORMAL_STRENGTH * gy * 255.0 / 16.0   # OpenGL-style (+V up)
+    if os.environ.get(ENV_NORMAL_FLIP_G, "1").strip() != "0":
+        ny = -ny                                # DirectX-style (green down), the default
+    nz = np.ones_like(nx)
+    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
+    normal = np.stack(((nx * inv) * 0.5 + 0.5, (ny * inv) * 0.5 + 0.5, (nz * inv) * 0.5 + 0.5), axis=-1)
+    normal = np.clip(np.round(normal * 255.0), 0, 255).astype(np.uint8)
+
+    mx = f.max(axis=-1)
+    mn = f.min(axis=-1)
+    sat = (mx - mn) / np.maximum(mx, 1e-3)
+    dark = np.clip((0.50 - lum) / 0.30, 0.0, 1.0)
+    grey = np.clip(1.0 - sat / 0.35, 0.0, 1.0)
+    glass = cv2.GaussianBlur(dark * grey, (0, 0), 1.2)
+    spec = np.clip(0.05 + 0.55 * glass, 0.0, 1.0)
+    spec = np.clip(np.round(spec * 255.0), 0, 255).astype(np.uint8)
+    return normal, np.repeat(spec[..., None], 3, axis=-1)
+
+
+def _encode_dds(rgb, png_path, dds_out, texconv_exe, fmt="BC1_UNORM_SRGB", srgb=True):
+    """rgb (uint8 RGB) to dds_out via texconv (fmt), else the built-in DXT1 encoder. texconv names its output after
+    the PNG, so png_path must be dds_out's name with .png for .dds."""
+    if texconv_exe and os.path.isfile(texconv_exe):
+        Image.fromarray(rgb, mode="RGB").save(png_path, format="PNG")
+        cmd = [texconv_exe, "-f", fmt, "-m", "0", "-y", "-o", os.path.dirname(dds_out), png_path]
+        if srgb:
+            cmd[1:1] = ["-srgb"]
+        try:
+            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        finally:
+            try:
+                os.remove(png_path)
+            except OSError:
+                pass
+        return True
+    import imagery
+    imagery.write_dds(dds_out, np.asarray(rgb, dtype=np.uint8), srgb=srgb)
+    return True
+
+
+def _postprocess_atlas(atlas_rgb):
     x = np.arange(256, dtype=np.float32) / 255.0
     lut = np.clip(np.round((x - 0.045 * np.sin(2.0 * np.pi * x)) * 255.0), 0, 255).astype(np.uint8)
     im = Image.fromarray(lut[atlas_rgb], mode="RGB")
     im = ImageEnhance.Contrast(im).enhance(1.18)
     im = ImageEnhance.Color(im).enhance(1.20)
-    im.save(color_png, format="PNG")
-    if texconv_exe and os.path.isfile(texconv_exe):
-        subprocess.run(
-            [texconv_exe, "-f", "BC1_UNORM_SRGB", "-srgb", "-m", "0", "-y", "-o", os.path.dirname(dds_out), color_png],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-        os.remove(color_png)
-    else:
-        import imagery
-        imagery.write_dds(dds_out, np.asarray(im, dtype=np.uint8))
-        os.remove(color_png)
+    return np.asarray(im, dtype=np.uint8)
 
 
-def _assemble_and_save(bld_geoms, placed, atlas_size, mat_name, x0, y0, c_npz=None, stream_cache=None):
-    mats = [mat_name] if placed else []
+def _write_atlas_set(atlas_rgb, base_path, texconv_exe, pbr):
+    """Write base_path + '.color.dds' (and '.normal.dds' / '.spec.dds' when pbr and texconv is there).
+    Returns the kinds written."""
+    kinds = ["color"]
+    _encode_dds(_postprocess_atlas(atlas_rgb), base_path + ".color.png", base_path + ".color.dds", texconv_exe)
+    if pbr and texconv_exe and os.path.isfile(texconv_exe):
+        normal, spec = _derive_normal_spec(atlas_rgb)
+        _encode_dds(normal, base_path + ".normal.png", base_path + ".normal.dds", texconv_exe, fmt="BC1_UNORM", srgb=False)
+        _encode_dds(spec, base_path + ".spec.png", base_path + ".spec.dds", texconv_exe, fmt="BC1_UNORM", srgb=False)
+        kinds += ["normal", "spec"]
+    return kinds
+
+
+def _atlas_mat(mat_name, k):
+    return mat_name if k == 0 else f"{mat_name}_a{k}"
+
+
+def _faces_entry(vfs_dir, names):
+    """bld_faces' entry for one atlas: {"texture": colour[, "normal": ..., "spec": ...]} (revisit.SHAPE_RE packs each)."""
+    e = {"texture": f"{vfs_dir}/{names['color']}"}
+    if "normal" in names:
+        e["normal"] = f"{vfs_dir}/{names['normal']}"
+    if "spec" in names:
+        e["spec"] = f"{vfs_dir}/{names['spec']}"
+    return e
+
+
+def _assemble_and_save(bld_geoms, placed, sides, mat_name, x0, y0, c_npz=None, stream_cache=None, extra_npz=None):
+    """placed: {patch id: (atlas k, x, y, pw, ph)}; sides: each atlas' side (px); Materials _atlas_mat(mat_name, k)."""
+    mats = [_atlas_mat(mat_name, k) for k in range(len(sides))] if placed else []
     mat_idx_map = {m: i for i, m in enumerate(mats)}
     out_P, out_UV, out_M, out_C = [], [], [], []
 
     for P, tris, cls, baked_patches in bld_geoms:
         tri_to_patch = {}
         placed_bld = [(p_id, p) for p_id, p in baked_patches if p_id in placed]
+        if len(placed_bld) < len(baked_patches):
+            placed_bld = []   # some of its patches did not fit any atlas: the whole building on the trim sheets
         for p_id, p in placed_bld:
             for ti in p["tris"]:
                 tri_to_patch[int(ti)] = (p_id, p)
@@ -581,14 +794,15 @@ def _assemble_and_save(bld_geoms, placed, atlas_size, mat_name, x0, y0, c_npz=No
                     is_r = fn[ti, 2] > 0.3
                     same_kind = [pp for pp in placed_bld if pp[1]["is_roof"] == is_r] or placed_bld
                     p_id, p = max(same_kind, key=lambda pp: float(np.dot(pp[1]["n"], fn[ti])))
-                ax, ay, pw, ph = placed[p_id]
+                k, ax, ay, pw, ph = placed[p_id]
+                atlas_size = float(sides[k])
                 u_l = np.clip((pts @ p["u_ax"] - p["u_min"]) / p["w_m"], 0.0, 1.0)
                 v_l = np.clip((p["v_min"] + p["h_m"] - (pts @ p["v_ax"])) / p["h_m"], 0.0, 1.0)
-                u_a = (ax + 0.5 + u_l * max(1, pw - 1)) / float(atlas_size)
-                v_a = 1.0 - (ay + 0.5 + v_l * max(1, ph - 1)) / float(atlas_size)
+                u_a = (ax + 0.5 + u_l * max(1, pw - 1)) / atlas_size
+                v_a = 1.0 - (ay + 0.5 + v_l * max(1, ph - 1)) / atlas_size
                 out_P.append(pts)
                 out_UV.append(np.column_stack((u_a, v_a)))
-                out_M.append(mat_idx_map[mat_name])
+                out_M.append(k)
                 out_C.append([c_wh, c_wh, c_wh])
             else:
                 is_roof = fn[ti, 2] > 0.3
@@ -632,6 +846,7 @@ def _assemble_and_save(bld_geoms, placed, atlas_size, mat_name, x0, y0, c_npz=No
         try:
             os.makedirs(stream_cache, exist_ok=True)
             save_kw = {"n_parts": np.array(len(meshes), dtype=np.int64)}
+            save_kw.update(extra_npz or {})
             for p_i, m in enumerate(meshes):
                 save_kw[f"P_{p_i}"] = m[0]
                 save_kw[f"UV_{p_i}"] = m[1]
@@ -664,8 +879,8 @@ def _bake_tier2_for_tile(state, frame, x0, y0, la_corners, lo_corners, bld_raw, 
                 hit_a = 0.0
                 cand = []
                 for p in patches:
-                    pw = int(np.clip(round(p["w_m"] * p["px_per_m"]), 16, 256))
-                    ph = int(np.clip(round(p["h_m"] * p["px_per_m"]), 16, 256))
+                    pw = int(np.clip(round(p["w_m"] * p["px_per_m"]), 16, PATCH_MAX_PX))
+                    ph = int(np.clip(round(p["h_m"] * p["px_per_m"]), 16, PATCH_MAX_PX))
                     rgb, cov = _bake_patch(p, i3s_chunks, pw, ph)
                     if rgb is not None:
                         if cov >= 0.45:
@@ -683,34 +898,38 @@ def _bake_tier2_for_tile(state, frame, x0, y0, la_corners, lo_corners, bld_raw, 
             import gc
             gc.collect()
 
-        atlas_size = 1024 if len(sizes) <= 45 else 2048
-        placed = _pack_shelf(sizes, atlas_size, gutter=4) if sizes else {}
+        sides, placed = _plan_atlases(sizes, gutter=4) if sizes else ([], {})
 
         bld_faces = None
+        extra = {}
         if placed:
-            atlas = np.zeros((atlas_size, atlas_size, 3), dtype=np.uint8)
-            for p_id, (ax, ay, pw, ph) in placed.items():
-                _, rgb, _, _ = all_baked_patches[p_id]
-                atlas[ay : ay + ph, ax : ax + pw] = rgb
-                atlas[max(0, ay - 4) : ay, ax : ax + pw] = rgb[0:1]
-                atlas[ay + ph : min(atlas_size, ay + ph + 4), ax : ax + pw] = rgb[-1:]
-                atlas[ay : ay + ph, max(0, ax - 4) : ax] = rgb[:, 0:1]
-                atlas[ay : ay + ph, ax + pw : min(atlas_size, ax + pw + 4)] = rgb[:, -1:]
-            work_dir = out_dir or stream_cache
+            pbr = _pbr_enabled()
+            work_dir = stream_cache or out_dir
             os.makedirs(work_dir, exist_ok=True)
-            dds_target = os.path.join(out_dir, dds_name) if (out_dir and dds_name) else os.path.join(work_dir, f"{key16}.color.dds")
-            color_png = os.path.join(work_dir, os.path.splitext(os.path.basename(dds_target))[0] + ".png")
-            _postprocess_and_encode_dds(atlas, color_png, dds_target, state["texconv"])
+            atlas_kinds = []
+            for k, side in enumerate(sides):
+                atlas = np.zeros((side, side, 3), dtype=np.uint8)
+                for p_id, (pk, ax, ay, pw, ph) in placed.items():
+                    if pk != k:
+                        continue
+                    _, rgb, _, _ = all_baked_patches[p_id]
+                    atlas[ay : ay + ph, ax : ax + pw] = rgb
+                    atlas[max(0, ay - 4) : ay, ax : ax + pw] = rgb[0:1]
+                    atlas[ay + ph : min(side, ay + ph + 4), ax : ax + pw] = rgb[-1:]
+                    atlas[ay : ay + ph, max(0, ax - 4) : ax] = rgb[:, 0:1]
+                    atlas[ay : ay + ph, ax + pw : min(side, ax + pw + 4)] = rgb[:, -1:]
+                kinds = _write_atlas_set(atlas, os.path.join(work_dir, f"{key16}_a{k}"), state["texconv"], pbr)
+                atlas_kinds.append(kinds)
+                del atlas
+            extra = {"n_atlas": np.array(len(sides), dtype=np.int64),
+                     "atlas_pbr": np.array([int("normal" in kk) for kk in atlas_kinds], dtype=np.int64)}
             if out_dir and vfs_dir and dds_name:
-                bld_faces = {mat_name: {"texture": f"{vfs_dir}/{dds_name}"}}
-            if c_dds and os.path.abspath(dds_target) != os.path.abspath(c_dds):
-                os.makedirs(stream_cache, exist_ok=True)
-                tmp_d = staging.tmp_for(c_dds)
-                shutil.copyfile(dds_target, tmp_d)
-                staging.replace(tmp_d, c_dds)
+                bld_faces = _publish_atlases(work_dir, key16, atlas_kinds, out_dir, vfs_dir, dds_name, mat_name)
 
-        meshes = _assemble_and_save(bld_geoms, placed, atlas_size, mat_name, x0, y0, c_npz=c_npz, stream_cache=stream_cache)
-        log.info("pastataibld: baked %s (%d bldgs, %d patches, %dpx atlas)", tile_tag, len(bld_geoms), len(placed), atlas_size)
+        meshes = _assemble_and_save(bld_geoms, placed, sides, mat_name, x0, y0, c_npz=c_npz, stream_cache=stream_cache,
+                                    extra_npz=extra)
+        log.info("pastataibld: baked %s (%d bldgs, %d/%d patches, atlases %s)", tile_tag, len(bld_geoms), len(placed),
+                 len(sizes), "+".join(str(x) for x in sides) or "none")
         return meshes, bld_faces
     except Exception as ex:
         log.debug("pastataibld bg bake %s failed: %s", tile_tag, ex)
@@ -718,6 +937,29 @@ def _bake_tier2_for_tile(state, frame, x0, y0, la_corners, lo_corners, bld_raw, 
     finally:
         with _BG_LOCK:
             _BG_INFLIGHT.discard(key16)
+
+
+def _publish_atlases(src_dir, key16, atlas_kinds, out_dir, vfs_dir, dds_name, mat_name):
+    """Copy a tile's cached atlases (src_dir/{key16}_a{k}.{kind}.dds) into the session folder under the tile's own
+    names and return bld_faces ({Material: {"texture", "normal"?, "spec"?}}), or None if the colour atlas is missing."""
+    os.makedirs(out_dir, exist_ok=True)
+    stem = dds_name[: -len(".color.dds")] if dds_name.endswith(".color.dds") else os.path.splitext(dds_name)[0]
+    faces = {}
+    for k, kinds in enumerate(atlas_kinds):
+        names = {}
+        for kind in kinds:
+            src = os.path.join(src_dir, f"{key16}_a{k}.{kind}.dds")
+            if not os.path.isfile(src):
+                if kind == "color":
+                    return None
+                continue
+            name = f"{stem}.{kind}.dds" if k == 0 else f"{stem}_a{k}.{kind}.dds"
+            dst = os.path.join(out_dir, name)
+            if os.path.abspath(src) != os.path.abspath(dst):
+                shutil.copyfile(src, dst)
+            names[kind] = name
+        faces[_atlas_mat(mat_name, k)] = _faces_entry(vfs_dir, names)
+    return faces or None
 
 
 def _submit_bg_bake(key16, fn, *args):
@@ -732,33 +974,54 @@ def _submit_bg_bake(key16, fn, *args):
     _BG_EXEC.submit(fn, *args)
 
 
-_STATIC_CHUNKS_CACHE = None
+_STATIC_CHUNKS_CACHE = {"path": None, "mtime": None, "boxes": []}
+# The static chunk manifest lives where vilnius_batch_pipeline.py writes it (DEFAULT_OUT) and where vilniuslod2.lua
+# reads it (/levels/beamng_earth/art/shapes/vilnius_lod2): under levels/beamng_earth/, not the mod's top-level art/.
+def _manifest_default():
+    import vilnius_paths as vp
+    return os.path.join(vp.LOD2_OUT, "chunks_manifest.json")
+
+
+def _static_manifest_path():
+    env = os.environ.get("BNE_VILNIUS_CHUNKS_MANIFEST", "").strip()
+    candidates = [env] if env else []
+    candidates += [
+        _manifest_default(),
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mod", "beamng_earth", "levels",
+                     "beamng_earth", "art", "shapes", "vilnius_lod2", "chunks_manifest.json"),
+    ]
+    for mp in candidates:
+        if mp and os.path.isfile(mp):
+            return mp
+    return None
 
 
 def _get_static_chunk_boxes():
-    """Return [(x0, y0, x1, y1), ...] in vilnius_classifier local meters for active static chunks."""
-    global _STATIC_CHUNKS_CACHE
-    if _STATIC_CHUNKS_CACHE is not None:
-        return _STATIC_CHUNKS_CACHE
+    """Return [(x0, y0, x1, y1), ...] in vilnius_classifier local meters for active static chunks.
+    Re-read when the manifest changes (activating zones or switching mode needs no server restart)."""
+    mp = _static_manifest_path()
+    if mp is None:
+        return []
+    try:
+        mt = os.stat(mp).st_mtime_ns
+    except OSError:
+        return []
+    c = _STATIC_CHUNKS_CACHE
+    if c["path"] == mp and c["mtime"] == mt:
+        return c["boxes"]
     boxes = []
-    candidates = [
-        r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked\beamng_earth\art\shapes\vilnius_lod2\chunks_manifest.json",
-        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mod", "beamng_earth", "art", "shapes", "vilnius_lod2", "chunks_manifest.json"),
-    ]
-    for mp in candidates:
-        if os.path.isfile(mp):
-            try:
-                with open(mp, encoding="utf-8") as f:
-                    data = json.load(f)
-                if not data.get("stream_mode", False):
-                    for ch in data.get("chunks", []):
-                        ox, oy = ch.get("origin_m", [0, 0])
-                        sz = float(ch.get("chunk_size_m", 250))
-                        boxes.append((float(ox), float(oy), float(ox) + sz, float(oy) + sz))
-                break
-            except Exception:
-                pass
-    _STATIC_CHUNKS_CACHE = boxes
+    try:
+        with open(mp, encoding="utf-8") as f:
+            data = json.load(f)
+        if not data.get("stream_mode", False):
+            default_sz = float(data.get("chunk_size_m", 250))
+            for ch in data.get("chunks", []):
+                ox, oy = ch.get("origin_m", [0, 0])
+                sz = float(ch.get("chunk_size_m", default_sz))
+                boxes.append((float(ox), float(oy), float(ox) + sz, float(oy) + sz))
+    except Exception as ex:
+        log.warning("pastataibld: cannot read static chunk manifest %s: %s", mp, ex)
+    c["path"], c["mtime"], c["boxes"] = mp, mt, boxes
     return boxes
 
 
@@ -780,6 +1043,235 @@ def is_static_tile(frame, tx, ty):
         if t_maxx > sx0 and t_minx < sx1 and t_maxy > sy0 and t_miny < sy1:
             return True
     return False
+
+
+# The OSM buildings and 3dmr.eu models the static chunks replace are left out (buildings.road_tile calls these): the
+# Old Town box always, and every active chunk's square. Was in buildings.py; kept here so upstream files stay small.
+STATIC_BBOX = (54.670, 25.258, 54.702, 25.298)     # (s, w, n, e)
+
+
+def static_on():
+    return os.environ.get("BNE_VILNIUS_LOD2_STATIC", "").strip() == "1"
+
+
+def in_static_area(lat, lon):
+    """Bool array: (lat, lon) arrays inside the Old Town box or an active static chunk."""
+    import vilnius_classifier as vc
+    lat = np.asarray(lat, dtype=np.float64)
+    lon = np.asarray(lon, dtype=np.float64)
+    s, w, n, e = STATIC_BBOX
+    mask = (lat >= s) & (lat <= n) & (lon >= w) & (lon <= e)
+    boxes = _get_static_chunk_boxes()
+    if boxes:
+        b = np.asarray(boxes, dtype=np.float64)
+        r_earth = 6378137.0
+        lx = np.radians(lon - vc.ORIGIN_LON) * r_earth * math.cos(math.radians(vc.ORIGIN_LAT))
+        ly = np.radians(lat - vc.ORIGIN_LAT) * r_earth
+        mask = mask | ((lx[:, None] >= b[None, :, 0]) & (lx[:, None] <= b[None, :, 2])
+                       & (ly[:, None] >= b[None, :, 1]) & (ly[:, None] <= b[None, :, 3])).any(axis=1)
+    return mask
+
+
+def exclude_static(frame, items, x0, y0):
+    """road_tile_items' items without those the static chunks replace (all of them when static chunks are off)."""
+    if not items or not static_on():
+        return items
+    centers = np.array([it[0].ring.mean(axis=0) + (x0, y0) for it in items], dtype=np.float64)
+    la_c, lo_c, _ = frame.enu_to_geodetic(centers[:, 0], centers[:, 1], np.zeros(len(centers)))
+    keep = ~in_static_area(la_c, lo_c)
+    return [it for it, k in zip(items, keep) if k]
+
+
+def exclude_custom(frame, custom):
+    """3dmr.eu custom models without those inside the static area (static chunks or live streaming on)."""
+    if not custom or (not static_on() and not enabled()):
+        return custom
+    out = []
+    for c in custom:
+        if c.get("latlon"):
+            la, lo = float(c["latlon"][0]), float(c["latlon"][1])
+        else:
+            la_a, lo_a, _ = frame.enu_to_geodetic(np.array([float(c["xy"][0])]), np.array([float(c["xy"][1])]),
+                                                  np.zeros(1))
+            la, lo = float(la_a[0]), float(lo_a[0])
+        if not bool(in_static_area(np.array([la]), np.array([lo]))[0]):
+            out.append(c)
+    return out
+
+
+# OSM buildings beside the Pastatai_3D ones (buildings.road_tile): a tile with Pastatai_3D buildings used to hide all its
+# OSM buildings while their colliders stayed, so a building the dataset lacks (newer than it, or left out) was an
+# invisible wall. Now only the OSM footprints a Pastatai_3D building covers are hidden.
+COVER_RES_M = 0.5       # footprint raster cell
+COVER_MARGIN_M = 40.0   # Pastatai_3D buildings centred this far past the tile still cover its OSM footprints
+COVER_FRAC = 0.35       # an OSM footprint this much under Pastatai_3D roofs is the same building (hidden)
+_COVER_CACHE = {}
+_COVER_CACHE_MAX = 48
+
+
+def _cover_mask(state, frame, tx, ty):
+    """(mask uint8 [h, w], gx0, gy0): the tile's Pastatai_3D buildings' footprint (their triangles seen from above) on
+    a COVER_RES_M grid in the tile's local frame, origin (gx0, gy0) tile-local m. None if no building is near."""
+    import roads
+    import vilnius_classifier as vc
+    import geodesy
+
+    x0, y0, x1, y1 = roads.tile_bbox(tx, ty)[:4]
+    mg = COVER_MARGIN_M
+    gx0, gy0, gx1, gy1 = -mg, -mg, (x1 - x0) + mg, (y1 - y0) + mg
+    la_c, lo_c, _ = frame.enu_to_geodetic(
+        np.array([x0 - mg, x1 + mg, x0 - mg, x1 + mg]), np.array([y0 - mg, y0 - mg, y1 + mg, y1 + mg]), np.zeros(4)
+    )
+    s, n = float(la_c.min()), float(la_c.max())
+    w, e = float(lo_c.min()), float(lo_c.max())
+    near = np.where((state["lats"] >= s) & (state["lats"] <= n) & (state["lons"] >= w) & (state["lons"] <= e))[0]
+    if len(near) == 0:
+        return None
+    by_obj = {}
+    for idx in near:
+        bid, _, _, _, fp = state["blds"][int(idx)]
+        by_obj.setdefault(fp, set()).add(bid)
+    W = int(math.ceil((gx1 - gx0) / COVER_RES_M))
+    H = int(math.ceil((gy1 - gy0) / COVER_RES_M))
+    mask = np.zeros((H, W), dtype=np.uint8)
+    polys = []
+    for fp, want in by_obj.items():
+        for _bid, (verts, tris) in _parse_obj_subset(fp, want).items():
+            la_v, lo_v = vc.local_m_to_latlon(verts[:, 0], verts[:, 1])
+            ev, nv, _ = frame.geodetic_to_enu(la_v, lo_v, np.zeros(len(verts)))
+            px = (np.asarray(ev) - x0 - gx0) / COVER_RES_M
+            py = (np.asarray(nv) - y0 - gy0) / COVER_RES_M
+            pts = np.column_stack((px, py))[tris]               # (ntri, 3, 2)
+            polys.append(np.round(pts).astype(np.int32))
+    if not polys:
+        return None
+    cv2.fillPoly(mask, list(np.concatenate(polys)), 1)
+    return mask, gx0, gy0
+
+
+def uncovered_items(frame, tx, ty, items):
+    """The OSM building items ([(Spec, gmin, gmax)], rings tile-local) of road tile (tx, ty) that no Pastatai_3D
+    building covers (COVER_FRAC of their footprint), to be drawn beside build_tile()'s meshes."""
+    if not items:
+        return []
+    state = _get_state()
+    if not state:
+        return list(items)
+    ck = (repr(tx), repr(ty), round(float(getattr(frame, "lat0", 0.0)), 7), round(float(getattr(frame, "lon0", 0.0)), 7))
+    got = _COVER_CACHE.get(ck)
+    if got is None:
+        try:
+            got = _cover_mask(state, frame, tx, ty) or False
+        except Exception as ex:
+            log.debug("pastataibld cover mask %s: %s", ck, ex)
+            got = False
+        if len(_COVER_CACHE) >= _COVER_CACHE_MAX:
+            _COVER_CACHE.pop(next(iter(_COVER_CACHE)))
+        _COVER_CACHE[ck] = got
+    if got is False:
+        return list(items)
+    mask, gx0, gy0 = got
+    H, W = mask.shape
+    keep = []
+    for it in items:
+        ring = np.asarray(it[0].ring, dtype=np.float64)[:, :2]
+        if len(ring) < 3:
+            continue
+        pr = (ring - (gx0, gy0)) / COVER_RES_M
+        bx0, by0 = np.floor(pr.min(axis=0)).astype(int)
+        bx1, by1 = np.ceil(pr.max(axis=0)).astype(int) + 1
+        cx0, cy0, cx1, cy1 = max(bx0, 0), max(by0, 0), min(bx1, W), min(by1, H)
+        if cx0 >= cx1 or cy0 >= cy1:
+            keep.append(it)
+            continue
+        sub = np.zeros((by1 - by0, bx1 - bx0), dtype=np.uint8)
+        cv2.fillPoly(sub, [np.round(pr - (bx0, by0)).astype(np.int32)], 1)
+        tot = int(sub.sum())
+        if tot == 0:
+            keep.append(it)
+            continue
+        under = int((sub[cy0 - by0 : cy1 - by0, cx0 - bx0 : cx1 - bx0] & mask[cy0:cy1, cx0:cx1]).sum())
+        if under < COVER_FRAC * tot:
+            keep.append(it)
+    return keep
+
+
+def _passage_boxes(s, w, n, e):
+    """The road passages (scripts/vilnius_passages.py: tunnel mouths and covered roads under a building) near the tile
+    (s, w, n, e in degrees) as boxes in vilnius_classifier's local metres; [] without a passages file."""
+    try:
+        import vilnius_passages as vp
+        import vilnius_classifier as vc
+    except Exception:
+        return []
+    lx0, ly0 = vc.latlon_to_local_m(s, w)
+    lx1, ly1 = vc.latlon_to_local_m(n, e)
+    try:
+        return vp.boxes_local(vc.latlon_to_local_m, bbox=(min(lx0, lx1), min(ly0, ly1), max(lx0, lx1), max(ly0, ly1)),
+                              margin=80.0)
+    except Exception as ex:
+        log.debug("pastataibld passages: %s", ex)
+        return []
+
+
+def _cut_passages(verts_loc, tris, boxes):
+    """A building's (verts, tris) with the passages under it cut through (vilnius_passages.cut)."""
+    import vilnius_passages as vp
+    v = np.asarray(verts_loc, np.float64)
+    if not len(v):
+        return verts_loc, tris
+    x0, y0 = v[:, 0].min(), v[:, 1].min()
+    x1, y1 = v[:, 0].max(), v[:, 1].max()
+    near = [b for b in boxes
+            if max(b[0], b[2]) + b[4] + b[6] + b[7] >= x0 and min(b[0], b[2]) - b[4] - b[6] - b[7] <= x1
+            and max(b[1], b[3]) + b[4] + b[6] + b[7] >= y0 and min(b[1], b[3]) - b[4] - b[6] - b[7] <= y1]
+    if not near:
+        return verts_loc, tris
+    try:
+        v2, t2, n_cut = vp.cut(v, np.asarray(tris, np.int64), near, float(v[:, 2].min()))
+    except Exception as ex:
+        log.warning("pastataibld passage cut: %s: %s", type(ex).__name__, ex)
+        return verts_loc, tris
+    if not n_cut:
+        return verts_loc, tris
+    return v2, np.asarray(t2, np.int32 if np.asarray(tris).dtype == np.int32 else np.int64)
+
+
+def _tile_key(state, tx, ty, s, w, n, e):
+    """(in_tile building indices, tile tag, passage boxes, key16) of a tile's streamed buildings (s, w, n, e: its
+    bounds in degrees), or None when no Pastatai_3D building is centred in it. key16 names its cache files
+    (facades_stream/<key16>.npz ...)."""
+    in_tile = np.where(
+        (state["lats"] >= s) & (state["lats"] <= n) & (state["lons"] >= w) & (state["lons"] <= e)
+    )[0]
+    if len(in_tile) == 0:
+        return None
+    tile_tag = re.sub(r"[^A-Za-z0-9_]", "_", f"{tx}" if ty is None else f"{tx}_{ty}")
+    h = hashlib.sha256()
+    passages = _passage_boxes(s, w, n, e)
+    h.update(f"stream_v{CACHE_VERSION}:{tile_tag}:{len(in_tile)}:{state['dz']:.4f}:{_density():.2f}".encode())
+    if passages:        # (the tile's buildings cut differently once the passages file changes)
+        h.update(repr(passages).encode())
+    for idx in in_tile[:64]:
+        h.update(state["blds"][int(idx)][0].encode())
+    return in_tile, tile_tag, passages, h.hexdigest()[:16]
+
+
+def tile_cache_state(frame, tx, ty, cache_dir=None):
+    """(key16, done) for a tile's streamed buildings: done when its Tier-2 bake is in facades_stream already; (None,
+    True) when the tile has no Pastatai_3D building. For pre-warming (scripts/prewarm_vilnius_stream.py --city)."""
+    state = _get_state()
+    if not state:
+        return None, True
+    import roads
+    x0, y0, x1, y1 = roads.tile_bbox(tx, ty)
+    la, lo, _ = frame.enu_to_geodetic(np.array([x0, x1, x0, x1]), np.array([y0, y0, y1, y1]), np.zeros(4))
+    got = _tile_key(state, tx, ty, float(la.min()), float(lo.min()), float(la.max()), float(lo.max()))
+    if got is None:
+        return None, True
+    key16 = got[3]
+    root = os.environ.get("BNGE_CACHE_DIR") or cache_dir
+    return key16, bool(root) and os.path.isfile(os.path.join(root, "facades_stream", f"{key16}.npz"))
 
 
 def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, sync_bake=None):
@@ -812,18 +1304,10 @@ def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, s
             if t_maxx > sx0 and t_minx < sx1 and t_maxy > sy0 and t_miny < sy1:
                 return None, None
 
-    in_tile = np.where(
-        (state["lats"] >= s) & (state["lats"] <= n) & (state["lons"] >= w) & (state["lons"] <= e)
-    )[0]
-    if len(in_tile) == 0:
+    got = _tile_key(state, tx, ty, s, w, n, e)
+    if got is None:
         return None, None
-
-    tile_tag = re.sub(r"[^A-Za-z0-9_]", "_", f"{tx}" if ty is None else f"{tx}_{ty}")
-    h = hashlib.sha256()
-    h.update(f"stream_v{CACHE_VERSION}:{tile_tag}:{len(in_tile)}:{state['dz']:.4f}".encode())
-    for idx in in_tile[:64]:
-        h.update(state["blds"][int(idx)][0].encode())
-    key16 = h.hexdigest()[:16]
+    in_tile, tile_tag, passages, key16 = got
     key8 = key16[:8]
 
     mat_name = f"bne_vstr_{tile_tag}_{key8}"
@@ -837,10 +1321,11 @@ def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, s
         try:
             z = np.load(c_npz, allow_pickle=False)
             bld_faces = None
-            if c_dds and os.path.isfile(c_dds):
-                os.makedirs(out_dir, exist_ok=True)
-                shutil.copyfile(c_dds, os.path.join(out_dir, dds_name))
-                bld_faces = {mat_name: {"texture": f"{vfs_dir}/{dds_name}"}}
+            n_atlas = int(z["n_atlas"]) if "n_atlas" in z else 0
+            if n_atlas:
+                pbr_flags = list(z["atlas_pbr"]) if "atlas_pbr" in z else [0] * n_atlas
+                kinds = [["color", "normal", "spec"] if int(f) else ["color"] for f in pbr_flags]
+                bld_faces = _publish_atlases(stream_cache, key16, kinds, out_dir, vfs_dir, dds_name, mat_name)
             n_parts = int(z["n_parts"])
             meshes = []
             for p_i in range(n_parts):
@@ -865,15 +1350,16 @@ def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, s
         if rlist:
             road_pts = np.vstack(rlist)
 
-    # Build seated tile-local geometry (fast: <50 ms) using exact WGS84 EnuFrame + unshifted bake coords
-    import geodesy
-    vc_frame = geodesy.EnuFrame(vc.ORIGIN_LAT, vc.ORIGIN_LON, 0.0)
+    # Build seated tile-local geometry (fast: <50 ms): the meshes' local metres (vilnius_classifier's equirectangular
+    # grid, not an ENU frame) back to degrees, then into the tile's own frame
     bld_raw = []
     for fp, want_bids in by_obj.items():
         parsed = _parse_obj_subset(fp, want_bids)
         for bid, (verts_loc, tris) in parsed.items():
             bla, blo, info = bld_info_map[bid]
-            la_v, lo_v, _ = vc_frame.enu_to_geodetic(verts_loc[:, 0], verts_loc[:, 1], np.zeros(len(verts_loc)))
+            if passages:        # a road tunnel's mouth / a covered road under it: an arch cut through (vilnius_passages)
+                verts_loc, tris = _cut_passages(verts_loc, tris, passages)
+            la_v, lo_v = vc.local_m_to_latlon(verts_loc[:, 0], verts_loc[:, 1])
             gz_pts = np.asarray(ground(np.array([bla, la_v.min(), la_v.max()]), np.array([blo, lo_v.min(), lo_v.max()])), dtype=np.float64)
             gz = float(gz_pts.min())
             z_min = float(verts_loc[:, 2].min())
@@ -921,5 +1407,5 @@ def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, s
             pass
 
     tier1_geoms = [(P_out, tris, cls, ()) for P_out, _, tris, cls, _ in bld_raw]
-    meshes = _assemble_and_save(tier1_geoms, {}, 1024, mat_name, x0, y0)
+    meshes = _assemble_and_save(tier1_geoms, {}, [], mat_name, x0, y0)
     return meshes, None

@@ -1,10 +1,21 @@
 @echo off
 setlocal EnableDelayedExpansion
 chcp 65001 >nul
-set "ROOT=K:\SteamLibrary\steamapps\common\BeamNG.drive.earth"
+rem The folder this .bat is in: the install folder (repo in BeamNG.Earth\ beside it) or the repo itself.
+set "HERE=%~dp0"
+if "%HERE:~-1%"=="\" set "HERE=%HERE:~0,-1%"
+if exist "%HERE%\BeamNG.Earth\server\earthd.py" (
+  set "ROOT=%HERE%"
+  set "REPO=%HERE%\BeamNG.Earth"
+) else (
+  set "REPO=%HERE%"
+  for %%I in ("%HERE%\..") do set "ROOT=%%~fI"
+)
+set "BNE_VILNIUS_ROOT=%ROOT%"
+set "BNE_VILNIUS_RUN_BAT=%HERE%\run_vilnius.bat"
 set "PYTHON=%ROOT%\venv\Scripts\python.exe"
-set "HELPER=%ROOT%\scripts\select_lidar.py"
-set "SCRIPT=%ROOT%\tools_lt_lidar.py"
+set "HELPER=%REPO%\scripts\select_lidar.py"
+set "SCRIPT=%REPO%\tools_lt_lidar.py"
 
 cd /d "%ROOT%"
 
@@ -41,7 +52,7 @@ if /i "%PICK%"=="ALL" (
 
 if /i "%PICK%"=="C" (
   set "LOCAL_SHEETS="
-  for /f "usebackq delims=" %%S in (`venv\Scripts\python.exe scripts\select_lidar.py --resolve-local`) do set "LOCAL_SHEETS=%%S"
+  for /f "usebackq delims=" %%S in (`venv\Scripts\python.exe "%HELPER%" --resolve-local`) do set "LOCAL_SHEETS=%%S"
   echo.
   if "!LOCAL_SHEETS!"=="" (
     echo All already-downloaded local sheets in raw\ are already converted!
@@ -55,7 +66,7 @@ if /i "%PICK%"=="C" (
 )
 
 set "SHEETS="
-for /f "usebackq delims=" %%S in (`venv\Scripts\python.exe scripts\select_lidar.py --resolve %PICK%`) do set "SHEETS=%%S"
+for /f "usebackq delims=" %%S in (`venv\Scripts\python.exe "%HELPER%" --resolve %PICK%`) do set "SHEETS=%%S"
 
 if "%SHEETS%"=="" (
   echo.

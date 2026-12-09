@@ -8,7 +8,10 @@
    and save opaque RGB PNG (.color.png) for texconv -f BC7_UNORM_SRGB -srgb.
 """
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import cv2
 import numpy as np
@@ -77,7 +80,11 @@ def main():
     im = Image.fromarray(rgb, mode="RGB")
     im = ImageEnhance.Contrast(im).enhance(1.18)
     im = ImageEnhance.Color(im).enhance(1.20)
-    im.save(out_png, format="PNG")
+    # 2026-12-08: the boost above turned the photos' sky-blue shade into a violet cast in game;
+    # vilnius_atlas_color.neutralize() takes it back out (and tags the PNG so the fix tool skips it)
+    import vilnius_atlas_color as vac
+    im = Image.fromarray(vac.neutralize(np.asarray(im, dtype=np.uint8)), mode="RGB")
+    im.save(out_png, format="PNG", pnginfo=vac.pnginfo())
 
     print(
         f"[postprocess] {out_png}: uv_px={n_island:,}, alpha_miss={n_alpha_miss:,} "

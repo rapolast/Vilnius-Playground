@@ -6986,91 +6986,20 @@ def centres(items, tx, ty):
     return [(float(s.ring[:, 0].mean() + x0), float(s.ring[:, 1].mean() + y0)) for s, _, _ in items]
 
 
-_VILNIUS_STATIC_BBOX = (54.670, 25.258, 54.702, 25.298)
-_VILNIUS_ORIGIN_LAT = 54.687157
-_VILNIUS_ORIGIN_LON = 25.279652
-_VILNIUS_MANIFEST_DEFAULT = (
-    r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked"
-    r"\beamng_earth\levels\beamng_earth\art\shapes\vilnius_lod2\chunks_manifest.json"
-)
-_VILNIUS_CHUNKS_CACHE = {"mtime": None, "boxes": None}
-
-
-def _vilnius_static_on():
-    return os.environ.get("BNE_VILNIUS_LOD2_STATIC") == "1"
-
-
-def _vilnius_active_boxes():
-    """Return (N, 4) array of (x0, y0, x1, y1) local meters for active chunks in chunks_manifest.json."""
-    path = os.environ.get("BNE_VILNIUS_CHUNKS_MANIFEST", _VILNIUS_MANIFEST_DEFAULT)
-    try:
-        mt = os.stat(path).st_mtime_ns
-    except OSError:
-        return None
-    if _VILNIUS_CHUNKS_CACHE["mtime"] == mt:
-        return _VILNIUS_CHUNKS_CACHE["boxes"]
-    try:
-        import json as _json
-        with open(path, encoding="utf-8") as f:
-            man = _json.load(f)
-        default_sz = float(man.get("chunk_size_m", 500.0))
-        boxes = []
-        for ch in man.get("chunks", ()):
-            ox, oy = ch.get("origin_m", (None, None))
-            if ox is None or oy is None:
-                continue
-            sz = float(ch.get("chunk_size_m", default_sz))
-            boxes.append((float(ox), float(oy), float(ox) + sz, float(oy) + sz))
-        arr = np.asarray(boxes, dtype=np.float64) if boxes else np.zeros((0, 4), dtype=np.float64)
-    except Exception:
-        arr = np.zeros((0, 4), dtype=np.float64)
-    _VILNIUS_CHUNKS_CACHE["mtime"] = mt
-    _VILNIUS_CHUNKS_CACHE["boxes"] = arr
-    return arr
-
-
-def _in_vilnius_static_bbox(lat, lon):
-    s, w, n, e = _VILNIUS_STATIC_BBOX
-    mask = (lat >= s) & (lat <= n) & (lon >= w) & (lon <= e)
-    boxes = _vilnius_active_boxes()
-    if boxes is not None and len(boxes):
-        r_earth = 6378137.0
-        cos_lat = math.cos(math.radians(_VILNIUS_ORIGIN_LAT))
-        lx = np.radians(lon - _VILNIUS_ORIGIN_LON) * r_earth * cos_lat
-        ly = np.radians(lat - _VILNIUS_ORIGIN_LAT) * r_earth
-        in_chunk = (
-            (lx[:, None] >= boxes[None, :, 0]) & (lx[:, None] <= boxes[None, :, 2])
-            & (ly[:, None] >= boxes[None, :, 1]) & (ly[:, None] <= boxes[None, :, 3])
-        ).any(axis=1)
-        mask = mask | in_chunk
-    return mask
-
-
 def _exclude_vilnius_static(frame, items, x0, y0):
-    """Drop procedural building items inside Central Vilnius when static 3d.vilnius.lt chunks are active."""
-    if not items or not _vilnius_static_on():
+    """Vilnius: leave out the OSM buildings the static 3d.vilnius.lt chunks replace (pastataibld.exclude_static)."""
+    if not items or os.environ.get("BNE_VILNIUS_LOD2_STATIC", "").strip() != "1":
         return items
-    centers = np.array([it[0].ring.mean(axis=0) + (x0, y0) for it in items], dtype=np.float64)
-    la_c, lo_c, _ = frame.enu_to_geodetic(centers[:, 0], centers[:, 1], np.zeros(len(centers)))
-    outside = ~_in_vilnius_static_bbox(la_c, lo_c)
-    return [it for it, keep in zip(items, outside) if keep]
+    import pastataibld
+    return pastataibld.exclude_static(frame, items, x0, y0)
 
 
 def _exclude_vilnius_custom(frame, custom):
-    """Drop 3dmr.eu custom models inside Central Vilnius when static 3d.vilnius.lt chunks or live pastataibld streaming is active."""
-    import pastataibld
-    if not custom or (not _vilnius_static_on() and not pastataibld.enabled()):
+    """Vilnius: leave out the 3dmr.eu models the static chunks or streamed buildings replace (pastataibld)."""
+    if not custom:
         return custom
-    out = []
-    for c in custom:
-        if "latlon" in c and c["latlon"]:
-            la, lo = float(c["latlon"][0]), float(c["latlon"][1])
-        else:
-            la_a, lo_a, _ = frame.enu_to_geodetic(np.array([float(c["xy"][0])]), np.array([float(c["xy"][1])]), np.zeros(1))
-            la, lo = float(la_a[0]), float(lo_a[0])
-        if not bool(_in_vilnius_static_bbox(np.array([la]), np.array([lo]))[0]):
-            out.append(c)
-    return out
+    import pastataibld
+    return pastataibld.exclude_custom(frame, custom)
 
 
 def road_tile(
@@ -7128,8 +7057,16 @@ def road_tile(
                 frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=os.path.dirname(out_dir)
             )
             if p_meshes:
-                meshes = p_meshes
+                meshes = list(p_meshes)
                 bld_faces = p_faces
+                # OSM buildings no Pastatai_3D building covers (newer than the dataset, or left out of it): drawn too,
+                # so their colliders are not invisible walls
+                keep = pastataibld.uncovered_items(frame, tx, ty, draw_items)
+                if keep:
+                    extra = build_parts(keep, with_lod=True)
+                    room = roads.BLD_PARTS_MAX - len(meshes)
+                    if extra and room > 0:
+                        meshes.extend(extra[:room])
     if meshes is None:
         meshes = build_parts(draw_items, with_lod=True)
         if meshes and out_dir and vfs_dir:

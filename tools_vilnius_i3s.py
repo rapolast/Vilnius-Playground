@@ -11,7 +11,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
 import os
+import shutil
 import struct
+import sys
 import threading
 import time
 import urllib.request
@@ -20,13 +22,18 @@ import numpy as np
 from PIL import Image
 from pyproj import Transformer
 
-ROOT = r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+import vilnius_paths as vp  # noqa: E402  (where the install folder is: scripts/vilnius_paths.py)
+
+ROOT = vp.ROOT
 I3S_DIR = os.path.join(ROOT, "data", "lithuania", "i3s_vilnius")
 DEM_DIR = os.path.join(ROOT, "data", "lithuania", "terrarium")
 SCENE_BASE = "https://opencity.idvilnius.lt/server/rest/services/3D/Vilnius_mesh_2022/SceneServer/layers/0"
 
 # Hero zone: Naujamiestis (Mindaugo/Kauno/Svitrigailos), Old Town (Gedimino pr./Cathedral/Pilies), Konstitucijos pr.
 DEFAULT_BBOX = (54.670, 25.258, 54.702, 25.298)  # (south, west, north, east)
+# The whole Vilnius_mesh_2022 layer (its fullExtent, EPSG:3857 2785725..2836578 x 7278643..7329391): all of the city
+CITY_BBOX = (54.572, 25.024, 54.835, 25.482)
 
 SAMPLE_PATCHES = [
     ("cathedral", 54.6848, 25.2858, 54.6870, 25.2896),
@@ -39,6 +46,46 @@ WORLD_MERC = 2.0 * HALF_MERC
 DEM_TILE_PX = 512
 
 _HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BeamNG.Earth-Vilnius/1.0"}
+
+
+class Progress:
+    """One console line, redrawn in place: label [#####.....] 45% 123/270 | extra | elapsed, ETA."""
+
+    def __init__(self, label, total, width=28):
+        self.label, self.total, self.width = label, max(0, int(total)), width
+        self.done = 0
+        self.t0 = time.time()
+        self._last = 0.0
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _fmt(s):
+        s = int(max(0, s))
+        return f"{s // 3600}h{s % 3600 // 60:02d}m" if s >= 3600 else (f"{s // 60}m{s % 60:02d}s" if s >= 60 else f"{s}s")
+
+    def step(self, n=1, extra="", force=False):
+        with self._lock:
+            self.done += n
+            now = time.time()
+            if not force and now - self._last < 0.25 and self.done < self.total:
+                return
+            self._last = now
+            el = now - self.t0
+            if self.total:
+                f = min(1.0, self.done / self.total)
+                bar = "#" * int(f * self.width) + "." * (self.width - int(f * self.width))
+                eta = self._fmt(el / f - el) if f > 0 else "?"
+                line = f"  {self.label} [{bar}] {f * 100:5.1f}% {self.done}/{self.total} | {extra} | {self._fmt(el)}, ETA {eta}"
+            else:
+                line = f"  {self.label} {self.done} | {extra} | {self._fmt(el)}"
+            cols = max(40, shutil.get_terminal_size((100, 20)).columns - 1)   # (a wrapped line would not redraw)
+            sys.stdout.write("\r" + line[:cols].ljust(cols))
+            sys.stdout.flush()
+
+    def close(self, extra=""):
+        self.step(0, extra, force=True)
+        sys.stdout.write("\n")
+        sys.stdout.flush()
 
 
 def http_get(url, retries=4):
@@ -114,6 +161,8 @@ def cmd_index(args):
     npp = int(meta["nodePages"]["nodesPerPage"])
     print(f"Layer: {meta.get('name')} | type={meta.get('layerType')} | nodesPerPage={npp} | target_lod=L-{args.lod}", flush=True)
 
+    if getattr(args, "city", False):
+        args.bbox = list(CITY_BBOX)
     box_2d = bbox_wgs84_to_3857(*args.bbox, pad=80.0)
     print(f"Hero 3857 bbox: ({box_2d[0]:.1f}, {box_2d[1]:.1f}) .. ({box_2d[2]:.1f}, {box_2d[3]:.1f})", flush=True)
 
@@ -144,12 +193,16 @@ def cmd_index(args):
         return get_page(idx // npp)[idx]
 
     # BFS level-by-level to find all leaves in hero bbox
+    print("Walking the layer's node tree level by level (node pages are cached, a re-run is fast)...", flush=True)
     root = get_node(0)
     queue = [root]
     leaves = []
     visited_nodes = 0
+    level = 0
+    t_start = time.time()
 
     while queue:
+        level += 1
         next_indices = []
         current_level = queue
         queue = []
@@ -166,12 +219,20 @@ def cmd_index(args):
 
         if next_indices:
             needed_pages = sorted({idx // npp for idx in next_indices if (idx // npp) not in page_cache})
+            info = f"nodes {visited_nodes:,} | leaves {len(leaves):,}"
             if needed_pages:
+                prog = Progress(f"Level {level:2d} pages", len(needed_pages))
                 with ThreadPoolExecutor(max_workers=8) as pool:
-                    list(pool.map(get_page, needed_pages))
+                    for _ in pool.map(get_page, needed_pages):
+                        prog.step(1, info)
+                prog.close(info)
+            else:
+                print(f"  Level {level:2d}: {len(next_indices):,} child nodes (pages cached) | {info}", flush=True)
             for idx in next_indices:
                 queue.append(get_node(idx))
 
+    print(f"Tree walked in {Progress._fmt(time.time() - t_start)}: {visited_nodes:,} nodes, {len(leaves):,} leaves in the box."
+          f" Selecting L-{args.lod} parents...", flush=True)
     # Walk up args.lod levels via parentIndex if requested
     selected = leaves
     for _ in range(args.lod):
@@ -235,11 +296,23 @@ def cmd_index(args):
         "nodes": manifest,
     }
     manifest_path = os.path.join(I3S_DIR, "manifest.json")
-    with open(manifest_path, "w", encoding="utf-8") as f:
-        json.dump(out, f, indent=2)
+    tmp_path = manifest_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=None if len(manifest) > 20000 else 2, separators=None if len(manifest) <= 20000 else (",", ":"))
+    os.replace(tmp_path, manifest_path)
+    # The compact index the server reads (pastataibld._get_state): a city-wide manifest.json is ~150 MB of JSON
+    idx_path = os.path.join(I3S_DIR, "manifest_index.npz")
+    ab = np.asarray([m["aabb_3857"] for m in manifest], np.float64).reshape(-1, 6)
+    np.savez(idx_path + ".tmp.npz",
+             aabb=ab[:, [0, 1, 3, 4]] if len(ab) else np.zeros((0, 4)),
+             center=np.asarray([m["obb"]["center"] for m in manifest], np.float64).reshape(-1, 3),
+             gres=np.asarray([m["geom_resource"] for m in manifest], np.int64),
+             tres=np.asarray([m["tex_resource"] for m in manifest], np.int64))
+    os.replace(idx_path + ".tmp.npz", idx_path)
     print(f"Visited {visited_nodes} nodes across {len(page_cache)} pages.", flush=True)
     print(f"L-{args.lod} nodes: {len(manifest)} | tris: {total_tris:,} | est geom: {est_geom_mb:.1f} MiB", flush=True)
     print(f"Saved: {manifest_path}", flush=True)
+    print(f"DONE in {Progress._fmt(time.time() - t_start)}. Restart the server to use the city-wide photomesh.", flush=True)
 
 
 def decode_i3s_geometry(raw_bytes, obb_center):
@@ -582,6 +655,7 @@ def main():
 
     p_idx = sub.add_parser("index", help="Traverse I3S nodepages and build manifest")
     p_idx.add_argument("--bbox", nargs=4, type=float, default=list(DEFAULT_BBOX), metavar=("S", "W", "N", "E"))
+    p_idx.add_argument("--city", action="store_true", help="Index the whole city (the layer's full extent); fetched on demand")
     p_idx.add_argument("--lod", type=int, default=1, help="LOD steps above leaf (0=leaf, 1=parent w/ 2048x2048 tex)")
 
     p_fet = sub.add_parser("fetch", help="Download geometries and JPEG textures")

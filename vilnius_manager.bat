@@ -1,8 +1,18 @@
 @echo off
 setlocal EnableDelayedExpansion
 chcp 65001 >nul
-set "ROOT=%~dp0"
-if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+rem The folder this .bat is in: the install folder (repo in BeamNG.Earth\ beside it) or the repo itself.
+set "HERE=%~dp0"
+if "%HERE:~-1%"=="\" set "HERE=%HERE:~0,-1%"
+if exist "%HERE%\BeamNG.Earth\server\earthd.py" (
+  set "ROOT=%HERE%"
+  set "REPO=%HERE%\BeamNG.Earth"
+) else (
+  set "REPO=%HERE%"
+  for %%I in ("%HERE%\..") do set "ROOT=%%~fI"
+)
+set "BNE_VILNIUS_ROOT=%ROOT%"
+set "BNE_VILNIUS_RUN_BAT=%HERE%\run_vilnius.bat"
 set "PYTHON=%ROOT%\venv\Scripts\python.exe"
 
 cd /d "%ROOT%"
@@ -22,6 +32,12 @@ echo   [5] Pre-warm Central Vilnius Cache (Instant ~7ms In-Game Loads)
 echo   [6] First-Time Python Setup (Create venv + Install Dependencies)
 echo   [7] Check Status ^& Prerequisites
 echo   [8] Data ^& API Setup Instructions
+echo   [9] Download Vilnius Tree Inventory (species, height - No API Key)
+echo   [C] Download Vilnius Streets, Bus Lanes ^& Billboards (city GIS - No API Key)
+echo   [I] Index 2022 Photomesh for the Whole City (textures fetched as you drive)
+echo   [T] Open Tunnel Mouths ^& Road Passages Through 3D Buildings (e.g. Seimas tunnel)
+echo   [W] Pre-build the Whole City into the Game Cache (Saved Areas, resumable)
+echo   [F] Vilnius Car Mix for Traffic (Regitra vehicle register - No API Key)
 echo   [Q] Quit
 echo.
 set "CHOICE="
@@ -34,33 +50,112 @@ if /i "%CHOICE%"=="5" goto prewarm_cache
 if /i "%CHOICE%"=="6" goto py_setup
 if /i "%CHOICE%"=="7" goto check_status
 if /i "%CHOICE%"=="8" goto data_guide
+if /i "%CHOICE%"=="9" goto city_trees
+if /i "%CHOICE%"=="C" goto city_streets
+if /i "%CHOICE%"=="I" goto city_photomesh
+if /i "%CHOICE%"=="T" goto passages
+if /i "%CHOICE%"=="W" goto city_areas
+if /i "%CHOICE%"=="F" goto city_fleet
 if /i "%CHOICE%"=="Q" goto :eof
 goto menu
 
 :start_server
-call "%ROOT%\run_vilnius.bat"
+call "%HERE%\run_vilnius.bat"
 goto menu
 
 :ingest_pastatai
 echo.
 echo Ingesting existing Vilnius LoD2/LoD3 buildings from opencity.idvilnius.lt...
-"%PYTHON%" "%ROOT%\scripts\ingest_vilnius_pastatai.py"
+"%PYTHON%" "%REPO%\scripts\ingest_vilnius_pastatai.py"
 echo.
 pause
 goto menu
 
 :lidar_dl
-call "%ROOT%\download_lidar.bat"
+call "%HERE%\download_lidar.bat"
 goto menu
 
 :offline_builder
-call "%ROOT%\vilnius_builder.bat"
+call "%HERE%\vilnius_builder.bat"
+goto menu
+
+:city_fleet
+echo.
+echo Downloading Regitra's open vehicle register (a few hundred MB, kept 30 days) and counting
+echo the cars registered in Vilnius by make...
+"%PYTHON%" "%REPO%\tools_vilnius_fleet.py"
+echo.
+echo Needs the game's traffic setting "Smart vehicle selections" on. Check the game log for
+echo "Vilnius car mix pool" to see which models were picked.
+pause
+goto menu
+
+:city_trees
+echo.
+echo Downloading the Vilnius municipal tree inventory (gis.vplanas.lt, Zalias Vilnius)...
+"%PYTHON%" "%REPO%\tools_vilnius_trees.py"
+echo.
+echo Restart the server to see the trees. Vegetation tiles rebuild once.
+pause
+goto menu
+
+:city_streets
+echo.
+echo Downloading Vilnius street surfaces, bus lanes and billboards (gis.vplanas.lt)...
+"%PYTHON%" "%REPO%\tools_vilnius_citystreets.py"
+echo.
+echo Restart the server to use them. Road tiles rebuild once.
+pause
+goto menu
+
+:city_photomesh
+echo.
+echo Indexing Vilnius_mesh_2022 for the whole city (node pages only, a few minutes)...
+echo Geometry and textures are then downloaded on demand while you drive (cache capped by BNE_I3S_CACHE_GB, default 40).
+"%PYTHON%" "%REPO%\tools_vilnius_i3s.py" index --city
+echo.
+echo Restart the server to use it.
+pause
+goto menu
+
+:passages
+echo.
+echo Finding road tunnels and covered roads under the Vilnius 3D buildings (from the cached road data)...
+echo Drive near a tunnel once first: only areas the server has loaded are known.
+set "REBAKE="
+set /p "REBAKE=Also re-bake the static baked chunks they run through (Blender, a few minutes each)? [y/N]: "
+if /i "%REBAKE%"=="y" (
+  "%PYTHON%" "%REPO%\scripts\vilnius_passages.py" scan --rebake
+) else (
+  "%PYTHON%" "%REPO%\scripts\vilnius_passages.py" scan
+)
+echo.
+echo Restart the server: streamed buildings over tunnel mouths are rebuilt with an arch cut through them.
+pause
+goto menu
+
+:city_areas
+echo.
+echo Whole-city pre-build: the server's own Saved Areas ("world" mode) queued over built-up Vilnius.
+echo Roads, terrain, buildings and props are built into the cache in the background while the game runs,
+echo one step at a time (no extra RAM), resumed after restarts, and kept (pinned) in the cache.
+echo.
+"%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" plan
+echo.
+echo   [Q] Queue it (stop the server first)   [S] Show progress   [R] Remove it   [B] Back
+set "WCH="
+set /p "WCH=Choice: "
+if /i "%WCH%"=="Q" "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" queue
+if /i "%WCH%"=="S" "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" status
+if /i "%WCH%"=="R" "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" remove
+echo.
+pause
 goto menu
 
 :prewarm_cache
 echo.
 echo Pre-warming Central Vilnius facade textures ^& binary .npz caches (zero Blender)...
-"%PYTHON%" "%ROOT%\scripts\prewarm_vilnius_stream.py"
+"%PYTHON%" "%REPO%\scripts\prewarm_vilnius_stream.py"
 echo.
 pause
 goto menu
@@ -73,7 +168,7 @@ if not exist "%PYTHON%" (
 )
 echo Installing Vilnius Python requirements...
 "%PYTHON%" -m pip install --upgrade pip
-"%PYTHON%" -m pip install -r "%ROOT%\requirements-vilnius.txt"
+"%PYTHON%" -m pip install -r "%REPO%\requirements-vilnius.txt"
 echo.
 echo Setup complete!
 pause

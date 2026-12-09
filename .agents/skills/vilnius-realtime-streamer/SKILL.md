@@ -12,10 +12,10 @@ description: >-
 Streams real Vilnius LoD2/LoD3 buildings (`Pastatai_3D`) and street-level `Vilnius_mesh_2022` photomesh textures in real time (<600 MB RAM, zero Blender) as `earthd.py` generates road tiles.
 
 ## Key Files
-- Server streamer: `BeamNG.Earth/server/pastataibld.py` (`CACHE_VERSION = 6`)
-- Tile hook: `BeamNG.Earth/server/buildings.py` (`road_tile`, `_exclude_vilnius_custom`)
-- Lua material & trim loader: `BeamNG.Earth/mod/beamng_earth/lua/ge/extensions/beamngEarth/bldfaces.lua` (synced to unpacked mod)
-- Static chunk overlap guard: `BeamNG.Earth/mod/beamng_earth/lua/ge/extensions/beamngEarth/vilniuslod2.lua` (`stream_mode`)
+- Server streamer: `server/pastataibld.py` (`CACHE_VERSION = 6`)
+- Tile hook: `server/buildings.py` (`road_tile`, `_exclude_vilnius_custom`)
+- Lua material & trim loader: `mod/beamng_earth/lua/ge/extensions/beamngEarth/bldfaces.lua` (synced to unpacked mod)
+- Static chunk overlap guard: `mod/beamng_earth/lua/ge/extensions/beamngEarth/vilniuslod2.lua` (`stream_mode`)
 - Launcher: `run_vilnius.bat` (`BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=0`, `BNGE_BUDGET=lean`, `--cache-cap 50`, `BNE_REVISIT_MB=20000`, `--deshadow off`)
 - Persistent tile atlas cache: `cache/facades_stream/` (via `BNGE_CACHE_DIR`)
 

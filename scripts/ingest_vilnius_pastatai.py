@@ -23,7 +23,9 @@ if SCRIPT_DIR not in sys.path:
 
 import vilnius_classifier as vc
 
-ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+import vilnius_paths as vp  # noqa: E402
+
+ROOT_DIR = vp.ROOT
 BASE_URL = "https://opencity.idvilnius.lt/server/rest/services/Hosted/Pastatai_3D/SceneServer/layers/0"
 FORBIDDEN_LAYERS = ("Vizija_3D", "Projektiniai_pasiulymai", "Techniniai_projektai", "Leidimai_statyti")
 DEFAULT_OUT = os.path.join(ROOT_DIR, "data", "lithuania", "pastatai_3d")

@@ -12,10 +12,11 @@ import time
 import numpy as np
 from PIL import Image
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SERVER_DIR = os.path.join(ROOT, "BeamNG.Earth", "server")
-if not os.path.isdir(SERVER_DIR):
-    SERVER_DIR = os.path.join(os.path.dirname(ROOT), "BeamNG.Earth", "server")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vilnius_paths as vp  # noqa: E402
+
+ROOT = vp.ROOT
+SERVER_DIR = vp.SERVER_DIR
 sys.path.insert(0, SERVER_DIR)
 
 os.environ.setdefault("BNE_VILNIUS_STREAM", "1")
@@ -24,7 +25,6 @@ os.environ.setdefault("BNE_FACADE_I3S_DIR", os.path.join(ROOT, "data", "lithuani
 os.environ.setdefault("BNE_TEXCONV_EXE", os.path.join(ROOT, "tools", "texconv.exe"))
 os.environ.setdefault("BNGE_CACHE_DIR", os.path.join(ROOT, "cache"))
 
-import geodesy
 import geotiles
 import pastataibld
 
@@ -76,7 +76,6 @@ def main():
     tiles = [(tx, ty) for tx in range(min(tx0, tx1), max(tx0, tx1) + 1) for ty in range(min(ty0, ty1), max(ty0, ty1) + 1)]
     print(f"Pre-warming {len(tiles)} geotiles in Central Vilnius ({args.south}..{args.north}, {args.west}..{args.east}, workers={args.workers})...")
 
-    frame = geodesy.EnuFrame(54.6858, 25.2877, 0.0)
     ground = make_terrarium_ground(os.path.join(ROOT, "data", "lithuania", "terrarium"))
     t0 = time.perf_counter()
     built = 0
@@ -85,7 +84,9 @@ def main():
         def _one(tx_ty):
             tx, ty = tx_ty
             box = geotiles.geobox(tx, ty)
-            m, _ = pastataibld.build_tile(frame, box, None, ground, None, td, "/levels/beamng_earth/art/shapes/session", sync_bake=True)
+            # A geotile's box is in its own frame (box.frame), exactly as the game builds it; a fixed frame here
+            # would read every tile's buildings from around that frame's origin and cache keys the game never asks for.
+            m, _ = pastataibld.build_tile(box.frame, box, None, ground, None, td, "/levels/beamng_earth/art/shapes/session", sync_bake=True)
             return bool(m)
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:

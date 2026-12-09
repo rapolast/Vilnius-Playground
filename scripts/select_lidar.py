@@ -6,7 +6,10 @@ import glob
 import os
 import sys
 
-ROOT = r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vilnius_paths as vp  # noqa: E402
+
+ROOT = vp.ROOT
 CSV_PATH = os.path.join(ROOT, "data", "lithuania", "raw", "LiDAR_lapai_URL.csv")
 DONE_PATH = os.path.join(ROOT, "data", "lithuania", "terrarium", ".done_sheets.txt")
 PARTS_DIR = os.path.join(ROOT, "data", "lithuania", "terrarium_parts")

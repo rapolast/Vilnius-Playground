@@ -1,0 +1,141 @@
+{
+  "bne_ad_steel": {
+    "name": "bne_ad_steel",
+    "mapTo": "bne_ad_steel",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "a41fff3e-740c-5773-854f-de6ae48005fc",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.45,
+          0.47,
+          0.48,
+          1.0
+        ],
+        "metallicFactor": 0.7,
+        "roughnessFactor": 0.45
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "bne_ad_frame": {
+    "name": "bne_ad_frame",
+    "mapTo": "bne_ad_frame",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "274f3c66-4fc3-56d1-8f60-d34402f0cb3a",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.13,
+          0.14,
+          0.15,
+          1.0
+        ],
+        "metallicFactor": 0.3,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "bne_ad_white": {
+    "name": "bne_ad_white",
+    "mapTo": "bne_ad_white",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "3ad5c2dc-a4ef-539c-ba37-378827f10001",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.82,
+          0.82,
+          0.8,
+          1.0
+        ],
+        "metallicFactor": 0.1,
+        "roughnessFactor": 0.5
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "bne_ad_concrete": {
+    "name": "bne_ad_concrete",
+    "mapTo": "bne_ad_concrete",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "c6c9d052-b01d-55f1-b657-bb3b1baca874",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.52,
+          0.51,
+          0.48,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.85
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "bne_ad_poster_h": {
+    "name": "bne_ad_poster_h",
+    "mapTo": "bne_ad_poster_h",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "398b7d7b-d1f3-5c1c-9817-05a2624c1bcd",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_posters_h.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "bne_ad_poster_v": {
+    "name": "bne_ad_poster_v",
+    "mapTo": "bne_ad_poster_v",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "79146ea0-2b88-52b3-98c5-3bfe3e6a32f7",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_posters_v.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "bne_ad_info": {
+    "name": "bne_ad_info",
+    "mapTo": "bne_ad_info",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "47f572df-4de4-5914-b017-fdbbebdf2e7f",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_info.png",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.35
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}

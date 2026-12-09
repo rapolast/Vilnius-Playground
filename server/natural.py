@@ -115,7 +115,11 @@ def veg_key():
     if not VEG_ON:
         return ""
     flags = "".join(c for c, on in (("t", TREES), ("l", LEAF), ("w", SEASON), ("g", GROUND), ("c", CLIFFS)) if on)
-    return f"-nat{VERSION}{flags}"
+    ct = ""
+    if TREES:
+        import citytrees
+        ct = citytrees.key()
+    return f"-nat{VERSION}{flags}{ct}"
 
 
 def sea_key():
@@ -165,7 +169,7 @@ def _line_xy(f, sel, to3857):
     return (np.concatenate(pts) if pts else np.zeros((0, 2)), np.asarray(off, np.int64))
 
 
-def tree_inputs(feats_list, to3857):
+def tree_inputs(feats_list, to3857, extra=None):
     """The mapped single trees (points) and tree rows (lines) of the land Features in feats_list (the cell's and its
     neighbours'), for natural_trees: (pts (m, 2) Web Mercator, slot, height, crown, circumference, leaf, rows (k, 2),
     row_off, row_slot, row_height, row_crown, row_leaf)."""
@@ -200,6 +204,9 @@ def tree_inputs(feats_list, to3857):
             rpts.append(xy)
             roff.append(roff[-1] + len(xy))
             rtags.append(tags(f, [i])[0])
+    if extra is not None and len(extra[0]):     # (a city's tree inventory, citytrees.py: lon / lat, OSM-like tags)
+        pxy += [np.asarray(p, np.float64) for p in extra[0]]
+        ptags += list(extra[1])
     if pxy:
         ll = np.asarray(pxy, np.float64)
         x, y = to3857(ll[:, 0], ll[:, 1])
@@ -391,6 +398,9 @@ def mapped_tree_xy(frame, tx, ty, md, margin_m=STREET_TREE_CLEAR_M):
                     q = np.stack([np.asarray(e), np.asarray(n)], axis=1)
                     a.append(q[:-1])
                     b.append(q[1:])
+    import citytrees
+    ct = citytrees.in_box_lonlat(float(lo.min()), float(la.min()), float(lo.max()), float(la.max()))
+    pts += [p for p in ct]
     if pts:
         ll = np.asarray(pts)
         e, n, _ = frame.geodetic_to_enu(ll[:, 1], ll[:, 0], np.zeros(len(ll)))

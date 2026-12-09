@@ -13846,6 +13846,14 @@ async def main_async(args, restart=None):
         server.areas = areasmod.Areas(args.cache_dir, server, notify=areas_changed).start()
     except Exception as e:      # (no saved areas; never the server)
         log.warning("saved areas: %s", e)
+    # a city's tree cells built to disk ahead of play, in idle time only (vegetation.Vegetation.warm_box; Vilnius,
+    # run_vilnius.bat): BNE_VEG_WARM_BOX="south,west,north,east"
+    _wb = os.environ.get("BNE_VEG_WARM_BOX", "").strip()
+    if _wb and server.veg is not None:
+        try:
+            server.veg.warm_box([float(v) for v in _wb.split(",")], busy=server.live_busy, driving=server.driving)
+        except Exception as e:      # (never the server)
+            log.warning("vegetation warm box %r: %s", _wb, e)
     try:            # the map's cache view: its index built in the background from the cache's keys (covermap.py)
         server.disk_cache = disk            # (net_note: a drive short of its free reserve, cache.disk_short)
         server.covermap = covermapmod.CoverMap(disk, args.cache_dir, mapdata if args.roads == "on" else None,
