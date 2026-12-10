@@ -866,6 +866,13 @@ def code_key():
                     h.update(b"vads" + va.encode())
             except Exception:
                 pass
+            try:                    # (the Vilnius generated-look buildings, pastataibld.gen_key: the static tiles draw them)
+                import pastataibld
+                vg = pastataibld.gen_key()
+                if vg:
+                    h.update(b"vgen" + vg.encode())
+            except Exception:
+                pass
             if SIM_BUMP:            # (tests, measurements: an update's new code without one)
                 h.update(f"sim={SIM_BUMP}".encode())
             _code.append(h.hexdigest()[:16])

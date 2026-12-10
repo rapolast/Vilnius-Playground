@@ -740,6 +740,9 @@ def parse_args():
     p.add_argument("--toggle-mode", action="store_true", help="Toggle run_vilnius.bat & chunks_manifest.json between Live Stream and Static Baked Chunks")
     p.add_argument("--set-mode", choices=["live", "static", "hybrid"], default="", help="Set building mode: live, static, or hybrid (static + live around static)")
     p.add_argument("--output-dir", default=DEFAULT_OUT)
+    p.add_argument("--look-rules", action="store_true",
+                   help="Per-building look rules (vilnius_look_rules.py): plain buildings to the generator in their "
+                        "photo colour (BNE_VILNIUS_LOOK_RULES=1 for the bake)")
     return p.parse_args()
 
 
@@ -807,6 +810,8 @@ def toggle_building_mode(logger, out_dir=None):
 
 def main():
     args = parse_args()
+    if args.look_rules:
+        os.environ["BNE_VILNIUS_LOOK_RULES"] = "1"      # (the Blender bakes inherit it)
     logger = setup_logging()
 
     if args.set_mode:

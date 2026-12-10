@@ -1363,13 +1363,24 @@ def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, s
             gz_pts = np.asarray(ground(np.array([bla, la_v.min(), la_v.max()]), np.array([blo, lo_v.min(), lo_v.max()])), dtype=np.float64)
             gz = float(gz_pts.min())
             z_min = float(verts_loc[:, 2].min())
+            # 2026-12-10: the lowest ground under the base corners too (3 samples missed the downhill side)
+            base_m = verts_loc[:, 2] <= z_min + 0.35
+            if base_m.any():
+                gb = np.asarray(ground(np.asarray(la_v[base_m]), np.asarray(lo_v[base_m])), dtype=np.float64)
+                gb = gb[np.isfinite(gb)]
+                if gb.size:
+                    gz_low = max(float(gb.min()), gz - 12.0)
+                else:
+                    gz_low = gz
+            else:
+                gz_low = gz
             # Bake at true unshifted Pastatai_3D elevation so textures match Vilnius_mesh_2022 on slopes
             eb, nb, ub = frame.geodetic_to_enu(la_v, lo_v, verts_loc[:, 2])
             P_bake = np.column_stack((eb - x0, nb - y0, ub))
             # Seat rendered mesh cleanly onto terrain with -1.5m skirt (clamp small shifts so hills stay aligned)
             dz_seat = gz - z_min
             z_seated = verts_loc[:, 2] + dz_seat
-            z_seated = np.where(z_seated <= gz + 0.35, z_seated - 1.5, z_seated)
+            z_seated = np.where(z_seated <= gz + 0.35, np.minimum(z_seated - 1.5, gz_low - 0.3), z_seated)
             e_v, n_v, u_v = frame.geodetic_to_enu(la_v, lo_v, z_seated)
             P_out = np.column_stack((e_v - x0, n_v - y0, u_v))
 
@@ -1409,3 +1420,138 @@ def build_tile(frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=None, s
     tier1_geoms = [(P_out, tris, cls, ()) for P_out, _, tris, cls, _ in bld_raw]
     meshes = _assemble_and_save(tier1_geoms, {}, [], mat_name, x0, y0)
     return meshes, None
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Generated look for plain Pastatai_3D buildings (the user, 2026-12-10: simple blocky buildings look better drawn by
+# the generator than with the blurry photo bake; keep the building's own colour from the photo). The chunk bake with
+# BNE_VILNIUS_LOOK_RULES=1 (scripts/vilnius_look_rules.py's rules) leaves such buildings out of its chunk and writes
+# them to look_gen/<chunk>.json beside the chunk manifest: footprint (lat, lon), wall/eave heights, roof form, the
+# photo's median wall and roof colour. The static tiles draw them with buildings.plan() (windows, doors, roof).
+_GEN_CACHE = {"sig": None, "recs": [], "lat": None, "lon": None}
+
+
+def _gen_dir():
+    mp = _static_manifest_path()
+    return os.path.join(os.path.dirname(mp), "look_gen") if mp else None
+
+
+def _gen_files():
+    d = _gen_dir()
+    if not d or not os.path.isdir(d):
+        return []
+    return sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".json"))
+
+
+def gen_key():
+    """A short hash of the look_gen files (names, sizes, mtimes): '' when there are none (revisit.code_key)."""
+    fs = _gen_files()
+    if not fs:
+        return ""
+    h = hashlib.sha1()
+    for f in fs:
+        try:
+            st = os.stat(f)
+            h.update(f"{os.path.basename(f)}:{st.st_size}:{int(st.st_mtime)}".encode())
+        except OSError:
+            pass
+    return h.hexdigest()[:12]
+
+
+def _gen_records():
+    if not static_on():
+        return []
+    sig = gen_key()
+    c = _GEN_CACHE
+    if sig == c["sig"]:
+        return c["recs"]
+    recs = []
+    for f in _gen_files():
+        try:
+            with open(f, encoding="utf-8") as fh:
+                recs.extend(json.load(fh).get("buildings", []))
+        except Exception as ex:
+            log.warning("pastataibld: cannot read %s: %s", f, ex)
+    c.update(sig=sig, recs=recs, lat=np.array([r["lat"] for r in recs], np.float64),
+             lon=np.array([r["lon"] for r in recs], np.float64))
+    return recs
+
+
+def gen_attrs(rec):
+    """The buildings.plan() attributes of one look_gen record."""
+    walls = max(2.5, float(rec["eave_z"]) - float(rec["ground_z"]))
+    top = max(walls, float(rec["top_z"]) - float(rec["ground_z"]))
+    floors = max(1, int(round(walls / 2.8)))
+    a = {"class": "apartments" if floors >= 3 else "house", "num_floors": floors, "building_id": rec["bid"],
+         "facade_color": rec.get("wall_hex"), "roof_color": rec.get("roof_hex")}
+    if rec.get("pitched") and top - walls > 0.8:
+        a.update(height=top, roof_shape=rec.get("roof_shape", "gabled"), roof_height=top - walls)
+    else:
+        a.update(height=top, roof_shape="flat")
+    return {k: v for k, v in a.items() if v is not None}
+
+
+def gen_style(rec):
+    """The trim style (vilniustrim) of a look_gen record: "oldtown" in the Old Town district, "panel" for a plain
+    flat-roofed block of 3+ floors elsewhere, None (the generator's own window sheet) for the rest."""
+    import vilnius_classifier as vc
+    walls = float(rec["eave_z"]) - float(rec["ground_z"])
+    if vc.classify_district(float(rec["lat"]), float(rec["lon"])) == "senamiestis" and walls >= 5.0:
+        return "oldtown"
+    if not rec.get("pitched") and walls >= 8.0:
+        return "panel"
+    return None
+
+
+def _gen_style(spec, rec, buildings):
+    """Plain walls in the photo's colour with laid-over windows, and the trim style on top (vilniustrim)."""
+    style = gen_style(rec)
+    if style is None or spec.wall is True:
+        return
+    fc = buildings.parse_color(rec.get("wall_hex"))
+    if fc is None:
+        return
+    spec.facade = buildings.custom_look(buildings.STUCCO, fc)
+    spec.wall, spec.plain, spec.shop, spec.vstyle = True, False, False, style
+
+
+def gen_items(frame, tx, ty, ground):
+    """[(Spec, gmin, gmax)] of the look_gen buildings whose centre is in road tile (tx, ty), rings tile-local."""
+    recs = _gen_records()
+    if not recs:
+        return []
+    import roads
+    import buildings
+    x0, y0, x1, y1 = roads.tile_bbox(tx, ty)[:4]
+    la_c, lo_c, _ = frame.enu_to_geodetic(np.array([x0, x1, x0, x1]), np.array([y0, y0, y1, y1]), np.zeros(4))
+    c = _GEN_CACHE
+    near = np.where((c["lat"] >= la_c.min()) & (c["lat"] <= la_c.max()) & (c["lon"] >= lo_c.min())
+                    & (c["lon"] <= lo_c.max()))[0]
+    out = []
+    for i in near:
+        r = recs[int(i)]
+        ring_ll = np.asarray(r["ring"], np.float64)
+        if len(ring_ll) < 3:
+            continue
+        e, n, _ = frame.geodetic_to_enu(ring_ll[:, 0], ring_ll[:, 1], np.zeros(len(ring_ll)))
+        cx, cy = float(np.mean(e)), float(np.mean(n))
+        if not (x0 <= cx < x1 and y0 <= cy < y1):
+            continue
+        ring = np.column_stack((np.asarray(e) - x0, np.asarray(n) - y0))
+        if buildings._area2(ring) < 0:
+            ring = ring[::-1].copy()
+        try:
+            gz = np.asarray(ground(ring_ll[:, 0], ring_ll[:, 1]), np.float64)
+            if not np.isfinite(gz).all():
+                continue
+            # (heights above the ellipsoid -> the frame's up, as tile_buildings: the Earth's curvature)
+            g = np.asarray(frame.geodetic_to_enu(ring_ll[:, 0], ring_ll[:, 1], gz)[2], np.float64)
+            if buildings._area2(np.column_stack((np.asarray(e) - x0, np.asarray(n) - y0))) < 0:
+                g = g[::-1].copy()
+            spec = buildings.plan(ring, gen_attrs(r), 0, float(r["lat"]), float(r["lon"]))
+            spec.gring = g
+            _gen_style(spec, r, buildings)
+            out.append((spec, float(g.min()), float(g.max())))
+        except Exception as ex:
+            log.debug("pastataibld gen %s: %s", r.get("bid"), ex)
+    return out

@@ -2991,6 +2991,16 @@ class SkeletonRoofTest(unittest.TestCase):
         self.assertFalse(((np.abs(P[:, 0] - 40.0) < 5) & (np.abs(P[:, 1] - 35.0) < 3)).any())     # (the yard open)
 
 
+class NoRoofWindowsTest(unittest.TestCase):
+    def test_windows_stop_under_pitched_eaves_and_gables_are_plain(self):
+        for shape in ("gabled", "hipped"):
+            s = bld.plan(rect(0, 0, 20, 10), {"class": "apartments", "num_floors": 4, "roof_shape": shape}, 0, 54.68, 25.28)
+            P, _uv, T, M, names = bld.build([(s, 0.0, 0.0)])[:5]
+            sheet = [i for i, n in enumerate(names) if n == bld.FACADE]
+            tz = P[T[np.isin(M, sheet)]][:, :, 2]
+            self.assertLessEqual(tz.max(), s.height - bld.FRIEZE_M + 1e-6, shape)
+
+
 class SkeletonGableTest(unittest.TestCase):
     def test_an_l_house_mapped_gabled_has_gables(self):
         L = np.array([[0, 0], [12, 0], [12, 8], [5, 8], [5, 14], [0, 14]], float)
@@ -2999,7 +3009,7 @@ class SkeletonGableTest(unittest.TestCase):
         looks = bld._Looks(s.seed)
         m = bld.Mesh()
         bld._roof(m, s, np.asarray(s.ring, np.float64), s.height, looks)
-        fac = looks[s.facade][0]
+        fac = bld._gable_mat(s, looks)[0]      # (plain wall in the facade's tint since 2026-12-10: no gable windows)
         M = np.asarray(m.M)
         self.assertGreaterEqual(int((M == fac).sum()), 2)               # (two gable walls: the arms' ends)
         P = np.asarray(m.P).reshape(-1, 3)

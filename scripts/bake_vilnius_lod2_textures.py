@@ -24,6 +24,7 @@ if SCRIPT_DIR not in sys.path:
 import vilnius_classifier as vc
 import process_vilnius_lod2 as pvl
 
+import vilnius_look_rules as vlr
 import vilnius_paths as vp  # noqa: E402
 
 ROOT_DIR = vp.ROOT
@@ -46,6 +47,11 @@ NORMAL_FLIP_G = os.environ.get("BNE_VILNIUS_NORMAL_FLIP_G", "1").strip() != "0" 
 MISS_FALLBACK_THRESH = float(os.environ.get("BNE_VILNIUS_MISS_MAX", "0.5") or 0.5)
 # A first, wider pass (cage / ray x2) paints what the exact passes then miss: a little blurrier, never grey.
 WIDE_FILL = os.environ.get("BNE_VILNIUS_WIDE_FILL", "1").strip() != "0"
+# 2026-12-10: per-building look rules (scripts/vilnius_look_rules.py). On: plain buildings (small simple houses, plain
+# slabs, poorly covered ones) leave the chunk and go to look_gen/<chunk>.json, which the server's static tiles draw
+# with the generator (windows, doors, roof) in the photo's own wall and roof colour. Off (default): as before.
+LOOK_RULES = os.environ.get("BNE_VILNIUS_LOOK_RULES", "0").strip() == "1"
+GEN_RECORDS = []
 
 
 def epsg3857_to_latlon(mx, my):
@@ -151,6 +157,9 @@ def _cut_passages(verts, tris, boxes, z_min):
     return [tuple(map(float, p)) for p in v2[:, :3]], [tuple(map(int, t)) for t in t2], lined.tolist()
 
 
+SKIRT_MAX_M = 12.0   # m: a slope deeper than this under one footprint is a DTM fault, not ground
+
+
 def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, chunk_name, mat_name, atlas_img):
     """Load and DTM-seat all Pastatai_3D LoD2 buildings in chunk (cx, cy) into one target object."""
     meta_path = os.path.join(pastatai_dir, "metadata.json")
@@ -202,12 +211,40 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
                 "year": info.get("statybos_metai", info.get("year")),
                 "btype": info.get("building_type", info.get("paskirtis", "")),
             }
+            if LOOK_RULES:
+                try:
+                    mt = vlr.metrics(verts, tris)
+                    ring = vlr.base_ring(verts, tris)
+                    if ring is None or len(ring) < 3:
+                        ring = vlr.rect_ring([(v[0], v[1]) for v in verts])
+                    zs_all = [v[2] + dz for v in verts]
+                    roof_z = [verts[i][2] + dz for t in tris for i in t
+                              if min(verts[k][2] for k in t) > z_min + 1.5]
+                    top_z = max(zs_all)
+                    eave_z = min(roof_z) if (mt["pitched"] and roof_z) else top_z
+                    rla, rlo = vc.local_m_to_latlon(ring[:, 0], ring[:, 1])
+                    bld_meta[bld_idx].update(
+                        metrics=mt, ground_z=float(ground_z), eave_z=float(eave_z), top_z=float(top_z),
+                        ring=[[round(float(a), 7), round(float(b), 7)] for a, b in zip(rla, rlo)])
+                except Exception as ex:     # (no rule for this one: it keeps the photo)
+                    print(f"[bake] look metrics failed for {bid}: {ex}", flush=True)
 
+            # 2026-12-10: on a slope the centroid's ground left the downhill walls floating: the base goes down to
+            # the lowest DTM ground under any of the footprint's base corners (0.3 m under it), at least skirt_m
+            low_ground = None
+            for vx, vy, vz in verts:
+                if vz + dz <= base_thresh:
+                    vla, vlo = vc.local_m_to_latlon(vx, vy)
+                    g = dtm.sample(float(vla), float(vlo), fallback_z=None)
+                    if g is not None and -1000.0 < g < 3000.0 and (low_ground is None or g < low_ground):
+                        low_ground = g
+            base_floor = min(ground_z - skirt_m, low_ground - 0.3) if low_ground is not None else ground_z - skirt_m
+            base_floor = max(base_floor, ground_z - SKIRT_MAX_M)
             bm_verts = []
             for vx, vy, vz in verts:
                 nz = vz + dz
                 if nz <= base_thresh:
-                    nz -= skirt_m
+                    nz = min(nz - skirt_m, base_floor)
                 bm_verts.append(bm.verts.new((vx, vy, nz)))
             for t_i, (a, b, c) in enumerate(tris):
                 try:
@@ -297,6 +334,7 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
 
     # Accumulate (missed_weight, total_weight) per bld_idx
     stats = collections.defaultdict(lambda: [0.0, 0.0])
+    cols = collections.defaultdict(lambda: ([], []))     # (wall, roof) sRGB samples per building (LOOK_RULES)
     if bld_layer is not None:
         for face in bm.faces:
             b_idx = face[bld_layer]
@@ -315,6 +353,13 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
                 (0.5 * (u2 + u0), 0.5 * (v2 + v0)),
             )
             misses = sum(1 for su, sv in pts if sample_alpha(su, sv) < 0.5)
+            if LOOK_RULES and len(cols[b_idx][face.normal.z > 0.3]) < 600:
+                for su, sv in pts[3:]:
+                    ix = min(w - 1, max(0, int(su * w)))
+                    iy = min(h - 1, max(0, int(sv * h)))
+                    o = (iy * w + ix) * 4
+                    if px[o + 3] >= 0.5:
+                        cols[b_idx][face.normal.z > 0.3].append((px[o], px[o + 1], px[o + 2]))
             stats[b_idx][0] += area * (misses / 7.0)
             stats[b_idx][1] += area
 
@@ -328,6 +373,35 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
     for b_idx, (mw, tw) in stats.items():
         if tw > 0.0 and (mw / tw) > MISS_FALLBACK_THRESH:
             fallback_blds.add(b_idx)
+
+    gen_blds = set()
+    if LOOK_RULES:
+        n_rule = collections.Counter()
+        for b_idx, info in bld_meta.items():
+            mt = info.get("metrics")
+            if not mt:
+                continue
+            mw, tw = stats.get(b_idx, (0.0, 0.0))
+            hit = 1.0 - (mw / tw) if tw > 0 else 0.0
+            look, rule = vlr.choose(mt, vc.classify_district(info["lat"], info["lon"]), hit=hit)
+            n_rule[(look, rule)] += 1
+            if look != "gen":
+                continue
+            wall_hex = vlr.median_colour(cols[b_idx][0])
+            if wall_hex is None and hit > 0.3:
+                continue            # (no colour to keep: the photo stays)
+            gen_blds.add(b_idx)
+            GEN_RECORDS.append({
+                "bid": info["bid"], "lat": info["lat"], "lon": info["lon"], "rule": rule, "hit": round(hit, 3),
+                "ring": info["ring"], "ground_z": info["ground_z"], "eave_z": info["eave_z"], "top_z": info["top_z"],
+                "pitched": bool(mt["pitched"]),
+                "roof_shape": "gabled" if mt["R"] >= 0.85 else "hipped",
+                "wall_hex": wall_hex, "roof_hex": vlr.median_colour(cols[b_idx][1]),
+                "metrics": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in mt.items()},
+            })
+        print("[bake] look rules: " + ", ".join(f"rule {r} {l} {n}" for (l, r), n in sorted(n_rule.items(),
+              key=lambda x: x[0][1])) + f"; {len(gen_blds)} building(s) to the generator", flush=True)
+    fallback_blds -= gen_blds
 
     mat_slots = {m.name: i for i, m in enumerate(dst_obj.data.materials)}
     baked_uv_tris = []
@@ -369,6 +443,12 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
                     uv2 = face.loops[k + 1][uv_layer].uv
                     baked_uv_tris.append([[uv0[0], uv0[1]], [uv1[0], uv1[1]], [uv2[0], uv2[1]]])
 
+    if gen_blds and bld_layer is not None:      # (the generator draws these: out of the chunk)
+        gone = [f for f in bm.faces if f[bld_layer] in gen_blds]
+        if len(gone) < len(bm.faces):
+            bmesh.ops.delete(bm, geom=gone, context="FACES")
+        else:                                   # (never an empty chunk: they all stay photo)
+            GEN_RECORDS.clear()
     bm.to_mesh(dst_obj.data)
     bm.free()
     dst_obj.data.update()
@@ -893,6 +973,16 @@ def main():
     bpy.context.view_layer.objects.active = dst_obj
     bpy.ops.wm.collada_export(filepath=dae_path, selected=True, apply_modifiers=True, triangulate=True)
     dt_dae = time.time() - t_dae0
+    # the generated-look buildings of this chunk (pastataibld.gen_items); an empty list when the rules are off, so a
+    # rebake without them takes its buildings back
+    gen_dir = os.path.join(args.output_dir, "look_gen")
+    os.makedirs(gen_dir, exist_ok=True)
+    gen_path = os.path.join(gen_dir, f"{chunk_name}.json")
+    if GEN_RECORDS or os.path.isfile(gen_path):
+        tmp = f"{gen_path}.tmp.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"chunk": chunk_name, "rules": LOOK_RULES, "buildings": GEN_RECORDS}, f)
+        os.replace(tmp, gen_path)
 
     print(f"[bake] Exported {dae_path} ({os.path.getsize(dae_path)//1024} KB)" + (f" + {dds_path} ({os.path.getsize(dds_path)//1024} KB)" if dds_path else ""))
     metrics = {

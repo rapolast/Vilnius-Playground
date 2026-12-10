@@ -853,7 +853,7 @@ class Spec:
     """What is built for one footprint (decided by plan())."""
     __slots__ = ("ring", "floors", "floor_h", "height", "roof", "roof_mat", "facade", "band", "shop", "plain", "min_h", "wall", "door", "windows", "front", "steeple", "stoop",
                  "sign", "porch", "cls", "seed", "deck", "pitch", "portal", "gring", "ship", "fr_house", "across", "hi",
-                 "roof_h", "hf", "holes", "skel", "skel_cap", "tank", "street", "slope_dir", "ml", "pp")
+                 "roof_h", "hf", "holes", "skel", "skel_cap", "tank", "street", "slope_dir", "ml", "pp", "vstyle")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -1723,6 +1723,25 @@ _SHEET_MI = (_FACADE_MI, MATERIALS.index(OFFICE))  # (the plaster sheet's band 0
 
 
 PLAIN_STRIP = 0.3           # of a bay: the plain wall between two windows of a sheet's band (centred on a bay edge)
+
+
+def _frieze(m, spec, ring, z_lo, z_hi, mat_idx):
+    """A plain band of wall (the gables' material) around the ring from z_lo to z_hi."""
+    mi, c = _gable_mat(spec, mat_idx)
+    r = np.asarray(ring, np.float64)[:, :2]
+    P, UV = [], []
+    for i in range(len(r)):
+        a, b = r[i], r[(i + 1) % len(r)]
+        w = float(dnp.hypot(*(b - a)))
+        if w < 1e-6:
+            continue
+        P += [(a[0], a[1], z_lo), (b[0], b[1], z_lo), (b[0], b[1], z_hi), (a[0], a[1], z_hi)]
+        u, v = w / SIDING_UV_M, (z_hi - z_lo) / SIDING_UV_M
+        UV += [(0.0, 0.0), (u, 0.0), (u, v), (0.0, v)]
+    if P:
+        n = len(P) // 4
+        m.quads(np.asarray(P, np.float64).ravel(), np.asarray(UV, np.float64).ravel(), np.zeros(n, np.int64),
+                [(mi, c)])
 
 
 def _cornice(m, spec, ring, z_eave, mat_idx):
@@ -2682,8 +2701,23 @@ CHIMNEY_OVER_M = 0.9                # m over the ridge
 CHIMNEY_MAX_M2 = 400.0              # footprints larger than this (blocks, halls): none
 
 
+# Gable walls and the strip under a pitched roof's eaves: plain wall in the facade's own tint, no windows (the user,
+# 2026-12-10: "dont generate windows at the same height as the building's roof"; the gables took the window sheet up
+# to the apex and the top floor's windows ran to the eaves).
+FRIEZE_M = 0.6              # m of plain wall under a pitched roof's eaves
+_PLAIN_OF = {FACADE: STUCCO, OFFICE: STUCCO}
+
+
+def _gable_mat(spec, mat_idx):
+    """The gable walls' material: the facade's tint on plain stucco where the facade is a window sheet."""
+    mi, c = mat_idx[spec.facade]
+    plain = _PLAIN_OF.get(MATERIALS[mi])
+    return (MATERIALS.index(plain), c) if plain else (mi, c)
+
+
 def _roof(m, spec, ring, z_eave, mat_idx, lite=False):
     rm = mat_idx[spec.roof_mat]
+    gm = _gable_mat(spec, mat_idx)
     if spec.roof in DOME_ROOFS:
         _c, _u, _hl, hw = oriented_box(ring)
         _dome(m, ring, z_eave, hw * dmath.tan(math.radians(roof_pitch(spec))), rm, spec.roof, lite)
@@ -2694,13 +2728,13 @@ def _roof(m, spec, ring, z_eave, mat_idx, lite=False):
             return
         _bld.bld_lid(m, np.asarray(ring, np.float64), float(z_eave), float(ROOF_UV_M), False, rm)
         return
-    if getattr(spec, "skel", False) and _skel_roof(m, spec, ring, z_eave, rm, mat_idx[spec.facade]):
+    if getattr(spec, "skel", False) and _skel_roof(m, spec, ring, z_eave, rm, gm):
         return
     if getattr(spec, "holes", None) and spec.roof != "flat":      # (the skeleton failed over a yard: a flat lid)
         _holed_lid(m, ring, spec.holes, z_eave, rm)
         return
     if getattr(spec, "hf", False) and spec.roof in HF_FORMS:
-        _hf_roof(m, spec, ring, z_eave, rm, mat_idx[spec.facade])
+        _hf_roof(m, spec, ring, z_eave, rm, gm)
         return
     # the box-frame forms on the drawn ring's oriented box (the ridge along its long axis, or across it): skillion,
     # round (barrel), gambrel, mansard, pyramidal, half-hipped, gabled (its gable walls), anything else hipped; a
@@ -2712,7 +2746,7 @@ def _roof(m, spec, ring, z_eave, mat_idx, lite=False):
     rh = getattr(spec, "roof_h", None)
     _bld.bld_roof(m, str(spec.roof), float(c[0]), float(c[1]), float(u[0]), float(u[1]), float(hl), float(hw),
                   bool(getattr(spec, "across", False)), float(z_eave), float(roof_pitch(spec)),
-                  float(rh) if rh else None, float(hi), bool(lite), rm, mat_idx[spec.facade], repr(spec.seed),
+                  float(rh) if rh else None, float(hi), bool(lite), rm, gm, repr(spec.seed),
                   spec.cls not in SHED_CLASSES and spec.cls not in BARN_CLASSES, float(spec.floors or 1),
                   [float(v) for v in (EAVE_M, ROOF_UV_M, SKILLION_PITCH, ROUND_RISE, ROUND_SEGS, *GAMBREL_PITCHES,
                                       GAMBREL_BREAK, *MANSARD_PITCHES, MANSARD_INSET_M, HALF_HIP, CHIMNEY_SHARE,
@@ -3059,9 +3093,17 @@ def build(specs_and_ground, lite=False):
             continue
         z0 = gmin - (SKIRT_LITE_M if lite else SKIRT_M) if mh <= 0.5 else base_z(spec, gmin, gmax) + mh
         z_eave = base_z(spec, gmin, gmax) + mh + spec.height
-        _walls(m, spec, ring, z0, z_eave, mat_idx, lite)
+        z_win = z_eave
+        if spec.roof != "flat" and spec.roof not in DOME_ROOFS and (spec.vstyle or _PLAIN_OF.get(
+                MATERIALS[mat_idx[spec.facade][0]])) and z_eave - FRIEZE_M - z0 > 2.0:
+            z_win = z_eave - FRIEZE_M                  # (the floors' windows stop a frieze under the eaves)
+            _frieze(m, spec, ring, z_win, z_eave, mat_idx)
+        fh0 = spec.floor_h
+        if z_win < z_eave and spec.floors:            # (the floors start where they did: a little lower each)
+            spec.floor_h = max(1.0, float(fh0) - (z_eave - z_win) / float(spec.floors))
+        _walls(m, spec, ring, z0, z_win, mat_idx, lite)
         for hole in (spec.holes or ()):               # (a courtyard's walls, facing the yard: the hole clockwise)
-            _walls(m, spec, hole, z0, z_eave, mat_idx, lite, hole=True)
+            _walls(m, spec, hole, z0, z_win, mat_idx, lite, hole=True)
         if mh > 0.5:                                  # a part standing on another / over a street: its underside
             _bld.bld_lid(m, np.asarray(ring, np.float64), float(z0), None, True, mat_idx[spec.facade])
         _roof(m, spec, ring, z_eave, mat_idx, lite)
@@ -3069,6 +3111,10 @@ def build(specs_and_ground, lite=False):
             _cornice(m, spec, ring, z_eave, mat_idx)
         if not lite and not spec.holes:               # (roof clutter scattered over a yard would float)
             _clutter(m, spec, ring, z_eave, mat_idx)
+        if spec.vstyle:                               # (Vilnius generated-look trim: vilniustrim)
+            import vilniustrim
+            vilniustrim.draw(m, spec, ring, z0, z_win, z_eave, mat_idx, lite)
+        spec.floor_h = fh0
         if spec.steeple:
             _steeple(m, spec, z_eave, mat_idx)
         if spec.stoop and not lite:
@@ -7052,6 +7098,14 @@ def road_tile(
         import pastataibld
         if pastataibld.is_static_tile(frame, tx, ty):
             meshes = []
+            try:        # (Vilnius, 2026-12-10: the plain buildings the look rules gave the generator, pastataibld.gen_items)
+                gen = pastataibld.gen_items(frame, tx, ty, ground)
+                if gen:
+                    meshes = list(build_parts(gen, with_lod=True) or [])[:roads.BLD_PARTS_MAX]
+            except Exception as ex:     # (never lose the tile over the extras)
+                import logging
+                logging.getLogger("earthd.buildings").debug("static tile generated-look buildings %s,%s: %s", tx, ty, ex)
+                meshes = []
         elif pastataibld.enabled():
             p_meshes, p_faces = pastataibld.build_tile(
                 frame, tx, ty, ground, lines, out_dir, vfs_dir, cache_dir=os.path.dirname(out_dir)
