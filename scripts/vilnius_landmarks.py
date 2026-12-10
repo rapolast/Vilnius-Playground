@@ -645,6 +645,14 @@ def apply_all(lod2_dir, backup_dir=None, check=False, only=None, log=print, ids=
     wrote). With only set and none of them a landmark shape, nothing is done (no texture writes).
     ids: restrict to these landmark / plain-look ids."""
     plain = apply_plain(lod2_dir, backup_dir=backup_dir, check=check, only=only, ids=ids, log=log)
+    if not ids:
+        try:                # (hand-built landmark models: the baked blocks under them hidden again after a re-bake)
+            import vilnius_landmark_models as vlm
+            if only is None or any(os.path.basename(p) in [os.path.basename(x) for h in vlm.HIDE.values()
+                                                           for x in h["shapes"]] for p in only):
+                vlm.hide_in_chunks(lod2_dir, backup_dir=backup_dir, check=check, log=log)
+        except Exception as e:      # pragma: no cover
+            log(f"[landmarks] landmark models: {type(e).__name__}: {e}")
     return plain + _apply_landmarks(lod2_dir, backup_dir, check, only, log, ids)
 
 

@@ -41,6 +41,13 @@ local streamMode = false
 local sinceCheck = 0
 local cfg = {}
 
+-- Hand-built landmark models (scripts/vilnius_landmark_models.py, 2026-12-10: Baltasis tiltas): landmarks_manifest.json
+-- beside the chunks lists .cdae shapes in the chunks' grid frame. Placed like a chunk, in every mode (static, hybrid,
+-- stream), within the manifest's load_radius_m; 'collide' ones use their Colmesh objects (collisionType
+-- 'Collision Mesh') and ask the roads' next collision rebuild for them.
+M.LM_RADIUS_M = 1500
+local lm = { list = nil, loaded = {} }
+
 local function getGroup(zoneName)
   local g = scenetree.findObject('BNE_VilniusLoD2')
   if not g then
@@ -244,6 +251,73 @@ local function updateSky(x, y)
   for k = 1, math.min(#want, M.MAX_SPAWNS_PER_CHECK) do spawnSky(want[k].i) end
 end
 
+local function loadLandmarks()
+  lm.list = {}
+  local p = M.BASE_VFS .. '/landmarks_manifest.json'
+  if not FS:fileExists(p) then return end
+  local ok, man = pcall(jsonDecode, readFile(p) or '')
+  if not ok or type(man) ~= 'table' or type(man.landmarks) ~= 'table' then return end
+  if man.materials then
+    local mp = M.BASE_VFS .. '/' .. tostring(man.materials)
+    if FS:fileExists(mp) then pcall(loadJsonMaterialsFile, mp) end
+  end
+  lm.radius = num(man.load_radius_m, M.LM_RADIUS_M)
+  for _, e in ipairs(man.landmarks) do
+    local o, sz = e.origin_m, num(e.size_m, 500)
+    local f = e.file and (M.BASE_VFS .. '/' .. tostring(e.file)) or nil
+    if type(o) == 'table' and o[1] and o[2] and f and FS:fileExists(f) then
+      lm.list[#lm.list + 1] = { file = f, id = e.id, collide = e.collide and true or false,
+                                x0 = o[1], y0 = o[2], x1 = o[1] + sz, y1 = o[2] + sz }
+    end
+  end
+  if #lm.list > 0 then
+    log('I', 'beamngEarth', string.format('vilniuslod2: %d landmark models, shown within %.0f m', #lm.list, lm.radius))
+  end
+end
+
+local function spawnLandmark(i)
+  local c = lm.list[i]
+  local o = createObject('TSStatic')
+  o:setField('shapeName', 0, c.file)
+  o:setField('collisionType', 0, c.collide and 'Collision Mesh' or 'None')
+  o:setField('decalType', 0, 'None')
+  o.canSave = false
+  local pos, sx, sy = placement(c)
+  o:setField('scale', 0, string.format('%.6f %.6f 1', sx, sy))
+  o:setPosition(pos)
+  o:registerObject('')
+  getGroup('landmarks'):addObject(o)
+  lm.loaded[i] = o:getID()
+  if c.collide then
+    local r = package.loaded['beamngEarth/roads'] or rawget(_G, 'beamngEarth_roads')
+    if r and r.markCollisionDirty then
+      pcall(r.markCollisionDirty)
+    else
+      pcall(function() be:reloadCollision() end)
+    end
+  end
+end
+
+local function despawnLandmark(i)
+  local id = lm.loaded[i]
+  lm.loaded[i] = nil
+  local o = id and scenetree.findObjectById(id)
+  if o then pcall(function() o:delete() end) end
+end
+
+local function updateLandmarks(x, y, spike)
+  if not lm.list then return end
+  for i, c in ipairs(lm.list) do
+    local d = boxDist(c, x, y)
+    if lm.loaded[i] then
+      if d > lm.radius + M.UNLOAD_EXTRA_M then despawnLandmark(i) end
+    elseif d <= lm.radius and (not spike or d < (M.SPIKE_NEAR_M or lm.radius)) then
+      spawnLandmark(i)
+      return              -- (one spawn a check, as the chunks)
+    end
+  end
+end
+
 local function despawnChunk(i)
   local id = loaded[i]
   loaded[i] = nil
@@ -291,6 +365,7 @@ function M.update(dt)
   sinceCheck = 0
   local x, y, vx, vy, ax, ay = viewer()
   if not x then return end
+  updateLandmarks(x, y)
   if streamMode or #chunks == 0 then
     updateSky(x, y)
     return
@@ -333,12 +408,17 @@ function M.ensureAnchor(anchorObj)
       local o = scenetree.findObjectById(id)
       if o and sky and sky[i] then place(o, sky[i]) end
     end
+    for i, id in pairs(lm.loaded) do
+      local o = scenetree.findObjectById(id)
+      if o and lm.list and lm.list[i] then place(o, lm.list[i]) end
+    end
     return
   end
 
   loadMaterialsOnce()
   loadManifest()
   loadSkyline()
+  loadLandmarks()
   if #sky > 0 then
     log('I', 'beamngEarth', string.format('vilniuslod2: %d skyline cells, shown %.0f-%.0f m away', #sky, cfg.skyMin or 0, cfg.skyFar or 0))
   end
@@ -363,6 +443,9 @@ function M.clear()
   loaded = {}
   for i in pairs(skyLoaded) do despawnSky(i) end
   skyLoaded = {}
+  for i in pairs(lm.loaded) do despawnLandmark(i) end
+  lm.loaded = {}
+  lm.list = nil
   sky = nil
   chunks = nil
   anchor = nil
