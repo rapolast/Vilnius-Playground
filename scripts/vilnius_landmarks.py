@@ -155,36 +155,56 @@ def tv_texture(seed=7):
 
 
 # ---------------------------------------------------------------- Europa Tower facade
-# Europa tower (Konstitucijos pr. 7A, 2004, Pastatai_3D bld_317456): blue-green glass curtain wall with silver floor
+# Europa tower (Konstitucijos pr. 7A, 2004, 33 floors, Pastatai_3D bld_303029; its metadata year 2014 is wrong): blue-green glass curtain wall with silver floor
 # bands, a 2-storey stone / shopfront plinth where it meets the Europa mall, and a glazed crown above the main roof.
-# Heights come from the Pastatai_3D mesh (ground 0, main roof 82.1 m, crown 92 m, tip 96.2 m); floor-to-floor 3.6 m
-# (office tower). Painted texture, no photo pixels. The texture covers EU_TOTAL_H metres of height (v) and EU_U_M
+# Heights come from the Pastatai_3D mesh (ground 0, main roof 110.0 m, crown 120.6 m, tip 126.0 m); floor-to-floor 3.3 m
+# (33 floors). Painted texture, no photo pixels. The texture covers EU_TOTAL_H metres of height (v) and EU_U_M
 # metres of wall (u), so windows keep real size on every face.
-EU_TOTAL_H = 96.2
+EU_TOTAL_H = 126.0
 EU_U_M = 12.0          # four 3 m mullion bays per texture width
 EU_TEX_W, EU_TEX_H = 512, 4096
-EU_FLOOR_M = 3.6
+EU_FLOOR_M = 3.3
 EU_BANDS = [
     (0.0, 0.9, "plinth", "#4a4b4d"),        # dark granite base course
     (0.9, 7.6, "shop", "#2d3a42"),          # double-height retail glazing
     (7.6, 8.4, "plinth", "#bfc2c4"),        # light stone transfer band
-    (8.4, 82.1, "office", "#3f6b78"),       # blue-green curtain wall, 20 floors
-    (82.1, 83.3, "crown_band", "#d6d9db"),  # silver parapet band at the main roof
-    (83.3, EU_TOTAL_H, "crown", "#4d7d8a"), # glazed crown / plant screen
+    (8.4, 110.0, "office", "#3f6b78"),      # blue-green curtain wall
+    (110.0, 111.2, "crown_band", "#d6d9db"),  # silver parapet band at the main roof
+    (111.2, EU_TOTAL_H, "crown", "#4d7d8a"), # glazed crown / plant screen
 ]
 
 
-def europa_texture(seed=11):
+# The rest of the Europa complex (2003-04): the shopping centre wrapped round the tower's west and north sides
+# (bld_337634, 18-20 m; bld_339099, 13-16 m), the low glazed link south-east of the tower (bld_307025, 9 m) and the
+# office block east of it (bld_321347, 25-30 m). One texture covering 30 m: granite base, shopfronts, stone band,
+# glass floors 4.2 m (mall / office storeys) with grey spandrels, light parapet. Lower buildings use its lower part.
+EUM_TOTAL_H = 30.0
+EUM_FLOOR_M = 4.2
+EUM_BANDS = [
+    (0.0, 0.9, "plinth", "#4a4b4d"),
+    (0.9, 6.0, "shop", "#2d3a42"),
+    (6.0, 7.0, "plinth", "#bfc2c4"),
+    (7.0, 28.6, "office", "#44707c"),
+    (28.6, EUM_TOTAL_H, "crown_band", "#d6d9db"),
+]
+
+
+def europa_mall_texture(seed=12):
+    return europa_texture(seed, EUM_BANDS, EUM_TOTAL_H, EUM_FLOOR_M)
+
+
+def europa_texture(seed=11, bands=None, total_h=None, floor_m=None):
     """RGB uint8 (EU_TEX_H, EU_TEX_W); row 0 = the top (v 1)."""
+    EU_BANDS_, EU_TOTAL_H_, EU_FLOOR_M_ = bands or EU_BANDS, total_h or EU_TOTAL_H, floor_m or EU_FLOOR_M
     rng = np.random.default_rng(seed)
     H, W = EU_TEX_H, EU_TEX_W
-    h = (H - 1 - np.arange(H) + 0.5) / H * EU_TOTAL_H
+    h = (H - 1 - np.arange(H) + 0.5) / H * EU_TOTAL_H_
     xm = (np.arange(W) + 0.5) / W * EU_U_M                     # metres along the wall
     img = np.zeros((H, W, 3), np.float32)
     mull = (np.abs((xm % 1.5) - 0.75) > 0.70)[None, :]          # 1.5 m glass module, 5 cm mullions
-    for z0, z1, kind, col in EU_BANDS:
-        r0 = int(np.clip(np.floor(H - z1 / EU_TOTAL_H * H), 0, H))
-        r1 = int(np.clip(np.ceil(H - z0 / EU_TOTAL_H * H), 0, H))
+    for z0, z1, kind, col in EU_BANDS_:
+        r0 = int(np.clip(np.floor(H - z1 / EU_TOTAL_H_ * H), 0, H))
+        r1 = int(np.clip(np.ceil(H - z0 / EU_TOTAL_H_ * H), 0, H))
         if r1 <= r0:
             continue
         n = r1 - r0
@@ -199,8 +219,8 @@ def europa_texture(seed=11):
             band[np.broadcast_to(np.abs((xm % 3.0) - 1.5) > 1.44, (n, W))] = _hex("#9aa1a6")
             band[np.broadcast_to(np.abs(hh - 3.4) < 0.08, (n, W))] = _hex("#9aa1a6")   # transom
         elif kind in ("office", "crown"):
-            f = (hh - z0) % EU_FLOOR_M
-            t = f / EU_FLOOR_M
+            f = (hh - z0) % EU_FLOOR_M_
+            t = f / EU_FLOOR_M_
             band += (t ** 3 * 34.0)[..., None] * np.array([0.75, 0.95, 1.1], np.float32)   # sky in the upper pane
             band += rng.normal(0, 1.5, (n, W, 1))
             spandrel = (f < 0.85)                                        # opaque glass over the slab edge
@@ -497,15 +517,59 @@ PLAIN_LOOKS = [
     },
     {
         # Europa tower: own banded facade (see europa_texture) instead of the photo atlas / generic glass
-        "id": "europa",
-        "bld": "bld_317456",
-        "min_top_m": 80.0,                         # the tower is 96 m; the mall around it is under 30 m
+        "id": "europa", "group": "europa",
+        "bld": "bld_303029",
+        "min_top_m": 100.0,                        # the tower is 126 m; its 96 m neighbour bld_317456 is not it
         "wall_mat": "vilnius_europa_facade",
         "roof_mat": "vilnius_roof_flat_dark",
         "tint": (1.0, 1.0, 1.0),
         "cells": [(-1, 2)],
         "facade": {"texture": "textures/landmarks/europa_facade.png", "make": europa_texture,
                    "total_h": EU_TOTAL_H, "u_m": EU_U_M},
+    },
+    {
+        "id": "europa_337634", "group": "europa",             # shopping centre, west + south wing
+        "bld": "bld_337634",
+        "min_top_m": 15.0,
+        "wall_mat": "vilnius_europa_mall",
+        "roof_mat": "vilnius_roof_flat_dark",
+        "tint": (1.0, 1.0, 1.0),
+        "cells": [(-1, 1), (-1, 2)],
+        "facade": {"texture": "textures/landmarks/europa_mall.png", "make": europa_mall_texture,
+                   "total_h": EUM_TOTAL_H, "u_m": EU_U_M},
+    },
+    {
+        "id": "europa_339099", "group": "europa",             # shopping centre, north-west wing
+        "bld": "bld_339099",
+        "min_top_m": 12.0,
+        "wall_mat": "vilnius_europa_mall",
+        "roof_mat": "vilnius_roof_flat_dark",
+        "tint": (1.0, 1.0, 1.0),
+        "cells": [(-1, 2)],
+        "facade": {"texture": "textures/landmarks/europa_mall.png", "make": europa_mall_texture,
+                   "total_h": EUM_TOTAL_H, "u_m": EU_U_M},
+    },
+    {
+        "id": "europa_307025", "group": "europa",             # glazed link south-east of the tower
+        "bld": "bld_307025",
+        "min_top_m": 7.0,
+        "wall_mat": "vilnius_europa_mall",
+        "roof_mat": "vilnius_roof_flat_dark",
+        "tint": (1.0, 1.0, 1.0),
+        "cells": [(-1, 2)],
+        "facade": {"texture": "textures/landmarks/europa_mall.png", "make": europa_mall_texture,
+                   "total_h": EUM_TOTAL_H, "u_m": EU_U_M},
+    },
+    {
+        "id": "europa_321347", "group": "europa",             # office block east of the tower
+        "bld": "bld_321347",
+        "min_top_m": 22.0,
+        "wall_mat": "vilnius_europa_mall",
+        "roof_mat": "vilnius_roof_flat_dark",
+        "tint": (1.0, 1.0, 1.0),
+        "cells": [(-1, 1), (-1, 2)],
+        "facade": {"texture": "textures/landmarks/europa_mall.png", "make": europa_mall_texture,
+                   "total_h": EUM_TOTAL_H, "u_m": EU_U_M},
     },
 ]
 PLAIN_TOL_M = 0.25           # a chunk triangle is the building's when its corners lie this near the building's mesh
@@ -572,6 +636,8 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
     tree = ET.parse(path)
     root = tree.getroot()
     targets = {pl["wall_mat"] + "-material", pl["roof_mat"] + "-material"}
+    # faces another look already took (walls shared by the Europa tower and the mall round it) stay with it
+    taken = {o["wall_mat"] + "-material" for o in PLAIN_LOOKS} - targets
     lo, hi = V[:, :2].min(0) - 1.5, V[:, :2].max(0) + 1.5
     blocks = []
     ztop = -1e9
@@ -581,6 +647,8 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
             continue
         _, P = _positions(mesh)
         for tri in mesh.findall(Q + "triangles"):
+            if tri.get("material") in taken:
+                continue
             inputs = tri.findall(Q + "input")
             stride = max(int(i.get("offset", "0")) for i in inputs) + 1
             p = np.array(tri.find(Q + "p").text.split(), np.int64).reshape(-1, 3, stride)
@@ -595,8 +663,26 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
         return "no-building", 0
     # the chunk seats the building on the LiDAR ground and drops its lowest ring (the skirt): shift the mesh to the
     # shape's top, and test corners under the shifted base at the base's height
+    # The building's bbox can hold a taller neighbour (a mall wrapped round a tower), whose top is then the shape's
+    # top: also try each distinct roof height in the bbox and the lowest corner, and keep the shift that matches most.
+    tops = np.unique(np.round(np.concatenate([b[6][b[7]][..., 2].max(1) for b in blocks]), 1))[::-1][:12]
+    zmin = min(b[6][b[7]][..., 2].min() for b in blocks)
+    cands = [ztop - V[:, 2].max()] + [float(t) - V[:, 2].max() for t in tops] + [zmin - V[:, 2].min()]
+    sample = np.concatenate([b[6][b[7]] for b in blocks])          # score shifts on <= 400 triangles
+    if len(sample) > 400:
+        sample = sample[np.random.default_rng(0).choice(len(sample), 400, replace=False)]
+    best = None
+    for dz in dict.fromkeys(round(c, 2) for c in cands):
+        S = V.copy()
+        S[:, 2] += dz
+        zb = S[:, 2].min()
+        q = sample.reshape(-1, 3).copy()
+        q[:, 2] = np.maximum(q[:, 2], zb)
+        hits = int((_dist_to_mesh(q, S[T]) <= PLAIN_TOL_M).reshape(-1, 3).all(1).sum())
+        if best is None or hits > best[0]:
+            best = (hits, dz)
     S = V.copy()
-    S[:, 2] += ztop - V[:, 2].max()
+    S[:, 2] += best[1]
     zbase = S[:, 2].min()
     surf = S[T]
     plan, n_total, n_done = [], 0, 0
@@ -703,7 +789,7 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
 def apply_plain(lod2_dir, backup_dir=None, check=False, only=None, ids=None, log=print):
     res = []
     for pl in PLAIN_LOOKS:
-        if ids and pl["id"] not in ids:
+        if ids and pl["id"] not in ids and pl.get("group") not in ids:
             continue
         paths = [os.path.join(lod2_dir, f"vilnius_chunk_{cx}_{cy}.dae") for cx, cy in pl["cells"]]
         paths = [p for p in paths if os.path.isfile(p)
@@ -770,7 +856,7 @@ def main():
     ap.add_argument("--lod2-dir", default="")
     ap.add_argument("--backup-dir", default="")
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--id", action="append", default=[], help="only this landmark (tvtower, arterija, europa); repeatable")
+    ap.add_argument("--id", action="append", default=[], help="only this landmark (tvtower, arterija, europa = the whole complex); repeatable")
     a = ap.parse_args()
     import vilnius_paths as vp
     lod2 = a.lod2_dir or vp.LOD2_OUT
