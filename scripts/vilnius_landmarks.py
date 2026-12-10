@@ -161,7 +161,9 @@ def tv_texture(seed=7):
 # turned the tower flat cyan). Zones, each its own material:
 #   podium   light stone, storefront glass strip, orange (#DD7029) cladding fascia        vilnius_europa_mall
 #   tower    dark blue-grey glass panes in bright aluminium mullions + floor spandrels     vilnius_europa_facade
-#   crown    solid aluminium louvres (wall faces above the main roof)                      vilnius_europa_crown
+#   core     grey granite lift spine (flat full-height faces) + its slab above the roof     vilnius_europa_core
+#            (reference photos: the core slab rises above the round glass; orange per-floor stripes on the lower
+#            ~16 floors, flush dark glass above, slim railing at the glass top)
 #   roofs    matte dark flat roof                                                          vilnius_roof_flat_dark
 # Heights from the Pastatai_3D mesh: tower ground 0, main roof 110.0 m, crown to 126 m. Floors 3.5 m (tower) and
 # 3.9 m (mall), metre-true UVs; the tower and crown use cylindrical UVs round the tower's axis (floor bands stay level
@@ -173,17 +175,20 @@ EU_TOTAL_H = 110.0     # tower texture: ground to the main roof
 EU_FLOOR_M = 3.5
 EUM_TOTAL_H = 30.0     # mall / office texture
 EUM_FLOOR_M = 3.9
-EUC_V_M = 3.0          # crown louvre texture: metres of height per repeat
+EUC_V_M = 3.5          # core stone texture: metres of height per repeat
+CORE = "#7c7a77"       # medium-grey granite of the core / spine
 ALU = "#c4cbd1"        # aluminium mullions / spandrels
 ORANGE = "#dd7029"     # Europa's orange cladding
 STONE = "#cbc5ba"
-EU_BANDS = [           # tower (its own podium storeys where it meets the mall)
+EU_MID_M = 64.4       # lower accented floors end here (16 floors over the podium), flush glass above
+EU_BANDS = [           # tower curved glass (its own podium storeys where it meets the mall)
     (0.0, 0.6, "stone", "#a9a39a"),
     (0.6, 5.4, "shop", "#4f606c"),
     (5.4, 6.6, "fascia", ORANGE),
     (6.6, 8.4, "stone", STONE),
-    (8.4, 108.8, "curtain", "#34404d"),
-    (108.8, EU_TOTAL_H, "parapet", ALU),
+    (8.4, EU_MID_M, "banded", "#2c3640"),     # dark windows, dark-grey spandrel, orange stripe per floor
+    (EU_MID_M, 109.6, "flush", "#26313b"),    # flush dark reflective glass, tight thin grid
+    (109.6, EU_TOTAL_H, "railing", "#26313b"),  # slim perimeter railing against the glass
 ]
 EUM_BANDS = [          # mall / offices
     (0.0, 0.6, "stone", "#a9a39a"),
@@ -242,6 +247,24 @@ def _paint(bands, total_h, floor_m, seed, H=EU_TEX_H, W=EU_TEX_W, u_m=EU_U_M):
             band[hx(win, (n, W)) & hx(np.abs((xm % 1.3) - 0.65) > 0.61, (n, W)) & glass] = _hex(ALU)
             band[hx((xm % 12.0) >= 10.4, (n, W))] = _hex(ORANGE)               # orange accent pier per 12 m
             band[hx(np.abs(f) < 0.02, (n, W))] -= 25                          # panel joint at each floor
+        elif kind == "banded":
+            f = (hh - z0) % floor_m
+            t = f / floor_m
+            band += (t ** 2 * 20.0)[..., None] * np.array([0.8, 0.95, 1.15], np.float32)
+            band += rng.normal(0, 1.2, (n, W, 1))
+            band[hx(f < 1.1, (n, W))] = _hex("#4b5157")                     # dark-grey spandrel
+            band[hx(f < 0.32, (n, W))] = _hex(ORANGE)                        # orange stripe round the curve
+            band[hx(np.abs((xm % 1.5) - 0.75) > 0.72, (n, W)) & hx(f >= 1.1, (n, W))] = _hex("#9aa2a9")
+            band[hx(np.abs((xm % 3.0) - 1.5) > 1.38, (n, W)) & hx(f >= 1.1, (n, W))] = _hex("#cfc6b4")  # beige posts
+        elif kind == "flush":
+            f = (hh - z0) % floor_m
+            band += ((f / floor_m) ** 2 * 26.0)[..., None] * np.array([0.8, 0.95, 1.15], np.float32)
+            band += rng.normal(0, 1.0, (n, W, 1))
+            band[hx(np.abs(f - floor_m / 2) > floor_m / 2 - 0.04, (n, W))] = _hex("#8c959d")   # thin transom
+            band[hx(np.abs((xm % 1.0) - 0.5) > 0.48, (n, W))] = _hex("#8c959d")                 # thin mullions
+        elif kind == "railing":
+            band[hx(np.abs((xm % 0.15) - 0.075) > 0.06, (n, W))] = _hex("#b9c0c6")            # balusters
+            band[hx((hh - z0) > (z1 - z0) - 0.08, (n, W))] = _hex("#c4cbd1")                    # handrail
         elif kind == "parapet":
             band += rng.normal(0, 1.0, (n, W, 1))
         img[r0:r1] = band
@@ -257,15 +280,20 @@ def europa_mall_texture(seed=12):
 
 
 def europa_crown_texture(seed=13):
-    """Aluminium louvres: 15 cm blades with a shadow under each, a vertical frame every 1.5 m (512 x 256, 3 m tall)."""
+    """The tower's stone core / lift spine (also its slab above the main roof): medium-grey granite in 0.5 m courses,
+    1.0 m slabs, a column of narrow slit windows per 6 m (512 x 256: EU_U_M wide, EUC_V_M = 3.5 m tall, tiles)."""
+    rng = np.random.default_rng(seed)
     H, W = 256, EU_TEX_W
     h = (H - 1 - np.arange(H) + 0.5) / H * EUC_V_M
     xm = (np.arange(W) + 0.5) / W * EU_U_M
-    img = np.broadcast_to(_hex("#bcc3c9"), (H, W, 3)).copy()
-    f = (h % 0.15)[:, None]
-    img[np.broadcast_to(f < 0.04, (H, W))] = _hex("#8f979e")
-    img[np.broadcast_to(f > 0.13, (H, W))] = _hex("#dde2e6")
-    img[np.broadcast_to(np.abs((xm % 1.5) - 0.75) > 0.70, (H, W))] = _hex("#a9b1b8")
+    img = np.broadcast_to(_hex(CORE), (H, W, 3)).copy()
+    img += rng.normal(0, 3.0, (H, W, 1))
+    course = np.floor(h / 0.5).astype(int)[:, None]
+    img += ((np.sin(course * 12.9898 + np.floor(xm / 1.0)[None, :] * 78.233) * 43758.5) % 1.0 - 0.5)[..., None] * 10
+    img[np.broadcast_to((h % 0.5)[:, None] < 0.012, (H, W))] -= 25
+    img[np.broadcast_to(((xm + 0.5 * (course % 2)) % 1.0) < 0.01, (H, W))] -= 20
+    slit = (np.abs((xm % 6.0) - 3.0) < 0.3)[None, :] & ((h % EUC_V_M) > 1.0)[:, None] & ((h % EUC_V_M) < 2.6)[:, None]
+    img[slit] = _hex("#2a3138")
     return np.clip(img, 0, 255).astype(np.uint8)
 
 
@@ -280,9 +308,9 @@ def facade_albedo_check():
     out = {}
     for name, bands in (("tower", EU_BANDS), ("mall", EUM_BANDS)):
         for z0, z1, kind, col in bands:
-            if kind not in ("shop", "curtain"):
+            if kind not in ("shop", "curtain", "banded", "flush", "railing"):   # glass
                 out[f"{name}:{kind}@{z0:g}"] = float(_lin_lum(_hex(col)))
-    out["crown:louvre"] = float(_lin_lum(_hex("#bcc3c9")))
+    out["core:granite"] = float(_lin_lum(_hex(CORE)))
     out["alu"] = float(_lin_lum(_hex(ALU)))
     return out
 
@@ -583,9 +611,11 @@ PLAIN_LOOKS = [
         "cells": [(-1, 2)],
         "facade": {"texture": "textures/landmarks/europa_facade.png", "make": europa_texture,
                    "total_h": EU_TOTAL_H, "u_m": EU_U_M, "uv": "cyl", "rough": 0.08, "metal": 0.15,
-                   "crown": {"from_m": EU_TOTAL_H - 0.5, "mat": "vilnius_europa_crown",
-                             "texture": "textures/landmarks/europa_crown.png", "make": europa_crown_texture,
-                             "v_m": EUC_V_M, "rough": 0.42, "metal": 0.78}},
+                   "crown": {"from_m": EU_TOTAL_H - 0.5, "mat": "vilnius_europa_core",
+                             "texture": "textures/landmarks/europa_core.png", "make": europa_crown_texture,
+                             "v_m": EUC_V_M, "rough": 0.68, "metal": 0.0,
+                             # the flat full-height faces of the LoD2 shell are the stone lift spine
+                             "spine_deg": 121.0, "spine_tol_deg": 12.0, "spine_min_h": 60.0}},
     },
     {
         "id": "europa_337634", "group": "europa",             # shopping centre, west + south wing
@@ -805,7 +835,15 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
             cr = fc.get("crown")
             if cr:   # wall faces above the main roof: louvres, v in metres (tiles), never stretched windows
                 crown = (~roof) & (hgt.min(1) >= cr["from_m"])
-                wall_uv = np.where(crown[:, None, None], np.stack([u, hgt / cr["v_m"]], -1), wall_uv)
+                if "spine_deg" in cr:
+                    deg = np.degrees(np.arctan2(n[:, 1], n[:, 0]))
+                    dev = np.abs((deg - cr["spine_deg"] + 180.0) % 360.0 - 180.0)
+                    crown |= (~roof) & (dev <= cr["spine_tol_deg"]) & (np.ptp(hgt, 1) >= cr["spine_min_h"])
+                # flat stone: u along each face (not round the axis), v in metres (tiles)
+                tng = np.stack([-n[:, 1], n[:, 0]], -1)
+                tng /= np.maximum(np.linalg.norm(tng, axis=1, keepdims=True), 1e-9)
+                uf = np.einsum("tkc,tc->tk", sp[..., :2], tng) / fc["u_m"]
+                wall_uv = np.where(crown[:, None, None], np.stack([uf, hgt / cr["v_m"]], -1), wall_uv)
         else:
             wall_uv = np.stack([np.where(along_x, sp[..., 0], sp[..., 1]) / UV_HORIZ_SCALE_M,
                                 sp[..., 2] / FLOOR_HEIGHT_M], -1)
