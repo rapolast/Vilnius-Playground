@@ -859,6 +859,13 @@ def code_key():
                     h.update(b"vcity" + vc.encode())
             except Exception:
                 pass
+            try:                    # (the Vilnius landmark models' replaced roads, vilniuslandmarks.py)
+                import vilniuslandmarks
+                vl = vilniuslandmarks.key()
+                if vl:
+                    h.update(b"vland" + vl.encode())
+            except Exception:
+                pass
             try:                    # (the Vilnius advertising register, vilniusads.py: the road tiles' props)
                 import vilniusads
                 va = vilniusads.key()

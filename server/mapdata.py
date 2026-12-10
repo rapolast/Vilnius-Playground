@@ -677,6 +677,16 @@ class MapData:
         except Exception as e:      # (the roads as they are)
             log.debug("drivetags join %s: %s: %s", key, type(e).__name__, e)
 
+    def _landmarks(self, feats):
+        """The roads layer without the ways a hand-built Vilnius landmark replaces (vilniuslandmarks.py: a footbridge
+        model's own deck), before anything else reads the rows. Nothing without the rules file."""
+        try:
+            import vilniuslandmarks
+            return vilniuslandmarks.drop(feats)
+        except Exception as e:      # (the roads as they are)
+            log.debug("vilniuslandmarks: %s: %s", type(e).__name__, e)
+            return feats
+
     def _city(self, feats):
         """Vilnius municipality street data on the roads layer (vilniuscity.py: surfaces, bus lanes), in place; after
         _drive (it rewrites osm_surface). Nothing without the city's file."""
@@ -1943,6 +1953,8 @@ class MapData:
                 osm_ok = True
                 if made:
                     f = mapgeom.Features.from_arrays(layer, arrays, "")
+                    if layer == "roads":
+                        f = self._landmarks(f)     # (ways a Vilnius landmark model replaces: vilniuslandmarks.py)
                     moved = False
                     if layer == "roads":
                         # (OpenStreetMap's road tags of the run's build: the file is Overture's alone, roads 10)
