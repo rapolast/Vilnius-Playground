@@ -1491,6 +1491,30 @@ def gen_attrs(rec):
     return {k: v for k, v in a.items() if v is not None}
 
 
+def gen_style(rec):
+    """The trim style (vilniustrim) of a look_gen record: "oldtown" in the Old Town district, "panel" for a plain
+    flat-roofed block of 3+ floors elsewhere, None (the generator's own window sheet) for the rest."""
+    import vilnius_classifier as vc
+    walls = float(rec["eave_z"]) - float(rec["ground_z"])
+    if vc.classify_district(float(rec["lat"]), float(rec["lon"])) == "senamiestis" and walls >= 5.0:
+        return "oldtown"
+    if not rec.get("pitched") and walls >= 8.0:
+        return "panel"
+    return None
+
+
+def _gen_style(spec, rec, buildings):
+    """Plain walls in the photo's colour with laid-over windows, and the trim style on top (vilniustrim)."""
+    style = gen_style(rec)
+    if style is None or spec.wall is True:
+        return
+    fc = buildings.parse_color(rec.get("wall_hex"))
+    if fc is None:
+        return
+    spec.facade = buildings.custom_look(buildings.STUCCO, fc)
+    spec.wall, spec.plain, spec.shop, spec.vstyle = True, False, False, style
+
+
 def gen_items(frame, tx, ty, ground):
     """[(Spec, gmin, gmax)] of the look_gen buildings whose centre is in road tile (tx, ty), rings tile-local."""
     recs = _gen_records()
@@ -1526,6 +1550,7 @@ def gen_items(frame, tx, ty, ground):
                 g = g[::-1].copy()
             spec = buildings.plan(ring, gen_attrs(r), 0, float(r["lat"]), float(r["lon"]))
             spec.gring = g
+            _gen_style(spec, r, buildings)
             out.append((spec, float(g.min()), float(g.max())))
         except Exception as ex:
             log.debug("pastataibld gen %s: %s", r.get("bid"), ex)

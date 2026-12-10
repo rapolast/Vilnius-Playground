@@ -853,7 +853,7 @@ class Spec:
     """What is built for one footprint (decided by plan())."""
     __slots__ = ("ring", "floors", "floor_h", "height", "roof", "roof_mat", "facade", "band", "shop", "plain", "min_h", "wall", "door", "windows", "front", "steeple", "stoop",
                  "sign", "porch", "cls", "seed", "deck", "pitch", "portal", "gring", "ship", "fr_house", "across", "hi",
-                 "roof_h", "hf", "holes", "skel", "skel_cap", "tank", "street", "slope_dir", "ml", "pp")
+                 "roof_h", "hf", "holes", "skel", "skel_cap", "tank", "street", "slope_dir", "ml", "pp", "vstyle")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -3094,10 +3094,13 @@ def build(specs_and_ground, lite=False):
         z0 = gmin - (SKIRT_LITE_M if lite else SKIRT_M) if mh <= 0.5 else base_z(spec, gmin, gmax) + mh
         z_eave = base_z(spec, gmin, gmax) + mh + spec.height
         z_win = z_eave
-        if spec.roof != "flat" and spec.roof not in DOME_ROOFS and _PLAIN_OF.get(MATERIALS[mat_idx[spec.facade][0]]) \
-                and z_eave - FRIEZE_M - z0 > 2.0:
+        if spec.roof != "flat" and spec.roof not in DOME_ROOFS and (spec.vstyle or _PLAIN_OF.get(
+                MATERIALS[mat_idx[spec.facade][0]])) and z_eave - FRIEZE_M - z0 > 2.0:
             z_win = z_eave - FRIEZE_M                  # (the floors' windows stop a frieze under the eaves)
             _frieze(m, spec, ring, z_win, z_eave, mat_idx)
+        fh0 = spec.floor_h
+        if z_win < z_eave and spec.floors:            # (the floors start where they did: a little lower each)
+            spec.floor_h = max(1.0, float(fh0) - (z_eave - z_win) / float(spec.floors))
         _walls(m, spec, ring, z0, z_win, mat_idx, lite)
         for hole in (spec.holes or ()):               # (a courtyard's walls, facing the yard: the hole clockwise)
             _walls(m, spec, hole, z0, z_win, mat_idx, lite, hole=True)
@@ -3108,6 +3111,10 @@ def build(specs_and_ground, lite=False):
             _cornice(m, spec, ring, z_eave, mat_idx)
         if not lite and not spec.holes:               # (roof clutter scattered over a yard would float)
             _clutter(m, spec, ring, z_eave, mat_idx)
+        if spec.vstyle:                               # (Vilnius generated-look trim: vilniustrim)
+            import vilniustrim
+            vilniustrim.draw(m, spec, ring, z0, z_win, z_eave, mat_idx, lite)
+        spec.floor_h = fh0
         if spec.steeple:
             _steeple(m, spec, z_eave, mat_idx)
         if spec.stoop and not lite:
