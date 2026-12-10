@@ -2,7 +2,7 @@
 draw the walls (windows, doors) in the building's own colour sampled from the photo ("gen").
 
 Rules (first match wins; see vilnius-fixes/r40_building_looks/building_looks_plan.md):
-  1 old town district (vilnius_classifier.classify_district)            -> photo
+  1 (dropped 2026-12-10: Old Town buildings take the same rules; ~980 of its 2,656 are simple sheds, annexes, blocks)
   2 photo hit rate < MIN_HIT (only when bake stats are given)            -> gen
   3 small simple house: A < 250 m2, H < 12 m, R >= 0.85, T <= 2, V <= 60 -> gen
   4 plain slab: 12 <= H < 30 m, flat roof, R >= 0.70, T <= 4, V <= 260 -> gen (a panel block's sections count as tiers)
@@ -97,8 +97,6 @@ def metrics(verts, tris):
 def choose(m, district, hit=None, q=None):
     """(look, rule number) for one building's metrics (and its bake stats when known)."""
     A, H, R, T, V = m["A"], m["H"], m["R"], m["T"], m["V"]
-    if district == "senamiestis":
-        return "photo", 1
     if hit is not None and hit < MIN_HIT:
         return "gen", 2
     if A < SMALL_A and H < SMALL_H and R >= SMALL_R and T <= 2 and V <= SMALL_V:
