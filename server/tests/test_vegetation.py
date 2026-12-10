@@ -371,6 +371,107 @@ class DilateTest(unittest.TestCase):
         self.assertTrue(d[2:7, 2:7].all())
 
 
+class RoadsideRules(unittest.TestCase):
+    """A planted median between two carriageways (the user, 2026-12-10, Ukmerges g.: trees "ridiculously near each other
+    in the middle of the road grass islands") and a dense forest beside a road (fewer trees, more low bushes)."""
+
+    @staticmethod
+    def _median():
+        # the canopy model's tops along a 3 m grass median, 200 m long: one every 1.2 m in two staggered lines
+        s = np.arange(0.0, 200.0, 1.2)
+        x = np.r_[s, s + 0.6]
+        y = np.r_[np.zeros(len(s)), np.full(len(s), 1.0)]
+        h = 6.0 + (np.arange(len(x)) % 7) * 0.3
+        return x, y, h
+
+    @staticmethod
+    def _min_gap(x, y):
+        d = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])
+        np.fill_diagonal(d, np.inf)
+        return float(d.min())
+
+    def test_median_trees_spaced(self):
+        x, y, h = self._median()
+        n = len(x)
+        # two mapped trees on the median (an inventory's): the canopy's tops keep off them too
+        fx, fy = np.array([50.0, 120.0]), np.array([0.5, 0.5])
+        keep, bush = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool), fx, fy)
+        self.assertFalse(bush.any())
+        kx, ky = np.r_[x[keep], fx], np.r_[y[keep], fy]
+        self.assertGreaterEqual(self._min_gap(kx, ky), veg.ROADSIDE_TREE_SPACING_M - 1e-9)
+        self.assertLess(keep.sum(), n / 4)                       # 334 tops -> a row every ~6 m
+        self.assertGreater(keep.sum(), 200.0 / veg.ROADSIDE_TREE_SPACING_M / 2)
+
+    def test_mercator_scale(self):
+        x, y, h = self._median()
+        n = len(x)
+        sec = 1.7                                                # Web Mercator m per ground m (~54 N)
+        keep, _ = veg.roadside_rules(x * sec, y * sec, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool), sec=sec)
+        self.assertGreaterEqual(self._min_gap(x[keep], y[keep]), veg.ROADSIDE_TREE_SPACING_M - 1e-9)
+
+    def test_away_from_roads_untouched(self):
+        x, y, h = self._median()
+        n = len(x)
+        keep, bush = veg.roadside_rules(x, y, h, np.ones(n, bool), np.zeros(n, bool), np.zeros(n, bool))
+        self.assertTrue(keep.all())
+        self.assertFalse(bush.any())
+
+    def test_bushes_not_thinned(self):
+        x, y, h = self._median()
+        n = len(x)
+        keep, _ = veg.roadside_rules(x, y, h, np.zeros(n, bool), np.ones(n, bool), np.zeros(n, bool))
+        self.assertTrue(keep.all())
+
+    def test_forest_edge_wall(self):
+        # a dense forest's tops every 2 m over a 40 x 25 m band beside a road
+        gx, gy = np.meshgrid(np.arange(0.0, 40.0, 2.0), np.arange(0.0, 25.0, 2.0))
+        x, y = gx.ravel(), gy.ravel()
+        h = 12.0 + (np.arange(len(x)) % 5)
+        n = len(x)
+        keep, bush = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.ones(n, bool))
+        self.assertTrue(keep.all())                              # nothing dropped: the thinned ones are bushes
+        trees = ~bush
+        self.assertGreaterEqual(self._min_gap(x[trees], y[trees]), veg.FOREST_EDGE_SPACING_M - 1e-9)
+        self.assertLess(trees.sum(), n / 5)
+        self.assertGreater(bush.sum(), n / 2)
+
+    def test_deterministic(self):
+        x, y, h = self._median()
+        n = len(x)
+        a = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool))
+        b = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool))
+        self.assertTrue((a[0] == b[0]).all())
+
+    def test_box_mean(self):
+        m = np.zeros((9, 9), bool)
+        m[:, :3] = True
+        got = veg._box_mean(m, 1)
+        self.assertAlmostEqual(got[4, 1], 1.0)
+        self.assertAlmostEqual(got[4, 3], 1.0 / 3.0)
+        self.assertAlmostEqual(got[4, 6], 0.0)
+        self.assertAlmostEqual(got[0, 0], 1.0)
+
+
+class MappedDuplicates(unittest.TestCase):
+    """A city inventory's tree and OpenStreetMap's natural=tree for the same trunk (0.15-1.7 m apart): one tree, the
+    inventory's."""
+
+    def test_inventory_wins(self):
+        import natural
+        # OSM points first (prio 0), inventory (prio 1); pairs 0.4 m and 1.5 m apart, one lone OSM tree
+        x = np.array([0.0, 10.0, 30.0, 0.4, 11.5])
+        y = np.zeros(5)
+        prio = np.array([0.0, 0.0, 0.0, 1.0, 1.0])
+        keep = natural.spaced(x, y, prio, natural.MAPPED_DUP_M)
+        self.assertEqual(keep.tolist(), [False, False, True, True, True])
+
+    def test_real_row_kept(self):
+        import natural
+        x = np.arange(0.0, 60.0, 3.0)                            # an inventory's row planted 3 m apart: all real
+        keep = natural.spaced(x, np.zeros(len(x)), np.ones(len(x)), natural.MAPPED_DUP_M)
+        self.assertTrue(keep.all())
+
+
 if __name__ == "__main__":
     unittest.main()
 

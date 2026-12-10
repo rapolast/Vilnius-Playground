@@ -42,7 +42,7 @@ import staging
 
 log = logging.getLogger("earthd.vegetation")
 
-VERSION = 30          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
+VERSION = 33          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
                       # drawn widths and sidewalks kept clear; 17: BC's lidar canopy heights, mapdata's canopy layer 2;
                       # 18: the rounded junction corners kept clear, roadcorners.py; 19: one tree per flat crown,
                       # thin_tops; 20: none on or beside a bridge deck, _mask_decks; 21: orchard rows, canopy trees
@@ -55,6 +55,7 @@ VERSION = 30          #(the cached cells hold their groups: 14 for the regional 
                       # down the slope, _row_axis, carried on to the field's edge and roads by single rows,
                       # _row_fill, a group's outer rows inside the field and off the roads too, the groups end to
                       # end on a slope, _row_cos)
+                      # 33: roadside spacing (ROADSIDE_*) and the forest-edge wall (FOREST_EDGE_*), roadside_rules
 TREE_MIN_M = 3.0
 # The canopy raster, the scatter grids and the crown radii are in Web Mercator units (EPSG:3857: a metre there is
 # cos(lat) metres on the ground) and were tuned by eye at mid latitudes. Past them the same pixel counts covered less
@@ -150,6 +151,23 @@ ROCK_SLOPE_ZOOM = 12
 # Forest edges along roads in humid country (Columbia's photos: a wall of shrubs, saplings and vines from the
 # ground up, where ours showed bare trunks over grass): a denser band of bigger bushes within EDGE_M of a road.
 EDGE_M = 7.0
+# Roadside rules (the user, 2026-12-10: "a line of trees ridiculously near each other in the middle of the road grass
+# islands"; "if a place has dense forests around a road, there can be less trees but more low bushes ... the wall of
+# trees effect"). Ground metres; roadside_rules. The canopy model's tops along a planted median or verge came out every
+# 1.1-1.7 m (CROWN_SPACING x a small crown radius on a continuous strip of canopy), beside the mapped trees standing
+# there; street trees are planted 6-10 m apart.
+ROADSIDE_BAND_M = 10.0          # a top this near a road corridor (outside a forest) is a street / median tree ...
+ROADSIDE_TREE_SPACING_M = 6.0   # ... kept this far from every other one and from the mapped trees
+# A dense forest beside a road: its canopy trees within FOREST_EDGE_BAND_M of the corridor kept FOREST_EDGE_SPACING_M
+# apart (tallest first), the others become low bushes under them: from the road the same closed wall at a fraction of
+# the full trees. Dense: WorldCover tree land and FOREST_EDGE_COVER of the canopy within FOREST_EDGE_COVER_R_M at least
+# FOREST_EDGE_COVER_H_M tall.
+FOREST_EDGE_BAND_M = 25.0
+FOREST_EDGE_SPACING_M = 7.0
+FOREST_EDGE_COVER = 0.6
+FOREST_EDGE_COVER_R_M = 12.0
+FOREST_EDGE_COVER_H_M = 3.0
+FOREST_EDGE_BUSH_M = (1.3, 3.0)  # the bushes' heights (hashed between)
 EDGE_CELL_M = 3.0
 EDGE_P = 0.4
 MEM_CELLS = 16
@@ -213,6 +231,36 @@ def _shift_max(a, r):
     array -inf; float32). earthfast disc_max (2026-10-23: the numpy version's full-array pass per disc offset)."""
     fast.require(64, "disc_max")
     return fast._ef.disc_max(np.ascontiguousarray(a, np.float32), int(r))
+
+
+def _box_mean(m, r):
+    """Mean of m over the (2r + 1)^2 window around each pixel (cut at the edges: the window's part inside)."""
+    a = np.pad(np.asarray(m, np.float64), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    n_r, n_c = m.shape
+    r0 = np.clip(np.arange(n_r) - r, 0, n_r)
+    r1 = np.clip(np.arange(n_r) + r + 1, 0, n_r)
+    c0 = np.clip(np.arange(n_c) - r, 0, n_c)
+    c1 = np.clip(np.arange(n_c) + r + 1, 0, n_c)
+    tot = a[r1][:, c1] - a[r0][:, c1] - a[r1][:, c0] + a[r0][:, c0]
+    cnt = (r1 - r0)[:, None] * (c1 - c0)[None, :]
+    return tot / np.maximum(cnt, 1)
+
+
+def roadside_rules(x, y, h, is_tree, near_road, forest_edge, fixed_x=None, fixed_y=None, sec=1.0):
+    """(keep, bush) masks over the canopy tops (x, y Web Mercator, h their heights, is_tree): near_road, the tops within
+    ROADSIDE_BAND_M of a road corridor outside a dense forest, kept ROADSIDE_TREE_SPACING_M apart and off the mapped
+    trees (fixed_x, fixed_y), the others dropped; forest_edge, the trees within FOREST_EDGE_BAND_M of one in a dense
+    forest, kept FOREST_EDGE_SPACING_M apart, the others bushes (bush). sec: Web Mercator m per ground m. Pure."""
+    n = len(x)
+    keep = np.ones(n, bool)
+    bush = np.zeros(n, bool)
+    street = np.flatnonzero(is_tree & near_road & ~forest_edge)
+    if len(street):
+        keep[street] = natural.spaced(x[street], y[street], h[street], ROADSIDE_TREE_SPACING_M * sec, fixed_x, fixed_y)
+    edge = np.flatnonzero(is_tree & forest_edge)
+    if len(edge):
+        bush[edge] = ~natural.spaced(x[edge], y[edge], h[edge], FOREST_EDGE_SPACING_M * sec, fixed_x, fixed_y)
+    return keep, bush
 
 
 def _dilate(m, r):
@@ -662,6 +710,27 @@ class Vegetation:
             if not keep.all():
                 jj, ii, th, tlon, tlat, lcls, is_tree = jj[keep], ii[keep], th[keep], tlon[keep], tlat[keep], \
                     lcls[keep], is_tree[keep]
+        if len(jj):                         # roadside spacing and the forest-edge wall (roadside_rules)
+            sec = 1.0 / max(0.05, dmath.cos(dmath.radians(min(abs((lat0 + lat1) / 2), 85.0))))
+            px_m = chm.dx / sec             # ground m per pixel
+            near = _dilate(road, max(1, int(round(ROADSIDE_BAND_M / px_m))))[jj, ii]
+            fband = _dilate(road, max(1, int(round(FOREST_EDGE_BAND_M / px_m))))[jj, ii]
+            cover = _box_mean(hs >= FOREST_EDGE_COVER_H_M, max(1, int(round(FOREST_EDGE_COVER_R_M / px_m))))[jj, ii]
+            dense = fband & (lcls == WC["tree"]) & (cover >= FOREST_EDGE_COVER)
+            fx = fy = None
+            if mapped is not None and len(mapped[0]):
+                fx, fy = np.asarray(mapped[0], np.float64), np.asarray(mapped[1], np.float64)
+            rk, rb = roadside_rules(mx[ii], my[jj], th, is_tree, near, dense, fx, fy, sec)
+            if rb.any():
+                gx_ = np.floor((mx[ii[rb]] + 20037508.342789244) / chm.dx).astype(np.int64)
+                gy_ = np.floor((20037508.342789244 - my[jj[rb]]) / chm.dy).astype(np.int64)
+                lo_b, hi_b = FOREST_EDGE_BUSH_M
+                th = th.copy()
+                th[rb] = (lo_b + (hi_b - lo_b) * _hash01(gx_, gy_, 31)).astype(th.dtype)
+                is_tree = is_tree & ~rb
+            if not rk.all():
+                jj, ii, th, tlon, tlat, lcls, is_tree = jj[rk], ii[rk], th[rk], tlon[rk], tlat[rk], lcls[rk], \
+                    is_tree[rk]
         leaf = None
         if natural.LEAF:                    # the forests' leaf type / cycle on the canopy grid
             leaf = self._leaf_raster(x, y, own_land, chm, h.shape)
