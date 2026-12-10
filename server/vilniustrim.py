@@ -37,6 +37,11 @@ BALC_W, BALC_D, BALC_SLAB, BALC_RAIL = 3.0, 1.0, 0.16, 1.0
 BALC_TONE = 1.06
 
 
+def _pick(bld, spec, key, options):
+    """One of options for this building, hashed from its seed (the same every time it is drawn)."""
+    return options[int(bld._hash01(spec.seed, "vtrim_" + key) * len(options)) % len(options)]
+
+
 def _tok(mi, rgb, f=1.0):
     return mi, tuple(int(max(0, min(255, round(255.0 * float(c) * f)))) for c in rgb) + (255,)
 
@@ -102,8 +107,16 @@ def draw(m, spec, ring, z0, z_top, z_eave, mat_idx, lite=False):
 
 
 def _oldtown(bld, m, spec, ring, z0, z_top, z_eave, stucco, rgb):
-    trim = _tok(stucco, TRIM_TONE)
+    # variations (hashed per building): trim colour, which mouldings, how much of the ground floor is rusticated
+    tone = _pick(bld, spec, "tone", ("white", "white", "cream", "darker", "lighter"))
+    trim = {"white": _tok(stucco, TRIM_TONE), "cream": _tok(stucco, (0.93, 0.88, 0.76)),
+            "darker": _tok(stucco, rgb, 0.80), "lighter": _tok(stucco, rgb, 1.18)}[tone]
     rust = _tok(stucco, rgb, RUST_TONE)
+    hoods = _pick(bld, spec, "hoods", ("all", "all", "upper", "none"))
+    peds = _pick(bld, spec, "peds", (True, True, False))
+    rusticated = _pick(bld, spec, "rust", (True, True, False))
+    courses = _pick(bld, spec, "courses", ("all", "all", "first"))
+    quoins = _pick(bld, spec, "quoins", (True, False))
     floors, fh = int(spec.floors or 1), float(spec.floor_h or 3.0)
     base = z_top - floors * fh
     hw = bld.WIN_W / 2.0
@@ -113,23 +126,26 @@ def _oldtown(bld, m, spec, ring, z0, z_top, z_eave, stucco, rgb):
         _slab(bld, m, a, d, o, s + hw, s + hw + FRAME_W, FRAME_D, zf, zt, trim)
         _slab(bld, m, a, d, o, s - hw - FRAME_W, s + hw + FRAME_W, FRAME_D, zt, zt + FRAME_W, trim)    # head
         _slab(bld, m, a, d, o, s - hw - SILL_OVER, s + hw + SILL_OVER, SILL_D, zf - SILL_H, zf, trim)  # sill
-        if f >= 1:
+        if f >= 1 and (hoods == "all" or (hoods == "upper" and f >= 2)):
             zh = zt + FRAME_W
             _slab(bld, m, a, d, o, s - hw - HOOD_OVER, s + hw + HOOD_OVER, HOOD_D, zh, zh + HOOD_H, trim)
-            if f == 1 and floors >= 3:      # (the piano nobile: a pediment over each window)
+            if peds and f == 1 and floors >= 3:      # (the piano nobile: a pediment over each window)
                 _pediment(m, a, d, o, s, hw + HOOD_OVER, zh + HOOD_H, PED_RISE, HOOD_D, trim)
     for i, a, _b, l, d, o in _edges(ring):
         for f in range(1, floors):          # string courses at the floor lines (the first one deeper)
+            if courses == "first" and f > 1:
+                break
             z = base + f * fh
             dd = COURSE_D * (1.6 if f == 1 else 1.0)
             _slab(bld, m, a, d, o, 0.0, l, dd, z - COURSE_H / 2.0, z + COURSE_H / 2.0, trim)
         zg = base + fh - COURSE_H / 2.0 if floors > 1 else z_top
         z = max(z0, base - 0.3) + RUST_STEP
-        while z + RUST_STEP <= zg:          # the rusticated ground floor: raised bands between grooves
+        while rusticated and z + RUST_STEP <= zg:          # the rusticated ground floor: raised bands between grooves
             _slab(bld, m, a, d, o, 0.0, l, RUST_D, z - RUST_STEP + RUST_H, z, rust)
             z += RUST_STEP
-        _slab(bld, m, a, d, o, 0.0, min(QUOIN_W, l / 3.0), QUOIN_D, base, z_top, trim)         # corner pilasters
-        _slab(bld, m, a, d, o, max(l - QUOIN_W, 2.0 * l / 3.0), l, QUOIN_D, base, z_top, trim)
+        if quoins:                          # corner pilasters
+            _slab(bld, m, a, d, o, 0.0, min(QUOIN_W, l / 3.0), QUOIN_D, base, z_top, trim)
+            _slab(bld, m, a, d, o, max(l - QUOIN_W, 2.0 * l / 3.0), l, QUOIN_D, base, z_top, trim)
         if spec.roof != "flat":             # (flat roofs have buildings._cornice)
             _slab(bld, m, a, d, o, -CORNICE_D, l + CORNICE_D, CORNICE_D, z_eave - CORNICE_H, z_eave, trim)
 
@@ -147,7 +163,10 @@ def _pediment(m, a, d, o, s, half, z, rise, depth, mat):
 
 def _panel(bld, m, spec, ring, z0, z_top, z_eave, mat_idx, stucco, rgb):
     joint = _tok(stucco, rgb, JOINT_TONE)
-    stair = _tok(stucco, rgb, 1.0)
+    stair = _tok(stucco, rgb, _pick(bld, spec, "stair", (1.0, 0.88, 1.12)))
+    panel_w = _pick(bld, spec, "panel", (2.4, 3.0, 3.0, 3.6))
+    balc_step = _pick(bld, spec, "balc", (2, 2, 1, 3, 0))      # (every other bay, every bay, every third, none)
+    slits = _pick(bld, spec, "slits", (SLIT_N, SLIT_N, 4, 0))   # (0: a plain column with a window strip)
     slit = _tok(stucco, (1.0, 1.0, 1.0), SLIT_TONE)
     balc = _tok(stucco, rgb, BALC_TONE)
     floors, fh = int(spec.floors or 1), float(spec.floor_h or 2.8)
@@ -159,7 +178,7 @@ def _panel(bld, m, spec, ring, z0, z_top, z_eave, mat_idx, stucco, rgb):
         for f in range(1, floors):
             z = base + f * fh
             _slab(bld, m, a, d, o, 0.0, l, JOINT_D, z - JOINT_W / 2.0, z + JOINT_W / 2.0, joint)
-        n = max(1, int(round(l / PANEL_W)))
+        n = max(1, int(round(l / panel_w)))
         for k in range(1, n):
             t = l * k / n
             _slab(bld, m, a, d, o, t - JOINT_W / 2.0, t + JOINT_W / 2.0, JOINT_D, base, z_top, joint)
@@ -177,18 +196,20 @@ def _panel(bld, m, spec, ring, z0, z_top, z_eave, mat_idx, stucco, rgb):
         _slab(bld, m, a, d, o, s - STAIR_W / 2.0, s + STAIR_W / 2.0, STAIR_D, z0, z_eave + 0.9, stair)
         for f in range(1, floors):
             zf = base + f * fh + 0.5
-            for j in range(SLIT_N):
-                t = s - STAIR_W / 2.0 + STAIR_W * (j + 0.5) / SLIT_N
+            if not slits:
+                _slab(bld, m, a, d, o, s - 0.5, s + 0.5, 0.012, zf, zf + SLIT_H, slit, off=STAIR_D)
+            for j in range(slits):
+                t = s - STAIR_W / 2.0 + STAIR_W * (j + 0.5) / slits
                 _slab(bld, m, a, d, o, t - SLIT_W / 2.0, t + SLIT_W / 2.0, 0.012, zf, zf + SLIT_H, slit,
                       off=STAIR_D)
         _slab(bld, m, a, d, o, s - STAIR_W / 2.0 - 0.3, s + STAIR_W / 2.0 + 0.3, 1.3, base + 2.5, base + 2.7, joint)
     # the wall opposite (the next longest one facing away): balcony stacks on every other bay, floors 2 and up
     back = next((e for e in long_e[1:] if e[5][0] * front[5][0] + e[5][1] * front[5][1] < -0.5), None)
-    if back is None:
+    if back is None or not balc_step:
         return
     i, a, _b, l, d, o = back
     nb = int(l // bld.HOUSE_BAY_M)
-    for k in range(0, nb, 2):
+    for k in range(0, nb, balc_step):
         s = l * (k + 0.5) / max(nb, 1)
         for f in range(1, floors):
             z = base + f * fh
