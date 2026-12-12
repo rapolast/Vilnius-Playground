@@ -82,10 +82,6 @@ def lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-MATERIAL_EXTRA = {}          # name -> {"root": {...}, "stage": {...}, "map": file}  (cup: alpha-tested mesh, translucent vault, emissive)
-TEXTURES = {}                # file name -> writer(path) for textures beside white.png
-
-
 def material_json(base_vfs):
     out = {}
     for name, (rgb, rough, metal) in MATERIALS.items():
@@ -95,13 +91,6 @@ def material_json(base_vfs):
                         "roughnessFactor": rough, "metallicFactor": metal, "useAnisotropic": True}, {}, {}, {}],
             "translucentBlendOp": "None",
         }
-        ex = MATERIAL_EXTRA.get(name)
-        if ex:
-            out[name].update(ex.get("root", {}))
-            st = out[name]["Stages"][0]
-            st.update(ex.get("stage", {}))
-            if ex.get("map"):
-                st["baseColorMap"] = base_vfs + "/landmarks/" + ex["map"]
     return out
 
 
@@ -598,7 +587,7 @@ def check_baltasis(vis, col, info, ground=None, roads=None):
     need(len(Tc) <= 2000, f"collision triangles {len(Tc)} <= 2000")
     for name, (rgb, _r, _m) in MATERIALS.items():
         lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
-        if name.startswith("bt_") and name not in ("bt_glass", "bt_net"):
+        if name not in ("bt_glass", "bt_net"):
             need(lum >= 0.18, f"{name} albedo luminance {lum:.2f} >= 0.18")
     w = MATERIALS["bt_white_steel"][0]
     wl = 0.2126 * lin(w[0]) + 0.7152 * lin(w[1]) + 0.0722 * lin(w[2])
@@ -771,14 +760,7 @@ def hide_in_chunks(lod2_dir, backup_dir=None, check=False, log=print):
     Q = "{%s}" % ns
     F = Frame(BT_A, BT_B)
     total = 0
-    import vilnius_landmark_cup as cup
-    hides = dict(HIDE)
-    hides["cup"] = cup.HIDE_CUP
-    for mid, h in hides.items():
-        if h.get("frame") == "cup":
-            F = cup.CFrame()
-        else:
-            F = Frame(BT_A, BT_B)
+    for mid, h in HIDE.items():
         for rel in h["shapes"]:
             path = os.path.join(lod2_dir, rel)
             if not os.path.isfile(path):
@@ -794,8 +776,7 @@ def hide_in_chunks(lod2_dir, backup_dir=None, check=False, log=print):
                 if P is None:
                     continue
                 ps, pt = F.st(P[:, :2])
-                tin = (pt >= h["tr"][0]) & (pt <= h["tr"][1]) if "tr" in h else (np.abs(pt) <= h["t"])
-                inside = (ps >= h["s"][0]) & (ps <= h["s"][1]) & tin & (P[:, 2] >= h["z"][0]) \
+                inside = (ps >= h["s"][0]) & (ps <= h["s"][1]) & (np.abs(pt) <= h["t"]) & (P[:, 2] >= h["z"][0]) \
                     & (P[:, 2] <= h["z"][1])
                 if not inside.any():
                     continue
@@ -829,10 +810,7 @@ def hide_in_chunks(lod2_dir, backup_dir=None, check=False, log=print):
 def _models():
     """id -> (build(ground), check(vis, col, info, ground, roads))."""
     import vilnius_landmark_park as park
-    import vilnius_landmark_cup as cup
-    return {"cup_building": (cup.build_cup_building, cup.check_cup), "cup_garage": (cup.build_cup_garage, cup.check_cup),
-            "cup_site": (cup.build_cup_site, cup.check_cup),
-            "baltasis_tiltas": (build_baltasis, check_baltasis),
+    return {"baltasis_tiltas": (build_baltasis, check_baltasis),
             "baltasis_park_skate": (park.build_park_skate, park.check_park),
             "baltasis_park_courts": (park.build_park_courts, park.check_park)}
 
@@ -885,14 +863,6 @@ def main(argv=None):
         entries.append({"id": mid, "file": "landmarks/" + mid + ".cdae", "origin_m": [round(float(lo[0]), 2),
                         round(float(lo[1]), 2)], "size_m": round(size, 2), "collide": True, "version": VERSION})
         print(f"[landmark models] wrote {path} ({len(data)} bytes)")
-    if not a.out:
-        import vilnius_landmark_cup as cup
-        try:
-            import vilnius_paths as vp
-            rp = os.path.join(vp.DATA_LT, "landmarks", "vilnius_landmark_roads.json")
-        except Exception:
-            rp = os.path.join(os.path.dirname(REPO), "data", "lithuania", "landmarks", "vilnius_landmark_roads.json")
-        cup.write_road_rules(rp, check=a.check)
     if lod2 and not a.out:
         bk = a.backup_dir or os.path.join(os.path.dirname(REPO), "_backup_before_claude_fixes", "round44_baltasis")
         hide_in_chunks(lod2, bk, check=a.check)
@@ -901,8 +871,6 @@ def main(argv=None):
         with open(os.path.join(outdir, "vilnius_landmark_models.materials.json"), "w", encoding="utf-8") as f:
             json.dump(material_json(base_vfs), f, indent=2)
         write_png1(os.path.join(outdir, "white.png"))
-        for fn, writer in TEXTURES.items():
-            writer(os.path.join(outdir, fn))
         man_dir = os.path.dirname(outdir) if not a.out else outdir
         with open(os.path.join(man_dir, "landmarks_manifest.json"), "w", encoding="utf-8") as f:
             json.dump({"version": VERSION, "materials": "landmarks/vilnius_landmark_models.materials.json",
