@@ -4025,6 +4025,10 @@ end
 function M.setRebaseDistance(m)
   local d = rebase.setDistance(m)
   log('I', 'beamngEarth', 'rebase distance ' .. d .. ' m')
+  -- (Vilnius, 2026-12-09: the Dev panel's slider was not saved, so a value dragged there was lost at the next start;
+  -- now it goes to beamngEarth.json like the Settings page's. The settings hook calls back here with the same value.)
+  local s = package.loaded['beamngEarth/settings']
+  if s and s.get and s.set and s.get('rebaseDistance') ~= d then pcall(s.set, 'rebaseDistance', d) end
   return d
 end
 

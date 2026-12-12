@@ -173,11 +173,15 @@ def start(vals, root, repo, user_dir, extra):
         subprocess.call([py, os.path.join(repo, "tools_vilnius_citystreets.py"), "--if-missing", "--timeout", "30",
                          "--retries", "1", "--out", city], env=env, cwd=repo)
         print()
+    subprocess.call([py, os.path.join(repo, "tools_vilnius_trolley.py"), "--if-missing", "--timeout", "30",
+                     "--out", os.path.join(root, "data", "lithuania", "city")], env=env, cwd=repo)
     subprocess.call([py, os.path.join(repo, "scripts", "vilnius_sync_ads.py"), "--mod",
+                     os.path.join(user_dir, "mods", "unpacked", "beamng_earth")], env=env, cwd=repo)
+    subprocess.call([py, os.path.join(repo, "scripts", "vilnius_mod_check.py"), "--mod",
                      os.path.join(user_dir, "mods", "unpacked", "beamng_earth")], env=env, cwd=repo)
 
     log_run(root, vals, mode)
-    cmd = [py, os.path.join(repo, "server", "earthd.py")] + vs.server_args(vals, user_dir, env["BNGE_CACHE_DIR"]) + extra
+    cmd = [py, os.path.join(repo, "server", "vilnius_earthd.py")]   # (as run_vilnius.bat: trees fix, driven tiles, LT speed season) + vs.server_args(vals, user_dir, env["BNGE_CACHE_DIR"]) + extra
     while True:
         proc = subprocess.Popen(cmd, env=env, cwd=repo)
         try:

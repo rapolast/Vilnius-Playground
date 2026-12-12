@@ -74,6 +74,10 @@ class FakeMapData:
 
     def __init__(self):
         self.cd, self.crowns, self.lonlat = cell_data()
+        self.osmtags = "layercake"
+
+    def versions(self):
+        return {"pipeline": 1, "overture": self.release, "osmtags": self.osmtags}
 
     def cell(self, key, layers=None, kind="demand"):
         if tuple(key)[1:] == (KEY.x, KEY.y):
@@ -371,6 +375,107 @@ class DilateTest(unittest.TestCase):
         self.assertTrue(d[2:7, 2:7].all())
 
 
+class RoadsideRules(unittest.TestCase):
+    """A planted median between two carriageways (the user, 2026-12-10, Ukmerges g.: trees "ridiculously near each other
+    in the middle of the road grass islands") and a dense forest beside a road (fewer trees, more low bushes)."""
+
+    @staticmethod
+    def _median():
+        # the canopy model's tops along a 3 m grass median, 200 m long: one every 1.2 m in two staggered lines
+        s = np.arange(0.0, 200.0, 1.2)
+        x = np.r_[s, s + 0.6]
+        y = np.r_[np.zeros(len(s)), np.full(len(s), 1.0)]
+        h = 6.0 + (np.arange(len(x)) % 7) * 0.3
+        return x, y, h
+
+    @staticmethod
+    def _min_gap(x, y):
+        d = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])
+        np.fill_diagonal(d, np.inf)
+        return float(d.min())
+
+    def test_median_trees_spaced(self):
+        x, y, h = self._median()
+        n = len(x)
+        # two mapped trees on the median (an inventory's): the canopy's tops keep off them too
+        fx, fy = np.array([50.0, 120.0]), np.array([0.5, 0.5])
+        keep, bush = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool), fx, fy)
+        self.assertFalse(bush.any())
+        kx, ky = np.r_[x[keep], fx], np.r_[y[keep], fy]
+        self.assertGreaterEqual(self._min_gap(kx, ky), veg.ROADSIDE_TREE_SPACING_M - 1e-9)
+        self.assertLess(keep.sum(), n / 4)                       # 334 tops -> a row every ~6 m
+        self.assertGreater(keep.sum(), 200.0 / veg.ROADSIDE_TREE_SPACING_M / 2)
+
+    def test_mercator_scale(self):
+        x, y, h = self._median()
+        n = len(x)
+        sec = 1.7                                                # Web Mercator m per ground m (~54 N)
+        keep, _ = veg.roadside_rules(x * sec, y * sec, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool), sec=sec)
+        self.assertGreaterEqual(self._min_gap(x[keep], y[keep]), veg.ROADSIDE_TREE_SPACING_M - 1e-9)
+
+    def test_away_from_roads_untouched(self):
+        x, y, h = self._median()
+        n = len(x)
+        keep, bush = veg.roadside_rules(x, y, h, np.ones(n, bool), np.zeros(n, bool), np.zeros(n, bool))
+        self.assertTrue(keep.all())
+        self.assertFalse(bush.any())
+
+    def test_bushes_not_thinned(self):
+        x, y, h = self._median()
+        n = len(x)
+        keep, _ = veg.roadside_rules(x, y, h, np.zeros(n, bool), np.ones(n, bool), np.zeros(n, bool))
+        self.assertTrue(keep.all())
+
+    def test_forest_edge_wall(self):
+        # a dense forest's tops every 2 m over a 40 x 25 m band beside a road
+        gx, gy = np.meshgrid(np.arange(0.0, 40.0, 2.0), np.arange(0.0, 25.0, 2.0))
+        x, y = gx.ravel(), gy.ravel()
+        h = 12.0 + (np.arange(len(x)) % 5)
+        n = len(x)
+        keep, bush = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.ones(n, bool))
+        self.assertTrue(keep.all())                              # nothing dropped: the thinned ones are bushes
+        trees = ~bush
+        self.assertGreaterEqual(self._min_gap(x[trees], y[trees]), veg.FOREST_EDGE_SPACING_M - 1e-9)
+        self.assertLess(trees.sum(), n / 5)
+        self.assertGreater(bush.sum(), n / 2)
+
+    def test_deterministic(self):
+        x, y, h = self._median()
+        n = len(x)
+        a = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool))
+        b = veg.roadside_rules(x, y, h, np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool))
+        self.assertTrue((a[0] == b[0]).all())
+
+    def test_box_mean(self):
+        m = np.zeros((9, 9), bool)
+        m[:, :3] = True
+        got = veg._box_mean(m, 1)
+        self.assertAlmostEqual(got[4, 1], 1.0)
+        self.assertAlmostEqual(got[4, 3], 1.0 / 3.0)
+        self.assertAlmostEqual(got[4, 6], 0.0)
+        self.assertAlmostEqual(got[0, 0], 1.0)
+
+
+class MappedDuplicates(unittest.TestCase):
+    """A city inventory's tree and OpenStreetMap's natural=tree for the same trunk (0.15-1.7 m apart): one tree, the
+    inventory's."""
+
+    def test_inventory_wins(self):
+        import natural
+        # OSM points first (prio 0), inventory (prio 1); pairs 0.4 m and 1.5 m apart, one lone OSM tree
+        x = np.array([0.0, 10.0, 30.0, 0.4, 11.5])
+        y = np.zeros(5)
+        prio = np.array([0.0, 0.0, 0.0, 1.0, 1.0])
+        keep = natural.spaced(x, y, prio, natural.MAPPED_DUP_M)
+        self.assertEqual(keep.tolist(), [False, False, True, True, True])
+
+    def test_real_row_kept(self):
+        import natural
+        x = np.arange(0.0, 60.0, 3.0)                            # an inventory's row planted 3 m apart: all real
+        keep = natural.spaced(x, np.zeros(len(x)), np.ones(len(x)), natural.MAPPED_DUP_M)
+        self.assertTrue(keep.all())
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -480,10 +585,11 @@ class DemFailedTest(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             v = veg.Vegetation(None, cache_dir=tmp)
-            v._path = lambda x, y: os.path.join(tmp, f"{x}_{y}.npz")
+            v._path = lambda x, y, folder=None: os.path.join(tmp, f"{x}_{y}.npz")
 
             def build(x, y, fail):
-                v._tl.dem_failed = fail
+                if fail:
+                    v._short()
                 return veg.Items(*(np.zeros(0) for _ in range(9)))
             v._build = lambda x, y: build(x, y, True)
             v._load(1, 2)
@@ -491,6 +597,250 @@ class DemFailedTest(unittest.TestCase):
             v._build = lambda x, y: build(x, y, False)
             v._load(1, 2)
             self.assertTrue(os.path.exists(v._path(1, 2)), "answered: kept")
+
+
+class CellKeyTest(unittest.TestCase):
+    """tq384: a cell's file is keyed by every input that changes its items (Vegetation._ident): a road's drawn width
+    that changed with the weekly OSM tags, the roads' facts format, the measured widths, the DEM or a build switch moved no
+    key, so trees masked against the old carriageway stood in the new lanes for good. A cell built short of an input is
+    not kept, nor is what is built from it."""
+
+    def setUp(self):
+        import revisit
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(revisit._switches.clear)
+        revisit._switches.clear()
+
+    @staticmethod
+    def md():
+        """FakeMapData without its road (the fake's Features are too thin for roads.road_specs, which then fails: a
+        short cell)."""
+        md = FakeMapData()
+        md.cd = SimpleNamespace(bounds=md.cd.bounds, layers=dict(md.cd.layers, roads=None))
+        return md
+
+    def path(self, md=None, **settings):
+        v = veg.Vegetation(md or self.md(), self.tmp.name)
+        for k, val in settings.items():
+            setattr(v, k, val)
+        return v._path(KEY.x, KEY.y)
+
+    def test_key_moves_with_each_input(self):
+        import os
+        from unittest import mock
+        import revisit
+        import roads
+        base = self.path()
+        self.assertIsNotNone(base)
+        self.assertEqual(base, self.path(), "the same inputs: the same file")
+        md = self.md()
+        md.osmtags = "2026-12-07"
+        self.assertNotEqual(self.path(md), base, "the weekly OSM tag build")
+        with mock.patch.object(roads, "FACTS_FORMAT", roads.FACTS_FORMAT + 1):
+            self.assertNotEqual(self.path(), base, "the roads' facts format")
+        with mock.patch.object(roads, "MEASURED_SPECS", "measured-old"):
+            self.assertNotEqual(self.path(), base, "the measured widths' specs' version (Codex r384-vegkey r4 P1)")
+        self.assertNotEqual(self.path(widths=object()), base, "the measured widths")
+        self.assertNotEqual(self.path(surface=object()), base, "the built-up land rule")
+        self.assertNotEqual(self.path(dem=object()), base, "the DEM")
+        with mock.patch.dict(os.environ, {"BNE_RACEWAY_DIG": "on"}):
+            revisit._switches.clear()
+            self.assertNotEqual(self.path(), base, "a build switch")
+        revisit._switches.clear()
+        self.assertEqual(self.path(), base)
+        self.assertIsNone(veg.Vegetation(None, self.tmp.name)._path(KEY.x, KEY.y), "no map data identity: not kept")
+
+    def test_live_verdicts_not_kept_and_bc_indexes_keyed(self):
+        # (Codex r384-vegkey r3 P1: BNE_ROADSURF_NOW's live verdicts; LidarBC's indexes, a repaired one, the same key)
+        from unittest import mock
+        import maprasters
+        import roadsurf
+        base = self.path()
+        with mock.patch.object(roadsurf, "ON", True), mock.patch.object(roadsurf, "NOW", True):
+            self.assertIsNone(self.path(), "live verdicts: not kept")
+        with mock.patch.object(maprasters, "BC_CANOPY", True):
+            with mock.patch.object(maprasters, "_BC_IDENT", ["aaaa"]):
+                a = self.path()
+            with mock.patch.object(maprasters, "_BC_IDENT", ["xbbbb"]):
+                b = self.path()
+        self.assertEqual(len({base, a, b}), 3)
+        self.assertEqual(maprasters.bc_ident(), maprasters.bc_ident())
+        self.assertNotIn("x", maprasters.bc_ident(), "both indexes read")
+
+    def test_old_inputs_cell_not_found(self):
+        import os
+        v = veg.Vegetation(self.md(), self.tmp.name)
+        v.cell(KEY)
+        self.assertTrue(os.path.exists(v._path(KEY.x, KEY.y)))
+        self.assertTrue(v.ready(KEY))
+        md = self.md()
+        md.osmtags = "2026-12-07"
+        w = veg.Vegetation(md, self.tmp.name)
+        self.assertFalse(w.ready(KEY), "built on the old tags: not this one's")
+        md.osmtags = "layercake"                        # (the same instance, its inputs changed back and forth)
+        self.assertTrue(w.ready(KEY))
+        md.osmtags = "2026-12-07"
+        self.assertFalse(w.ready(KEY))
+
+    def short_md(self, layer):
+        whole = self.md()
+
+        class Short(FakeMapData):
+            def __init__(self):
+                self.cd, self.osmtags = whole.cd, whole.osmtags
+
+            def cell(self, key, layers=None, kind="demand"):
+                if layer in (layers or ()) and "canopy" not in layers:      # (a neighbour's, the land use)
+                    raise IOError("not at hand")
+                return super().cell(key, layers, kind)
+        return Short()
+
+    def test_cell_built_short_not_kept(self):
+        import os
+        import revisit
+        for md in (self.short_md("land_use"), self.short_md("water")):
+            with self.subTest(type(md)):
+                v = veg.Vegetation(md, self.tmp.name)
+                with revisit.scope() as b:
+                    v.cell(KEY)
+                self.assertFalse(b.complete, "what is built from it is not kept either")
+                self.assertFalse(os.path.exists(v._path(KEY.x, KEY.y)), "a read failed: the cell not kept")
+                with revisit.scope() as b:
+                    v.cell(KEY)                         # (from memory)
+                self.assertFalse(b.complete, "a short cell from memory faults its taker too")
+        v = veg.Vegetation(self.md(), self.tmp.name)
+        with revisit.scope() as b:
+            v.cell(KEY)
+        self.assertTrue(b.complete)
+        self.assertTrue(os.path.exists(v._path(KEY.x, KEY.y)), "whole: kept")
+        with revisit.scope() as b:
+            v.cell(KEY)
+        self.assertTrue(b.complete)
+
+    def test_fault_in_build_not_kept_and_retried(self):
+        import os
+        from unittest import mock
+        import revisit
+        v = veg.Vegetation(self.md(), self.tmp.name)
+        real, calls = v._build, []
+
+        def build(x, y):
+            calls.append((x, y))
+            if len(calls) == 1:
+                revisit.fault()                         # (a layer that stood in for another, the land cover queued)
+            return real(x, y)
+        v._build = build
+        v.cell(KEY)
+        self.assertFalse(os.path.exists(v._path(KEY.x, KEY.y)))
+        v.cell(KEY)
+        self.assertEqual(len(calls), 1, "served from memory meanwhile")
+        with mock.patch.object(veg, "SHORT_RETRY_S", -1.0):
+            v.cell(KEY)
+        self.assertEqual(len(calls), 2, "built again after SHORT_RETRY_S")
+        self.assertTrue(os.path.exists(v._path(KEY.x, KEY.y)), "whole this time: kept")
+
+
+    def test_key_moves_with_the_layer_versions(self):
+        # (Codex r384-vegkey P1: MapData.path reads roads.<n> by LAYER_VERSIONS, not in MapData.versions)
+        from unittest import mock
+        import mapdata
+        base = self.path()
+        with mock.patch.dict(mapdata.LAYER_VERSIONS, {"roads": mapdata.LAYER_VERSIONS["roads"] + 1}):
+            self.assertNotEqual(self.path(), base)
+        self.assertEqual(self.path(), base)
+
+    @staticmethod
+    def long_road(cls="residential"):
+        """A road layer of one segment whose first point is three cells west of KEY and which crosses KEY (a segment is
+        kept whole in every cell it touches: its home cell, its first point's, any distance away)."""
+        import mapgeom
+        w = mapcells.CellKey(KEY.z, KEY.x - 3, KEY.y).bounds()
+        b = KEY.bounds()
+        lat = (b[1] + b[3]) / 2
+        pts = [((w[0] + w[2]) / 2, lat), ((b[0] + b[2]) / 2, lat)]
+        rt = lambda dt: mapgeom.RuleTable(np.zeros(0, np.int32), np.zeros(0, dt), np.zeros(0, np.float32),  # noqa: E731
+                                          np.zeros(0, np.float32))
+        return mapgeom.Features(
+            layer="roads", ids=np.array(["long"]), kind=np.full(1, mapgeom.LINE, np.uint8),
+            part_off=np.array([0, 1], np.int64), ring_off=np.array([0, 1], np.int64),
+            coord_off=np.array([0, 2], np.int64), lonlat=np.array(pts, np.float64),
+            attrs={"class": np.array([cls]), "subtype": np.array(["road"])},
+            rules={"surface": rt("<U32"), "width": rt(np.float32), "level": rt(np.float32), "flags": rt("<U8"),
+                   "subclass": rt("<U8")})
+
+    def test_rs_cells_follow_a_roads_home_any_distance_away(self):
+        # (Codex r384-vegkey r2 P1: a 5 x 5 ring round the cell missed a segment whose first point is further)
+        from unittest import mock
+        import roadsurf
+        far = str(mapcells.CellKey(KEY.z, KEY.x - 3, KEY.y))
+        with mock.patch.object(roadsurf, "ON", True):
+            self.assertEqual(veg.rs_cells([None, self.long_road()]), [far])
+            self.assertEqual(veg.rs_cells([self.long_road("primary")]), [], "a class the aerial does not judge")
+        with mock.patch.object(roadsurf, "ON", False):
+            self.assertEqual(veg.rs_cells([self.long_road()]), [])
+
+    def test_kept_cell_rebuilt_when_its_roads_verdicts_move(self):
+        # (Codex r384-vegkey P1, r2 P1: a verdict learned on one drive changes a road's width and sidewalks on the next
+        # start; the road's home cell is three cells away)
+        import json
+        import os
+        from unittest import mock
+        import roadsurf
+        store = os.path.join(self.tmp.name, "rs")
+        far = mapcells.CellKey(KEY.z, KEY.x - 3, KEY.y)
+        real = veg.rs_cells
+        with mock.patch.object(roadsurf, "ON", True), mock.patch.object(roadsurf, "cache_dir", lambda: store), \
+                mock.patch.object(roadsurf, "t0", lambda: float("inf")), \
+                mock.patch.object(roadsurf, "_entries", {}), mock.patch.object(roadsurf, "_digests", {}), \
+                mock.patch.object(veg, "rs_cells", lambda layers: real([self.long_road()])):
+
+            def verdict(kind):
+                p = roadsurf._path(far)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as fh:
+                    json.dump({"v": {"long": [kind, 1.0]}}, fh)
+                roadsurf._entries.clear()
+                roadsurf._digests.clear()
+
+            def builds():
+                v = veg.Vegetation(self.md(), self.tmp.name)
+                real_build, n = v._build, []
+                v._build = lambda x, y: n.append(1) or real_build(x, y)
+                it = v.cell(KEY)
+                return len(n), it, v
+            n, it, v = builds()
+            self.assertEqual(n, 1)
+            self.assertEqual(v._path(KEY.x, KEY.y), self.path(), "the verdicts not in the file's name")
+            self.assertEqual(veg.Vegetation.rs_of(it), ([str(far)], ""))
+            self.assertEqual(builds()[0], 0, "the same verdicts: the kept file")
+            verdict(roadsurf.UNPAVED)
+            n, it, _ = builds()
+            self.assertEqual(n, 1, "a verdict learned since at the road's home: built again")
+            tag = veg.Vegetation.rs_of(it)[1]
+            self.assertTrue(tag.startswith("rs"))
+            n, it, _ = builds()
+            self.assertEqual((n, veg.Vegetation.rs_of(it)), (0, ([str(far)], tag)), "kept with the new verdicts")
+            verdict(roadsurf.PAVED)
+            self.assertEqual(builds()[0], 1)
+
+    def test_short_cell_not_ready_past_its_retry(self):
+        # (Codex r384-vegkey P2: the warm thread and genground's build_soon skipped a short cell kept in memory)
+        from unittest import mock
+        v = veg.Vegetation(self.short_md("water"), self.tmp.name)
+        self.assertIsNone(v.peek(KEY), "nothing built")
+        v.cell(KEY)
+        self.assertTrue(v.ready(KEY), "served meanwhile")
+        self.assertTrue(v.is_short(KEY), "genground keeps its photo pending")
+        self.assertIsNotNone(v.peek(KEY))
+        with mock.patch.object(veg, "SHORT_RETRY_S", -1.0):
+            self.assertFalse(v.ready(KEY), "to be built again")
+        w = veg.Vegetation(self.md(), self.tmp.name)
+        w.cell(KEY)
+        self.assertFalse(w.is_short(KEY))
+        with mock.patch.object(veg, "SHORT_RETRY_S", -1.0):
+            self.assertTrue(w.ready(KEY), "a whole cell stays ready")
 
 
 class ClumpTest(unittest.TestCase):
@@ -625,10 +975,10 @@ class WarmTest(unittest.TestCase):
         from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
             v = veg.Vegetation(None, cache_dir=tmp)
-            v._path = lambda x, y: os.path.join(tmp, f"{x}_{y}.npz")
+            v._path = lambda x, y, folder=None: os.path.join(tmp, f"{x}_{y}.npz")
             built = []
 
-            def load(x, y):
+            def load(x, y, folder=None):
                 built.append((x, y))
                 open(v._path(x, y), "wb").close()
                 return veg.Items(*(np.zeros(0) for _ in range(9)))

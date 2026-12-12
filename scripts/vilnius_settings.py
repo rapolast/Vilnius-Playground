@@ -22,6 +22,8 @@ VERSION = 1
 
 # Tree cells prepared ahead while parked: the Vilnius box run_vilnius.bat sets (round 18)
 VEG_WARM_BOX = "54.57,25.02,54.83,25.48"
+# The fixed Mapterhorn endpoint key run_vilnius.bat sets (round 29: Lithuania's archive is not in upstream's bindings)
+MT_ENDPOINT = "sc5fdaf851fe797a4d22a0382"
 
 # kind: "choice" (options: [(value, label)]), "slider" (min, max, step, unit), "toggle"
 # applies: "start" = at the next Start; "rebuild" = at the next Start, and roads/tiles rebuild once;
@@ -59,6 +61,23 @@ SETTINGS = [
          options=[("off", "Off (recommended)"), ("lambert", "Slopes only"), ("full", "Full")], applies="rebuild",
          help="Aerial photos have shadows baked in; this tries to wipe them so the game's own sun looks right. "
               "Full is cleanest but slower to build tiles. Recommended: off."),
+    dict(id="season", group="Look", label="Season of trees and ground photos", kind="choice", default="off",
+         options=[("off", "Summer all year (recommended)"), ("auto", "Real date"), ("spring", "Spring"),
+                  ("fall", "Autumn"), ("winter", "Winter")], applies="rebuild",
+         help="Leaf colour of the trees and the colour grade of the ground photos. 'Real date' turns oaks brown and "
+              "verges dull in winter. Summer matches Street View best. Ground photos are made again once after a change."),
+    dict(id="weather", group="Look", label="Real weather on the roads", kind="choice", default="game",
+         options=[("game", "As set in the game (recommended)"), ("winter", "Force snow, ice and rain"),
+                  ("wet", "Force rain only"), ("off", "Always dry")], applies="start",
+         help="Grip follows the real weather where you drive: snow and ice in winter (roads cleared by how important "
+              "they are), wet roads after rain, bare trees in winter. 'As set in the game' uses the in-game "
+              "BeamNG.Earth Experimental switches (Winter, Wet roads); the Force choices override them. In the game, a "
+              "Weather preset or Off also turns the real snow and ice off. Always dry = the same grip all year, best "
+              "for comparing hotlap times. Nothing is rebuilt when you change it."),
+    dict(id="stale_roads", group="Speed", label="Show old roads while rebuilding", kind="toggle", default=True,
+         applies="start",
+         help="After an update to the map server, roads you already built show at once and are quietly rebuilt "
+              "behind you. Off = wait for the new roads. Turn off if roads ever look mismatched."),
     # ---- Speed and memory ----
     dict(id="budget", group="Speed", label="Server memory tier", kind="choice", default="auto",
          options=[("auto", "Auto (by RAM)"), ("desktop", "Desktop"), ("small", "Small"), ("lean", "Lean (8 GB PCs)")],
@@ -203,6 +222,10 @@ def server_env(vals, root, repo, user_dir):
         "BNE_RAIL_XING": "1",
         "BNE_CATENARY": "1",
         "BNE_GRADE_MAJOR": _num(vals["grade_major_m"]),
+        # round34 (2026-12-09, as run_vilnius.bat): the bridge-end ski-ramp fixes; part of the road tiles' key
+        "BNE_FAST_DECK_ENDS": "on",
+        "BNE_FAST_GAP": "on",
+        "BNE_FAST_DECK_GROUND": "on",
         "BNGE_CACHE_DIR": j(root, "cache"),
         "BNE_REVISIT_MB": str(int(vals["revisit_gb"] * 1000)),
         "BNGEARTH_RESTARTABLE": "1",
@@ -213,6 +236,22 @@ def server_env(vals, root, repo, user_dir):
         env["BNE_VEG_WARM_BOX"] = VEG_WARM_BOX
     if vals["dir_signs"]:
         env["BNE_DIRSIGNS"] = "on"
+    # (2026-12-09, as run_vilnius.bat: the fixed elevation key and longer-lived road processes; live-only switches,
+    # revisit.NOT_SWITCHES: BNE_WINTER / BNE_WET_ROADS / BNE_LEAF_CYCLE / BNE_STALE_REVISIT key nothing)
+    env["BNE_MT_ENDPOINT"] = MT_ENDPOINT
+    env["BNGE_TASKS_PER_CHILD"] = "200"
+    # ("game": nothing set, the in-game Experimental switches decide; set by hand they override them, 2026-12-09)
+    if vals["weather"] == "winter":
+        env["BNE_WINTER"] = "on"
+    if vals["weather"] in ("winter", "wet"):
+        env["BNE_WET_ROADS"] = "on"
+    if vals["weather"] == "winter":
+        env["BNE_LEAF_CYCLE"] = "on"
+    if vals["weather"] == "off":
+        env["BNE_WINTER"] = "off"
+        env["BNE_WET_ROADS"] = "off"
+    if vals["stale_roads"]:
+        env["BNE_STALE_REVISIT"] = "on"
     if vals["budget"] != "auto":
         env["BNGE_BUDGET"] = vals["budget"]
     return env
@@ -221,7 +260,7 @@ def server_env(vals, root, repo, user_dir):
 def server_args(vals, user_dir, cache_dir):
     """server/earthd.py's options (run_vilnius.bat's, the cache cap and shadow removal from the settings)."""
     return ["--user-dir", user_dir, "--cache-dir", cache_dir, "--cache-cap", _num(vals["cache_cap_gb"]),
-            "--deshadow", vals["deshadow"], "--near-visual", "detail", "--airports", "on", "--sea", "on",
+            "--deshadow", vals["deshadow"], "--season", vals.get("season", "off"), "--near-visual", "detail", "--airports", "on", "--sea", "on",
             "--trees", "on", "--buildings", "on", "--gas-stations", "on"]
 
 

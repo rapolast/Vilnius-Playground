@@ -23,6 +23,8 @@ if SCRIPT_DIR not in sys.path:
 
 import vilnius_classifier as vc
 import process_vilnius_lod2 as pvl
+import vilnius_orient as vo_orient
+import vilnius_look_rules as vlr
 
 import vilnius_paths as vp  # noqa: E402
 
@@ -46,6 +48,16 @@ NORMAL_FLIP_G = os.environ.get("BNE_VILNIUS_NORMAL_FLIP_G", "1").strip() != "0" 
 MISS_FALLBACK_THRESH = float(os.environ.get("BNE_VILNIUS_MISS_MAX", "0.5") or 0.5)
 # A first, wider pass (cage / ray x2) paints what the exact passes then miss: a little blurrier, never grey.
 WIDE_FILL = os.environ.get("BNE_VILNIUS_WIDE_FILL", "1").strip() != "0"
+# 2026-12-10: per-building look rules (scripts/vilnius_look_rules.py). On: plain buildings (small simple houses, plain
+# slabs, poorly covered ones) leave the chunk and go to look_gen/<chunk>.json, which the server's static tiles draw
+# with the generator (windows, doors, roof) in the photo's own wall and roof colour. Off (default): as before.
+LOOK_RULES = os.environ.get("BNE_VILNIUS_LOOK_RULES", "0").strip() == "1"
+GEN_RECORDS = []
+# 2026-12-11: every bake writes bake_stats/<chunk>.json (per building: exact photo hit rate, wall / roof median colour,
+# fallback, look rule) so vilnius_look_apply.py can re-run the look rules later without Blender. With the rules on, the
+# full photo chunk (generator buildings still in) is kept as photo_full/<chunk>.dae before they are cut out.
+BAKE_STATS = []
+GEN_BLDS = set()
 
 
 def epsg3857_to_latlon(mx, my):
@@ -151,6 +163,9 @@ def _cut_passages(verts, tris, boxes, z_min):
     return [tuple(map(float, p)) for p in v2[:, :3]], [tuple(map(int, t)) for t in t2], lined.tolist()
 
 
+SKIRT_MAX_M = 12.0   # m: a slope deeper than this under one footprint is a DTM fault, not ground
+
+
 def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, chunk_name, mat_name, atlas_img):
     """Load and DTM-seat all Pastatai_3D LoD2 buildings in chunk (cx, cy) into one target object."""
     meta_path = os.path.join(pastatai_dir, "metadata.json")
@@ -187,6 +202,12 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
                 ground_z = z_min
             dz = ground_z - z_min
             base_thresh = ground_z + 0.35
+            # 2026-12-09: wind this building's faces outward on its own (vilnius_orient) instead of a chunk-wide
+            # recalc_face_normals, which turned walls of 617 buildings inside out (they looked hollow in game)
+            try:
+                tris = vo_orient.orient(verts, tris)
+            except Exception as ex:     # keep the source winding (outward for 38,932 of 38,939 buildings)
+                print(f"[bake] winding check failed for {bid}: {ex}", flush=True)
             lined = None
             if passages:        # a road tunnel's mouth / a covered road under it: an arch cut through (vilnius_passages)
                 verts, tris, lined = _cut_passages(verts, tris, passages, z_min)
@@ -202,12 +223,42 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
                 "year": info.get("statybos_metai", info.get("year")),
                 "btype": info.get("building_type", info.get("paskirtis", "")),
             }
+            if LOOK_RULES:
+                try:
+                    mt = vlr.metrics(verts, tris)
+                    ring = vlr.base_ring(verts, tris)
+                    if ring is None or len(ring) < 3:
+                        ring = vlr.rect_ring([(v[0], v[1]) for v in verts])
+                    # 2026-12-11 landmark gate (look_overrides.json, OSM landmarks, monumental shapes): photo for good
+                    mt["gate"] = vlr.gate(bid, verts, tris, mt, ring)
+                    zs_all = [v[2] + dz for v in verts]
+                    roof_z = [verts[i][2] + dz for t in tris for i in t
+                              if min(verts[k][2] for k in t) > z_min + 1.5]
+                    top_z = max(zs_all)
+                    eave_z = min(roof_z) if (mt["pitched"] and roof_z) else top_z
+                    rla, rlo = vc.local_m_to_latlon(ring[:, 0], ring[:, 1])
+                    bld_meta[bld_idx].update(
+                        metrics=mt, ground_z=float(ground_z), eave_z=float(eave_z), top_z=float(top_z),
+                        ring=[[round(float(a), 7), round(float(b), 7)] for a, b in zip(rla, rlo)])
+                except Exception as ex:     # (no rule for this one: it keeps the photo)
+                    print(f"[bake] look metrics failed for {bid}: {ex}", flush=True)
 
+            # 2026-12-10: on a slope the centroid's ground left the downhill walls floating: the base goes down to
+            # the lowest DTM ground under any of the footprint's base corners (0.3 m under it), at least skirt_m
+            low_ground = None
+            for vx, vy, vz in verts:
+                if vz + dz <= base_thresh:
+                    vla, vlo = vc.local_m_to_latlon(vx, vy)
+                    g = dtm.sample(float(vla), float(vlo), fallback_z=None)
+                    if g is not None and -1000.0 < g < 3000.0 and (low_ground is None or g < low_ground):
+                        low_ground = g
+            base_floor = min(ground_z - skirt_m, low_ground - 0.3) if low_ground is not None else ground_z - skirt_m
+            base_floor = max(base_floor, ground_z - SKIRT_MAX_M)
             bm_verts = []
             for vx, vy, vz in verts:
                 nz = vz + dz
                 if nz <= base_thresh:
-                    nz -= skirt_m
+                    nz = min(nz - skirt_m, base_floor)
                 bm_verts.append(bm.verts.new((vx, vy, nz)))
             for t_i, (a, b, c) in enumerate(tris):
                 try:
@@ -224,7 +275,9 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
         return None, {}
 
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # no recalc_face_normals here (2026-12-09): the faces keep the per-building winding set above; a chunk-wide recalc
+    # guessed wrong where buildings touch (inverted walls, roofs deleted below as "bottom" faces)
+    bm.normal_update()
     if n_passage_blds:
         print(f"[bake] road passages cut through {n_passage_blds} building(s)", flush=True)
     bottom_faces = [f for f in bm.faces if f.normal.z < -0.5 and not f[pas_layer]]
@@ -297,6 +350,7 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
 
     # Accumulate (missed_weight, total_weight) per bld_idx
     stats = collections.defaultdict(lambda: [0.0, 0.0])
+    cols = collections.defaultdict(lambda: ([], []))     # (wall, roof) sRGB samples per building (LOOK_RULES)
     if bld_layer is not None:
         for face in bm.faces:
             b_idx = face[bld_layer]
@@ -315,6 +369,13 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
                 (0.5 * (u2 + u0), 0.5 * (v2 + v0)),
             )
             misses = sum(1 for su, sv in pts if sample_alpha(su, sv) < 0.5)
+            if len(cols[b_idx][face.normal.z > 0.3]) < 600:
+                for su, sv in pts[3:]:
+                    ix = min(w - 1, max(0, int(su * w)))
+                    iy = min(h - 1, max(0, int(sv * h)))
+                    o = (iy * w + ix) * 4
+                    if px[o + 3] >= 0.5:
+                        cols[b_idx][face.normal.z > 0.3].append((px[o], px[o + 1], px[o + 2]))
             stats[b_idx][0] += area * (misses / 7.0)
             stats[b_idx][1] += area
 
@@ -328,6 +389,44 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
     for b_idx, (mw, tw) in stats.items():
         if tw > 0.0 and (mw / tw) > MISS_FALLBACK_THRESH:
             fallback_blds.add(b_idx)
+
+    gen_blds = set()
+    if LOOK_RULES:
+        n_rule = collections.Counter()
+        for b_idx, info in bld_meta.items():
+            mt = info.get("metrics")
+            if not mt:
+                continue
+            mw, tw = stats.get(b_idx, (0.0, 0.0))
+            hit = 1.0 - (mw / tw) if tw > 0 else 0.0
+            look, rule = vlr.choose(mt, vc.classify_district(info["lat"], info["lon"]), hit=hit)
+            n_rule[(look, rule)] += 1
+            if look != "gen":
+                continue
+            wall_hex = vlr.median_colour(cols[b_idx][0])
+            if wall_hex is None and hit > 0.3:
+                continue            # (no colour to keep: the photo stays)
+            gen_blds.add(b_idx)
+            GEN_RECORDS.append({
+                "bid": info["bid"], "lat": info["lat"], "lon": info["lon"], "rule": rule, "hit": round(hit, 3),
+                "ring": info["ring"], "ground_z": info["ground_z"], "eave_z": info["eave_z"], "top_z": info["top_z"],
+                "pitched": bool(mt["pitched"]),
+                "roof_shape": "gabled" if mt["R"] >= 0.85 else "hipped",
+                "wall_hex": wall_hex, "roof_hex": vlr.median_colour(cols[b_idx][1]),
+                "metrics": {k: (round(v, 3) if isinstance(v, float) else v) for k, v in mt.items()},
+            })
+        print("[bake] look rules: " + ", ".join(f"rule {r} {l} {n}" for (l, r), n in sorted(n_rule.items(),
+              key=lambda x: x[0][1])) + f"; {len(gen_blds)} building(s) to the generator", flush=True)
+    fallback_blds -= gen_blds
+    GEN_BLDS.update(gen_blds)
+    rec_of = {r["bid"]: r for r in GEN_RECORDS}
+    for b_idx, info in bld_meta.items():
+        mw, tw = stats.get(b_idx, (0.0, 0.0))
+        BAKE_STATS.append({
+            "bid": info["bid"], "hit": round(1.0 - (mw / tw), 4) if tw > 0 else None,
+            "wall_hex": vlr.median_colour(cols[b_idx][0]), "roof_hex": vlr.median_colour(cols[b_idx][1]),
+            "n_wall_samples": len(cols[b_idx][0]), "fallback": b_idx in fallback_blds, "gen": b_idx in gen_blds,
+            "rule": rec_of.get(info["bid"], {}).get("rule")})
 
     mat_slots = {m.name: i for i, m in enumerate(dst_obj.data.materials)}
     baked_uv_tris = []
@@ -373,6 +472,27 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
     bm.free()
     dst_obj.data.update()
     return len(fallback_blds), len(bld_meta), baked_uv_tris
+
+
+def strip_gen_buildings(dst_obj):
+    """Cut the generator's buildings (GEN_BLDS) out of the chunk (after the full chunk went to photo_full/)."""
+    if not GEN_BLDS:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(dst_obj.data)
+    bld_layer = bm.faces.layers.int.get("bld_idx")
+    if bld_layer is not None:
+        gone = [f for f in bm.faces if f[bld_layer] in GEN_BLDS]
+        if len(gone) < len(bm.faces):
+            bmesh.ops.delete(bm, geom=gone, context="FACES")
+        else:                                   # (never an empty chunk: they all stay photo)
+            GEN_RECORDS.clear()
+            GEN_BLDS.clear()
+            for r in BAKE_STATS:
+                r["gen"], r["rule"] = False, None
+    bm.to_mesh(dst_obj.data)
+    bm.free()
+    dst_obj.data.update()
 
 
 def build_photomesh_source(i3s_dir, cx, cy, chunk_size_m):
@@ -888,11 +1008,37 @@ def main():
 
     t_dae0 = time.time()
     dae_path = os.path.join(args.output_dir, f"{chunk_name}.dae")
+    full_path = os.path.join(args.output_dir, "photo_full", f"{chunk_name}.dae")
     bpy.ops.object.select_all(action="DESELECT")
     dst_obj.select_set(True)
     bpy.context.view_layer.objects.active = dst_obj
+    if LOOK_RULES and BAKE_STATS:       # (the full photo chunk first: the look rules can be re-run / undone from it)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        bpy.ops.wm.collada_export(filepath=full_path, selected=True, apply_modifiers=True, triangulate=True)
+        strip_gen_buildings(dst_obj)
+    elif os.path.isfile(full_path):     # (a bake without the rules: the chunk is full again, the old copy is stale)
+        os.remove(full_path)
     bpy.ops.wm.collada_export(filepath=dae_path, selected=True, apply_modifiers=True, triangulate=True)
     dt_dae = time.time() - t_dae0
+    if BAKE_STATS:
+        st_dir = os.path.join(args.output_dir, "bake_stats")
+        os.makedirs(st_dir, exist_ok=True)
+        st_path = os.path.join(st_dir, f"{chunk_name}.json")
+        with open(st_path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"chunk": chunk_name, "rules": LOOK_RULES, "miss_fallback": MISS_FALLBACK_THRESH,
+                       "full_dae": os.path.basename(full_path) if (LOOK_RULES and os.path.isfile(full_path)) else None,
+                       "buildings": BAKE_STATS}, f)
+        os.replace(st_path + ".tmp", st_path)
+    # the generated-look buildings of this chunk (pastataibld.gen_items); an empty list when the rules are off, so a
+    # rebake without them takes its buildings back
+    gen_dir = os.path.join(args.output_dir, "look_gen")
+    os.makedirs(gen_dir, exist_ok=True)
+    gen_path = os.path.join(gen_dir, f"{chunk_name}.json")
+    if GEN_RECORDS or os.path.isfile(gen_path):
+        tmp = f"{gen_path}.tmp.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"chunk": chunk_name, "rules": LOOK_RULES, "buildings": GEN_RECORDS}, f)
+        os.replace(tmp, gen_path)
 
     print(f"[bake] Exported {dae_path} ({os.path.getsize(dae_path)//1024} KB)" + (f" + {dds_path} ({os.path.getsize(dds_path)//1024} KB)" if dds_path else ""))
     metrics = {

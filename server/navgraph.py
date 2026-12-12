@@ -50,6 +50,37 @@ KMH_STEP = 10
 # Sweden's limits by law where no sign says otherwise, whatever the class: 50 km/h in a built-up area, 70 outside it
 # (bashastighet, Trafikförordningen 1998:1276 3 kap. 17 §), 110 on a motorway (9 kap. 1 §). Slower classes as above.
 SE_ROADS = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residential"}
+# Lithuania's limits by law where no sign says otherwise (Keliu eismo taisykles 132-133; Vilnius, round 32,
+# 2026-12-09): 50 km/h in a built-up area; outside it 90 on paved roads, an expressway (a divided trunk) 120 in summer
+# and 110 in winter, a motorway 130 in summer and 110 in winter, 70 on gravel (summer = 1 April - 31 October). The season comes from
+# BNE_LT_SPEED_SEASON ("summer" / "winter"), which server/vilnius_earthd.py sets from the date at each start: a BNE_*
+# value is in the cache keys, so a built tile never shows the other season's limit (the road tiles rebuild twice a year).
+# Unset (earthd.py started directly): summer.
+KMH_COUNTRY = {"LT": {"motorway": (130, 110), "expressway": (120, 110), "rural": 90, "gravel": 70, "urban": 50}}
+LT_ROADS = {"trunk", "primary", "secondary", "tertiary", "unclassified"}   # (residential: the generic default)
+
+
+def lt_season():
+    """"winter" or "summer" for Lithuania's seasonal limits (BNE_LT_SPEED_SEASON, set by vilnius_earthd.py)."""
+    return "winter" if os.environ.get("BNE_LT_SPEED_SEASON", "").strip().lower() == "winter" else "summer"
+
+
+def lt_kmh(spec):
+    """Lithuania's default limit (km/h) for a road without a mapped one, or None for a class left to the generic
+    rules (service roads, tracks, links keep theirs). Pure given BNE_LT_SPEED_SEASON."""
+    t = KMH_COUNTRY["LT"]
+    pick = 1 if lt_season() == "winter" else 0
+    if getattr(spec, "link", False):
+        return None
+    if spec.cls == "motorway":
+        return float(t["motorway"][pick])
+    if spec.cls not in LT_ROADS:
+        return None
+    if spec.urban:
+        return float(t["urban"])
+    if spec.cls == "trunk" and spec.oneway:
+        return float(t["expressway"][pick])
+    return float(t["rural"] if getattr(spec, "kind", "paved") in roads.BUILT else t["gravel"])
 MPH = 0.44704
 LANE_W_M = 3.3
 SIMPLIFY_M = 0.6            # a shape point is kept where the chord would be off by more than this
@@ -250,6 +281,10 @@ def road_mph(feats, i, spec, mph=True, at=0.5, country=None, de_on=False):
         return 110.0 / 1.609344
     if country == "SE" and spec.cls in SE_ROADS:
         return (50.0 if spec.urban else 70.0) / 1.609344
+    if country == "LT":
+        lt = lt_kmh(spec)
+        if lt is not None:
+            return lt / 1.609344
     if not mph:
         return kmh_default(spec.cls, spec.urban) / 1.609344
     v = DRIVE[spec.cls][1]

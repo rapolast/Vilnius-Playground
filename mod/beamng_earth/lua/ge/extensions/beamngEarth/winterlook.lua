@@ -88,6 +88,27 @@ function M.request(mode)
   require('beamngEarth/net').send({ type = 'snow_mode', mode = tostring(mode) })
 end
 
+-- Vilnius fork (2026-12-09): the snow on the ground photos follows the Weather page. A preset or Off shown: the
+-- server's snow mode 'none' (its snow_mode message: the far tiles re-rendered snow-free, the near block's photo at its
+-- next refresh); the Real weather again: the server's own mode back. winter.lua calls this once a second; a message
+-- only when the server's mode differs, at most one per RESEND_S (a server restart's hello is caught the same way).
+M.FOLLOW_WEATHER = true
+M.RESEND_S = 15
+M.ownMode = nil          -- the server's own snow mode (its last one that was not our 'none')
+local sentAt, sentMode = -1e9, nil
+function M.followWeather(real, clock)
+  if not M.FOLLOW_WEATHER or type(M.state) ~= 'table' or not M.state.mode then return false end
+  local cur = tostring(M.state.mode)
+  if cur ~= 'none' and sentMode ~= 'none' then M.ownMode = cur end
+  local want = real and (M.ownMode or 'real') or 'none'
+  if cur == want then sentMode = nil return false end
+  clock = tonumber(clock) or 0
+  if sentMode == want and clock - sentAt < M.RESEND_S then return false end
+  sentAt, sentMode = clock, want
+  M.request(want)
+  return true
+end
+
 function M.status()
   return { state = M.state, looked = M.looked }
 end

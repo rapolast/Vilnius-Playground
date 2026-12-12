@@ -43,10 +43,16 @@ M.FAR_ONLY = { conifer_clump = true, deciduous_clump = true, oak_west_clump = tr
 -- ridges and a rock placed on the real ground floated over the drawn one (Stelvio pass, the user's report 2026-10-17)
 M.GROUP_MAX_M = { tuft = 200, fern = 200, shrub = 250, desert_shrub = 250, rock = 400, desert_rock = 400, slope_rock = 400, cliff = 1500, pylon = 1500, hvpole = 1000, gantry = 800, sub_breaker = 400, sub_mast = 1000, sub_support = 300,
   sub_transformer = 500, sub_fence = 200, lamplens = 800, high_mast_light = 800, fr_lantern_light = 800, fr_wood_pole = 800, eu_wood_pole = 800, fr_lantern = 500, fr_j1 = 300, fr_j3 = 300, fr_j6 = 300, fr_j4_l = 400, fr_j4_r = 400, fr_signpost = 500, lampglow = 6000, rrcross = 300, rrcross_eu = 300, rrflash = 400,
-  rrflash_eu = 400, rrgate = 400, rrgate_l = 400, rrgate_eu = 400, rrgate_eu_l = 400, rrbuffer = 400, rrwalk = 250, catmast = 700, catmast_eu = 700, catpost = 700, catpost_eu = 700, door = 120, hydrant = 200, bin = 200, bench = 200, bench_metal = 200, polelamp = 400,
+  rrflash_eu = 400, rrgate = 400, rrgate_l = 400, rrgate_eu = 400, rrgate_eu_l = 400, rrbuffer = 400, rrwalk = 250, catmast = 700, catmast_eu = 700, catpost = 700, catpost_eu = 700, lt_trolley_pole = 700, lt_trolley_pole_lamp = 700, lt_trolley_pole_lamp2 = 700, door = 120, hydrant = 200, bin = 200, bench = 200, bench_metal = 200, polelamp = 400,
   stop = 300, giveway = 300, signal = 500, signal_left = 500, fence = 150, wallsign_logistics = 800, wallsign_rentabox = 800, wallsign_lemon = 800, wallsign_turboburger = 500,
   speed30 = 300, speed40 = 300, speed50 = 300, speed60 = 300, speed70 = 300, guardrail = 4000, guardrail_start = 4000, guardrail_end = 4000,
   guardrail_back = 4000, guardrail_back_start = 4000, guardrail_back_end = 4000 }
+-- The caps the readers use (the row pass, addTile's quick-reject radius, the band list, keepupMissing): the setting
+-- propDistance (tq383 stage 1, opt-in, not in a preset). At 'normal' this IS GROUP_MAX_M (the same table: no added
+-- work); at 'far' / 'farther' a table setPropDistance fills once, reading through to GROUP_MAX_M (__index) for every
+-- group it does not scale. Writers (townsigns.lua, the Vienna signs, the cliff talus) keep writing GROUP_MAX_M.
+M.capsNow = M.GROUP_MAX_M
+M.propDistance = 'normal'
 -- The caps above are for a car at rest. At speed (PROP_LEAD_MIN_MS and over) the furniture and guard-rail tiles ahead
 -- of the car count PROP_LEAD_S seconds of driving nearer (PROP_LEAD_MAX_M at most) for them: a door's 120 m is 2.4 s at
 -- 110 mph (keep-up measure, 2026-11-13, tools/keepup.py). 0: off.
@@ -174,7 +180,7 @@ M.ONE_SPELLING = { door = true, hydrant = true, bin = true, bench = true, busshe
   barn = true, celltower = true, container = true, gantry = true, giveway = true, stop = true, signal = true, signal_left = true,
   picnicgrill = true, picnictable = true, pylon = true, hvpole = true, tollbooth = true, watertower = true, cable = true,
   rrcross = true, rrcross_eu = true, rrflash = true, rrflash_eu = true, rrgate = true, rrgate_eu = true,
-  rrgate_eu_l = true, rrgate_l = true, rrbuffer = true, rrwalk = true, catmast = true, catmast_eu = true, catpost = true, catpost_eu = true, sub_breaker = true, sub_fence = true, sub_mast = true, sub_support = true,
+  rrgate_eu_l = true, rrgate_l = true, rrbuffer = true, rrwalk = true, catmast = true, catmast_eu = true, catpost = true, catpost_eu = true, lt_trolley_pole = true, lt_trolley_pole_lamp = true, lt_trolley_pole_lamp2 = true, sub_breaker = true, sub_fence = true, sub_mast = true, sub_support = true,
   sub_transformer = true, wallsign_lemon = true, wallsign_logistics = true, wallsign_rentabox = true,
   wallsign_turboburger = true, rooftank = true }
 
@@ -345,6 +351,10 @@ M.CATALOG = {
   -- a rigid portal's posts (the girder between them is the tile's wire mesh: server catenary.portal_wires)
   catpost = { { '/levels/beamng_earth/art/shapes/beamngEarth/bne_cat_post_su', 10.4 } },
   catpost_eu = { { '/levels/beamng_earth/art/shapes/beamngEarth/bne_cat_post_eu', 10.4 } },
+  -- Lithuanian trolleybus / street-light poles (round 47, scripts/vilnius_lt_poles.py): concrete, curved luminaire arms
+  lt_trolley_pole = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_poles/bne_lt_trolley_pole', 10.4 } },
+  lt_trolley_pole_lamp = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_poles/bne_lt_trolley_pole_lamp', 10.4 } },
+  lt_trolley_pole_lamp2 = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_poles/bne_lt_trolley_pole_lamp2', 10.4 } },
   -- the Mediterranean basin's Cs climates (server vegetation.G_MEDITERRANEAN): Italy's own trees, already loaded with
   -- its folder (MATERIALS); heights measured from the shapes' bounds (the asset survey, 2026-11-10)
   mediterranean = {
@@ -589,6 +599,248 @@ for _, a in ipairs({ { 'lt_ad_large', 14.0, 1200 }, { 'lt_ad_medium', 6.0, 700 }
   M.ONE_SPELLING[a[1]] = true
 end
 end
+-- Vilnius street furniture kit (server vilniusprops.py; tools/build_lt_props.py): one shape per group ltp_<model> on one
+-- trim sheet (materials bne_ltp_trim + bne_ltp_glass in lt_props/main.materials.json), front local -Y, bases sunk inside the
+-- mesh; heights are the shapes' own, so a row of that height stands at 1:1
+do local LTP = '/levels/beamng_earth/art/shapes/beamngEarth/lt_props/bne_ltp_'
+for _, a in ipairs({
+    { 'eurobin_yellow', 1.26, 300 },
+    { 'eurobin_blue', 1.26, 300 },
+    { 'eurobin_green', 1.26, 300 },
+    { 'eurobin_grey', 1.26, 300 },
+    { 'eurobin_yellow_ajar', 1.55, 300 },
+    { 'eurobin_blue_ajar', 1.55, 300 },
+    { 'eurobin_green_ajar', 1.55, 300 },
+    { 'eurobin_grey_ajar', 1.55, 300 },
+    { 'semi_ug_yellow', 1.18, 300 },
+    { 'semi_ug_blue', 1.18, 300 },
+    { 'semi_ug_green', 1.18, 300 },
+    { 'litter_aggregate', 0.86, 200 },
+    { 'litter_black', 0.86, 200 },
+    { 'salt_yellow', 0.72, 160 },
+    { 'salt_green', 0.72, 160 },
+    { 'salt_grey', 0.72, 160 },
+    { 'shelter', 2.61, 350 },
+    { 'shelter_b', 2.61, 350 },
+    { 'shelter_c', 2.61, 350 },
+    { 'shelter_d', 2.61, 350 },
+    { 'totem', 2.72, 250 },
+    { 'cabinet', 1.43, 260 },
+    { 'cabinet_b', 1.43, 260 },
+    { 'cabinet_c', 1.43, 260 },
+    { 'locker_orange', 2.03, 300 },
+    { 'locker_yellow', 2.03, 300 },
+    { 'locker_red', 2.03, 300 },
+    { 'hemisphere', 0.25, 160 },
+    { 'bollard', 0.90, 180 },
+    { 'delineator_rw', 0.78, 140 },
+    { 'delineator_yb', 0.78, 140 },
+    { 'bench_soviet', 0.87, 220 },
+    { 'bench_modern', 0.88, 220 },
+    { 'scooter_lime', 1.05, 150 },
+    { 'scooter_green', 1.05, 150 },
+    { 'scooter_black', 1.05, 150 },
+    { 'scooter_lime_tipped', 0.41, 150 },
+    { 'scooter_green_tipped', 0.41, 150 },
+    { 'scooter_black_tipped', 0.41, 150 },
+    { 'cone', 0.70, 150 },
+    { 'cone_tipped', 0.37, 150 },
+    { 'barrier', 0.80, 220 },
+    { 'guardrail_galv', 1.00, 300 },
+    { 'guardrail_black', 1.00, 300 } }) do
+  local grp = 'ltp_' .. a[1]
+  M.CATALOG[grp] = { { LTP .. a[1], a[2] } }
+  M.GROUP_MAX_M[grp] = a[3]
+  M.ONE_SPELLING[grp] = true
+end
+end
+-- Vilnius KET street signs (server vilniussigns.py; tools/build_lt_signs.py): one shape per group lts_<key> on one atlas (material
+-- bne_lt_signs in lt_signs/main.materials.json), front local -Y; plates are centred on their origin (rows carry the plate
+-- centre's z), heights are the shapes' own max z, so a row of that height stands at 1:1
+do local LTS = '/levels/beamng_earth/art/shapes/beamngEarth/lt_signs/bne_lts_'
+for _, a in ipairs({
+    { 'cantilever', 6.400, 600 },
+    { 'cantilever_heavy', 7.420, 600 },
+    { 'clamp', 0.280, 350 },
+    { 'clamp_s', 0.280, 350 },
+    { 'frame_100', 3.200, 350 },
+    { 'frame_160', 3.200, 350 },
+    { 'gantry_portal', 7.213, 600 },
+    { 'k101', 0.397, 300 },
+    { 'k102', 0.397, 300 },
+    { 'k105a', 0.523, 300 },
+    { 'k106', 0.397, 300 },
+    { 'k110', 0.397, 300 },
+    { 'k111', 0.397, 300 },
+    { 'k112', 0.397, 300 },
+    { 'k113', 0.397, 300 },
+    { 'k113f', 0.500, 300 },
+    { 'k114', 0.397, 300 },
+    { 'k119', 0.397, 300 },
+    { 'k120', 0.397, 300 },
+    { 'k123', 0.397, 300 },
+    { 'k124', 0.397, 300 },
+    { 'k125', 0.397, 300 },
+    { 'k126', 0.397, 300 },
+    { 'k127', 0.397, 300 },
+    { 'k127f', 0.500, 300 },
+    { 'k129', 0.397, 300 },
+    { 'k129f', 0.500, 300 },
+    { 'k131', 0.397, 300 },
+    { 'k137', 0.397, 300 },
+    { 'k146', 0.111, 300 },
+    { 'k147', 0.111, 300 },
+    { 'k151', 0.397, 300 },
+    { 'k201', 0.350, 300 },
+    { 'k202', 0.350, 300 },
+    { 'k203', 0.397, 300 },
+    { 'k204', 0.350, 300 },
+    { 'k205', 0.300, 300 },
+    { 'k206', 0.300, 300 },
+    { 'k301', 0.300, 300 },
+    { 'k302', 0.300, 300 },
+    { 'k303', 0.300, 300 },
+    { 'k304', 0.300, 300 },
+    { 'k309', 0.300, 300 },
+    { 'k310', 0.300, 300 },
+    { 'k314', 0.300, 300 },
+    { 'k316', 0.300, 300 },
+    { 'k322', 0.300, 300 },
+    { 'k323', 0.300, 300 },
+    { 'k324', 0.300, 300 },
+    { 'k325', 0.300, 300 },
+    { 'k329_10', 0.300, 300 },
+    { 'k329_100', 0.300, 300 },
+    { 'k329_110', 0.300, 300 },
+    { 'k329_130', 0.300, 300 },
+    { 'k329_20', 0.300, 300 },
+    { 'k329_30', 0.300, 300 },
+    { 'k329_40', 0.300, 300 },
+    { 'k329_50', 0.300, 300 },
+    { 'k329_60', 0.300, 300 },
+    { 'k329_70', 0.300, 300 },
+    { 'k329_80', 0.300, 300 },
+    { 'k329_90', 0.300, 300 },
+    { 'k330', 0.300, 300 },
+    { 'k332', 0.300, 300 },
+    { 'k333', 0.300, 300 },
+    { 'k336', 0.300, 300 },
+    { 'k401', 0.300, 300 },
+    { 'k402', 0.300, 300 },
+    { 'k403', 0.300, 300 },
+    { 'k404', 0.300, 300 },
+    { 'k405', 0.300, 300 },
+    { 'k406', 0.300, 300 },
+    { 'k407', 0.300, 300 },
+    { 'k408', 0.300, 300 },
+    { 'k409', 0.300, 300 },
+    { 'k410a', 0.300, 300 },
+    { 'k411', 0.300, 300 },
+    { 'k412', 0.300, 300 },
+    { 'k413', 0.300, 300 },
+    { 'k413a', 0.300, 300 },
+    { 'k413b', 0.300, 300 },
+    { 'k501', 0.673, 300 },
+    { 'k502', 0.673, 300 },
+    { 'k503', 0.300, 300 },
+    { 'k505', 0.150, 300 },
+    { 'k506', 0.150, 300 },
+    { 'k507', 0.251, 300 },
+    { 'k508', 0.450, 300 },
+    { 'k511', 0.300, 300 },
+    { 'k512', 0.300, 300 },
+    { 'k515', 0.200, 300 },
+    { 'k516', 0.300, 300 },
+    { 'k527', 0.300, 300 },
+    { 'k528', 0.300, 300 },
+    { 'k529', 0.449, 300 },
+    { 'k533', 0.300, 300 },
+    { 'k533a', 0.350, 300 },
+    { 'k534', 0.300, 300 },
+    { 'k534a', 0.350, 300 },
+    { 'k541z30', 0.455, 300 },
+    { 'k542', 0.449, 300 },
+    { 'k544', 0.449, 300 },
+    { 'k545', 0.449, 300 },
+    { 'k545z30', 0.455, 300 },
+    { 'k548', 0.449, 300 },
+    { 'k552', 0.300, 300 },
+    { 'k553', 0.300, 300 },
+    { 'k555', 0.673, 300 },
+    { 'k611', 0.300, 300 },
+    { 'k816', 0.150, 200 },
+    { 'k840', 0.150, 200 },
+    { 'k840a', 0.150, 200 },
+    { 'k846', 0.150, 200 },
+    { 'k848', 0.150, 200 },
+    { 'k853', 0.150, 200 },
+    { 'kb_a1', 0.200, 350 },
+    { 'kb_apylanka', 0.200, 350 },
+    { 'kb_portal_a1', 0.450, 350 },
+    { 'kb_portal_vakarinis', 0.450, 350 },
+    { 'kbus', 0.150, 200 },
+    { 'kd100', 0.150, 200 },
+    { 'kd200', 0.150, 200 },
+    { 'kd50', 0.150, 200 },
+    { 'kgreen_arrow', 0.175, 300 },
+    { 'kjudu_geltona', 0.150, 200 },
+    { 'kjudu_melyna', 0.150, 200 },
+    { 'kjudu_raudona', 0.150, 200 },
+    { 'kjudu_zalia', 0.150, 200 },
+    { 'klr', 0.150, 200 },
+    { 'kp0', 0.117, 120 },
+    { 'kp1', 0.117, 120 },
+    { 'kp2', 0.117, 120 },
+    { 'kp3', 0.117, 120 },
+    { 'kp4', 0.117, 120 },
+    { 'kp5', 0.117, 120 },
+    { 'kp6', 0.117, 120 },
+    { 'kp7', 0.117, 120 },
+    { 'kpe0', 0.109, 120 },
+    { 'kpe1', 0.109, 120 },
+    { 'kw_ausros_l', 0.108, 150 },
+    { 'kw_ausros_r', 0.108, 150 },
+    { 'kw_bernardinu_l', 0.108, 150 },
+    { 'kw_bernardinu_r', 0.108, 150 },
+    { 'kw_centras_l', 0.108, 150 },
+    { 'kw_centras_r', 0.108, 150 },
+    { 'kw_gedimino_l', 0.108, 150 },
+    { 'kw_gedimino_r', 0.108, 150 },
+    { 'kw_katedra_l', 0.108, 150 },
+    { 'kw_katedra_r', 0.108, 150 },
+    { 'kw_krantine_l', 0.108, 150 },
+    { 'kw_krantine_r', 0.108, 150 },
+    { 'kw_kryziai_l', 0.108, 150 },
+    { 'kw_kryziai_r', 0.108, 150 },
+    { 'kw_mo_l', 0.108, 150 },
+    { 'kw_mo_r', 0.108, 150 },
+    { 'kw_onos_l', 0.108, 150 },
+    { 'kw_onos_r', 0.108, 150 },
+    { 'kw_oro_uostas_l', 0.108, 150 },
+    { 'kw_oro_uostas_r', 0.108, 150 },
+    { 'kw_pilis_l', 0.108, 150 },
+    { 'kw_pilis_r', 0.108, 150 },
+    { 'kw_rotuse_l', 0.108, 150 },
+    { 'kw_rotuse_r', 0.108, 150 },
+    { 'kw_senamiestis_l', 0.108, 150 },
+    { 'kw_senamiestis_r', 0.108, 150 },
+    { 'kw_stotis_l', 0.108, 150 },
+    { 'kw_stotis_r', 0.108, 150 },
+    { 'kw_uzupis_l', 0.108, 150 },
+    { 'kw_uzupis_r', 0.108, 150 },
+    { 'kw_valdovu_l', 0.108, 150 },
+    { 'kw_valdovu_r', 0.108, 150 },
+    { 'post_black', 3.040, 200 },
+    { 'post_galv', 3.040, 200 },
+    { 'post_oldtown', 3.215, 350 },
+    { 'post_tall_black', 4.445, 350 },
+    { 'post_tall_galv', 4.445, 350 } }) do
+  local grp = 'lts_' .. a[1]
+  M.CATALOG[grp] = { { LTS .. a[1], a[2] } }
+  M.GROUP_MAX_M[grp] = a[3]
+  M.ONE_SPELLING[grp] = true
+end
+end
 M.CATALOG.barn = { { '/levels/hirochi_raceway/art/shapes/buildings/farm_barn', 8.41 } }
 -- New York's rooftop water tanks (server buildings.tank_rows): Small Island's tank on legs (its materials with Small
 -- Island's buildings)
@@ -696,6 +948,64 @@ for group, a in pairs(require('beamngEarth/europeStopAssets')) do
   M.CATALOG[group] = { { a[1], a[2] } }
   M.GROUP_MAX_M[group] = a[3]
   M.ONE_SPELLING[group] = true
+end
+-- The prop draw distance (settings propDistance; tq383 stage 1, opt-in): the class of each capped group it scales,
+-- by what the object is (never a place). Only groups GROUP_MAX_M holds here, at module load, with a cap under 1000 m;
+-- every other group (rocks, talus, town signs, the round speed signs, lamp glow, caps of 1000 m or more, anything
+-- registered later) keeps its base cap at every level. Factors and the ladder are proposals (fable-r4 Part 2).
+M.PROP_CLASS = {
+  tuft = 'ground', fern = 'ground',
+  shrub = 'shrub', desert_shrub = 'shrub', creosote = 'shrub', fr_hedge = 'shrub', fr_fence_hedge = 'shrub',
+  door = 'door',
+  fence = 'furniture', hydrant = 'furniture', bin = 'furniture', bench = 'furniture', bench_metal = 'furniture',
+  hydrant_eu = 'furniture', postbox_eu = 'furniture', postbox_us = 'furniture', bikestand = 'furniture',
+  recyclebin = 'furniture', picnictable = 'furniture', picnicgrill = 'furniture', busshelter = 'furniture',
+  busshelter_it = 'furniture', busshelter_jri = 'furniture', busshelter_wcu = 'furniture',
+  stop = 'sign', giveway = 'sign', giveway_b1 = 'sign', signal = 'sign', signal_left = 'sign', speed30 = 'sign',
+  speed40 = 'sign', speed50 = 'sign', speed60 = 'sign', speed70 = 'sign', fr_signpost = 'sign', rrcross = 'sign',
+  rrcross_eu = 'sign', rrflash = 'sign', rrflash_eu = 'sign', rrgate = 'sign', rrgate_l = 'sign', rrgate_eu = 'sign',
+  rrgate_eu_l = 'sign',
+  lamplens = 'lamp', lamplens_white = 'lamp', lamplens_yellow = 'lamp', high_mast_light = 'lamp', polelamp = 'lamp',
+  fr_lantern_light = 'lamp', fr_lantern = 'lamp', fr_wood_pole = 'lamp', eu_wood_pole = 'lamp', fr_j1 = 'lamp',
+  fr_j3 = 'lamp', fr_j4_l = 'lamp', fr_j4_r = 'lamp', fr_j6 = 'lamp', catmast = 'lamp', catmast_eu = 'lamp',
+  catpost = 'lamp', catpost_eu = 'lamp', lt_trolley_pole = 'lamp', lt_trolley_pole_lamp = 'lamp', lt_trolley_pole_lamp2 = 'lamp',
+}
+-- (the junction and lane signs of the tables above, and the mapped fences' panels: the same classes)
+for g in pairs(SE_SIGNS) do M.PROP_CLASS[g] = 'sign' end
+for g in pairs(DE_SIGNS) do M.PROP_CLASS[g] = 'sign' end
+for g in pairs(require('beamngEarth/frFenceAssets')) do M.PROP_CLASS[g] = 'furniture' end
+-- (the regional stop signs the server swaps in for 'stop': the same class, so they scale with it)
+for g in pairs(require('beamngEarth/europeStopAssets')) do M.PROP_CLASS[g] = 'sign' end
+M.PROP_CLASS.stop_arret = 'sign'
+M.PROP_CLASS.stop_dur = 'sign'
+-- (the regional substitutes of classed groups, by name prefix over what is registered here: the server swaps them in
+-- for the French and neutral groups above, so they scale with the same class: poles, chevrons and roadside markers,
+-- the radar warning signs, the mapped railway signals)
+for g in pairs(M.GROUP_MAX_M) do
+  if not M.PROP_CLASS[g] then
+    if g:find('^eu_pole_') then M.PROP_CLASS[g] = 'lamp'
+    elseif g:find('^eu_chevron_') or g:find('^eu_marker_') or g:find('^fr_speed_warning_') or g:find('^dp_rsignal') then
+      M.PROP_CLASS[g] = 'sign'
+    end
+  end
+end
+-- each level's factor by class (a class not named: 1.0); 'normal' scales nothing
+M.PROP_SCALE = {
+  far = { ground = 1.0, shrub = 1.25, door = 1.25, furniture = 1.5, sign = 1.5, lamp = 1.25 },
+  farther = { ground = 1.25, shrub = 1.5, door = 1.5, furniture = 2.0, sign = 2.0, lamp = 1.5 },
+}
+M.PROP_RANK = { normal = 0, far = 1, farther = 2 }
+-- a scaled cap snaps down to one of these (every one a base cap already in GROUP_MAX_M, so the band list's distinct
+-- edges do not grow), never below the group's own base
+M.PROP_LADDER = { 120, 150, 200, 250, 300, 350, 400, 500, 600, 700, 800, 1000, 1200, 1500 }
+-- Pure: a base cap times a factor, snapped down to the ladder, never below the base (nil stays nil).
+function M.propCap(base, factor)
+  if base == nil or factor == nil or factor == 1.0 then return base end
+  local want, best = base * factor, base
+  for _, v in ipairs(M.PROP_LADDER) do
+    if v <= want and v > best then best = v end
+  end
+  return best
 end
 local MATERIALS = {
   '/levels/beamng_earth/art/shapes/beamngEarth/fr_radars',
@@ -1285,6 +1595,18 @@ local function allow(shape)
 end
 
 -- A tile's items as a flat array (STRIDE numbers each, or more: stride), shown from the next update on.
+-- The largest effective cap (M.capsNow) among a tile's groups: addTile's t.maxCap, and again for every tile at a
+-- propDistance change (setPropDistance), so the quick reject measures against the caps in force.
+function M.tileMaxCap(t)
+  local mc, caps = 0, M.capsNow
+  local names = t.groups or GROUPS
+  for i = 1, #names do
+    local c = caps[names[i]]
+    if c and c > mc then mc = c end
+  end
+  return mc
+end
+
 local function addTile(anchorId, tileKey, flat, stride, groups, geo, count)
   local key = geo and ('g:' .. tostring(tileKey)) or (anchorId .. ':' .. tostring(tileKey))
   local old = tiles[key]
@@ -1306,6 +1628,13 @@ local function addTile(anchorId, tileKey, flat, stride, groups, geo, count)
   end
   t.id = key
   t.furn = tostring(tileKey):match('^[pg]g%d') ~= nil or tostring(tileKey):match('^p') ~= nil  -- (street furniture, rails)
+  -- the largest cap among its groups (the pass's quick reject: beyond it, band cannot change);
+  -- every cap is registered at module load, before any tile arrives (town signs' 400 m comes with road tiles,
+  -- always under the rings' largest finite boundary)
+  t.maxCap = M.tileMaxCap(t)
+  -- (the pass's quick-reject flag starts nil for every payload: t.farScan is set only when this payload's row
+  -- pass completes, so a tile sent again under the same key - new rows, the old Forest items kept - is always
+  -- scanned again and the new rows applied, not skipped with the previous payload's flag)
   setTile(key, t)
   dirty = true
   if M.onKeepupTile then M.onKeepupTile(key, t) end       -- (keepup.lua: a debug recorder, off unless a tool starts it)
@@ -1516,6 +1845,48 @@ bandCapsUpdate = function()
   for _, cap in pairs(M.GROUP_MAX_M) do n = n + 1; bandCaps[n] = cap end
   for i = n + 1, #bandCaps do bandCaps[i] = nil end
   table.sort(bandCaps, function(a, b) return a > b end)
+end
+-- (propDistance far / farther: the same list from the effective caps, swapped in by setPropDistance; 'normal' keeps
+-- the function above. Sorted after, so pairs' order does not matter)
+M._bandCapsBase = bandCapsUpdate
+M._bandCapsScaled = function()
+  local caps, n = M.capsNow, 0
+  for g in pairs(M.GROUP_MAX_M) do n = n + 1; bandCaps[n] = caps[g] end
+  for i = n + 1, #bandCaps do bandCaps[i] = nil end
+  table.sort(bandCaps, function(a, b) return a > b end)
+end
+-- (tests: the band function in use, and its list made now)
+function M.bandCapsFn() return bandCapsUpdate end
+function M.bandCapsNow()
+  bandCapsUpdate()
+  local out = {}
+  for i = 1, #bandCaps do out[i] = bandCaps[i] end
+  return out
+end
+
+-- The prop draw distance (settings propDistance: 'normal', 'far', 'farther'). An unknown or unchanged level: false.
+-- Otherwise the effective caps (M.capsNow) are made once: at 'normal' GROUP_MAX_M itself; else a table holding
+-- each M.PROP_CLASS group's scaled cap (M.propCap) and reading every other group through to GROUP_MAX_M, an uncapped
+-- one nil as before. The band list's function follows, every tile's quick-reject radius (t.maxCap) is made again,
+-- and every tile's rows are looked at again (M.refresh: the pass then sets t.farScan from the new radius). No
+-- collision rebuild is asked: a lowering's removals go as any removal does today (fable-r4 addendum A2's fallback).
+function M.setPropDistance(level)
+  if M.PROP_RANK[level] == nil or level == M.propDistance then return false end
+  local caps = M.GROUP_MAX_M
+  if level ~= 'normal' then
+    caps = setmetatable({}, { __index = M.GROUP_MAX_M })
+    local scale = M.PROP_SCALE[level] or {}
+    for g, class in pairs(M.PROP_CLASS) do
+      local f, base = scale[class] or 1.0, M.GROUP_MAX_M[g]
+      if base and f ~= 1.0 then caps[g] = M.propCap(base, f) end
+    end
+  end
+  M.capsNow, M.propDistance = caps, level
+  bandCapsUpdate = level == 'normal' and M._bandCapsBase or M._bandCapsScaled
+  bandCapsUpdate()
+  for _, t in pairs(tiles) do t.maxCap = M.tileMaxCap(t) end
+  M.refresh()
+  return true
 end
 groupBand = function(t, d)
   if bandCaps[1] == nil then bandCapsUpdate() end
@@ -1824,6 +2195,15 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
     return
   end
   dirty = false                           -- (set again below by anything this pass leaves undone)
+  -- (the quick reject below assumes the car and the view moved less than its margin since the last pass, so no
+  -- tile's distance crossed a boundary unseen; a bigger jump - a camera cut, a teleport the server has not
+  -- resent the tiles of yet - scans every tile this pass)
+  local prevPass = lastPass
+  local rejectOK = true
+  if prevPass and player then
+    if math.abs(player.x - prevPass.x) + math.abs(player.y - prevPass.y) > 256 then rejectOK = false end
+    if view and prevPass.vx and math.abs(view.x - prevPass.vx) + math.abs(view.y - prevPass.vy) > 256 then rejectOK = false end
+  end
   lastPass = player and { anchor = anchorId, x = player.x, y = player.y, vx = view and view.x, vy = view and view.y,
     clock = stopwatch.new() } or nil
   local budget = M.PER_FRAME * M.EVERY_N
@@ -1864,7 +2244,7 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
         -- (a moved geotile emptied: made again at its placement, the Forest back where it was made)
         if f then f:setPosRot(0, 0, 0, 0, 0, 0, 1) end
         t.flush, t.moved, t.madePl, t.madeYaw = nil, nil, t.pl, nil
-        t.shown, t.band, t.near, t.pending, t.scan = 0, nil, nil, true, nil
+        t.shown, t.band, t.near, t.pending, t.scan, t.farScan = 0, nil, nil, true, nil, nil
         M.geoFlushed = M.geoFlushed + 1
         dirty = true
       elseif not left then
@@ -1916,11 +2296,70 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
     leadM = math.min(M.PROP_LEAD_MAX_M, psp * M.PROP_LEAD_S)
     lhx, lhy = (player.vx or 0) / psp, (player.vy or 0) / psp
   end
+  -- the largest finite ring / cap boundary: beyond it a tile's want cannot change (the 1e9 ring's rank and the
+  -- last TILE_CAP's thinning are constant there); the pass's quick reject below measures against this
+  local ringMaxD = 0
+  for _, r in ipairs(M.RINGS) do if r[1] < 1e8 and r[1] > ringMaxD then ringMaxD = r[1] end end
+  for _, r in ipairs(M.TILE_CAP) do if r[1] < 1e8 and r[1] > ringMaxD then ringMaxD = r[1] end end
   local nOrder = 0
   for li = 1, #tileList do
     local key = tileList[li]
     local t = tiles[key]
     if (not t.geo and t.anchor ~= anchorId) or t.drop or t.flush then goto continue end     -- still being emptied
+    -- (quick reject: a tile whose last completed row pass was already beyond every distance that can change
+    -- its want / band / near - the rings' and TILE_CAP's boundaries, its groups' caps plus the furniture lead,
+    -- the car's collision radius with its hysteresis, a focus's solid radius - holds the settled far targets in
+    -- t.shown / t.band / t.near (t.farScan, set where the row pass completes), so if its distances from the car
+    -- and the view are beyond them now as well, skipping it changes nothing. Tiles pending, moved or focus-solid
+    -- are always visited, so a queued transition is finished before the tile can be skipped; a resent tile starts
+    -- without the flag (addTile) and is scanned again. band itself sums the global caps out to 6,000 m, but no row
+    -- decision reads it - rows read their own group's cap against capD, and beyond the radius capD is beyond
+    -- every cap of the tile's groups. The pass then scans a drive's ~5,500 tiles only out to that radius, not
+    -- all of them, every EVERY_N-th frame)
+    if rejectOK and t.farScan and not t.moved and not t.pending and not t.byFocus then
+      local h = t.half or 128
+      local ax = math.abs(player.x - t.cx) - h
+      if ax < 0 then ax = 0 end
+      local ay = math.abs(player.y - t.cy) - h
+      if ay < 0 then ay = 0 end
+      local car2 = ax * ax + ay * ay
+      local R = ringMaxD
+      local mc = t.maxCap or 0
+      if mc > R then R = mc end
+      if t.furn then R = R + M.PROP_LEAD_MAX_M end
+      R = R + 512                    -- (past the last boundary by two tile widths: a crossing is caught on the way)
+      local R2 = R * R
+      if car2 > R2 then
+        local skip = not view
+        if view then
+          local vx = math.abs(view.x - t.cx) - h
+          if vx < 0 then vx = 0 end
+          local vy = math.abs(view.y - t.cy) - h
+          if vy < 0 then vy = 0 end
+          skip = vx * vx + vy * vy > R2
+        end
+        -- (the car's effective collision radius at the current speed - reachRadius with REACH on - plus its
+        -- hysteresis: near can still reach out that far, and the tile's solid items change with it)
+        if skip and (car2 <= reachR * reachR or (t.near and car2 <= (reachR + M.SOLID_HYST_M) ^ 2)) then skip = false end
+        if skip and #foci > 0 then
+          local fr = M.SOLID_M + (t.near and M.SOLID_HYST_M or 0)
+          local fr2 = fr * fr
+          for _, f in ipairs(foci) do
+            if f.trees then
+              local fx = math.abs(f.x - t.cx) - h
+              if fx < 0 then fx = 0 end
+              local fy = math.abs(f.y - t.cy) - h
+              if fy < 0 then fy = 0 end
+              if fx * fx + fy * fy <= fr2 then skip = false; break end
+            end
+          end
+        end
+        if skip then
+          M.scanSkipped = (M.scanSkipped or 0) + 1      -- (diagnostics)
+          goto continue
+        end
+      end
+    end
     do
       local dCar = boxDist(player, t)
       local dist = view and math.min(boxDist(view, t), dCar) or dCar
@@ -2057,7 +2496,7 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
         local b = (i - 1) * s
         local r = f[b + F_RANK]
         local g = names[f[b + F_GROUP] + 1]
-        local cap = g and (M.GROUP_MAX_M[g] or ((clifftalus.enabled and clifftalus.isGroup(g)) and clifftalus.MAX_DISTANCE_M))
+        local cap = g and (M.capsNow[g] or ((clifftalus.enabled and clifftalus.isGroup(g)) and clifftalus.MAX_DISTANCE_M))
         local isGuardrail = M.isBarrier(g)
         if isGuardrail then
           -- Preserve continuous 3 m runs until a tile cap actually requires thinning.
@@ -2180,6 +2619,14 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
       end
       t.band = band
       t.near = near
+      -- (the quick reject's flag: this row pass completed at these targets; farScan marks that it completed
+      -- beyond every boundary (want is constant there), so the tile's shown / band / near are its settled far
+      -- targets - the reject tests the tile's current distances against the same radius)
+      local R = ringMaxD
+      local mc = t.maxCap or 0
+      if mc > R then R = mc end
+      if t.furn then R = R + M.PROP_LEAD_MAX_M end
+      t.farScan = (dist > R + 512) and not near or nil
       if skipped then t.pending = true; t.scan = { from = skipped, want = want, band = band, near = near }; dirty = true end
     end
     ::nexttile::
@@ -2255,7 +2702,7 @@ function M.keepupMissing(px, py, r)
         if (x - lx) * (x - lx) + (y - ly) * (y - ly) <= r2 and not t.made[i] then
           local g = names[f[b + F_GROUP] + 1]
           local rk = f[b + F_RANK]
-          local cap = g and (M.GROUP_MAX_M[g] or ((clifftalus.enabled and clifftalus.isGroup(g)) and clifftalus.MAX_DISTANCE_M))
+          local cap = g and (M.capsNow[g] or ((clifftalus.enabled and clifftalus.isGroup(g)) and clifftalus.MAX_DISTANCE_M))
           if M.isBarrier(g) then
             local rowCap
             for _, lim in ipairs(M.TILE_CAP) do if dist <= lim[1] then rowCap = lim[2]; break end end

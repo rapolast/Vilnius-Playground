@@ -854,34 +854,55 @@ def veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat=False):
         return _veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat)
     tkey = geotiles.key(gx, gy)
     name = f"veg_{tkey}.flat.json" if flat else f"veg_{tkey}.json"
-    k = revisit.key("vegg", str(tkey), int(zoom), bool(flat), _md_versions(), ("rules", _ground_rules()))
+    # (its cell's folder, Vegetation.cell_ident: every input of its trees beyond the map data's versions and the rules,
+    # the build switches, the widths, the DEM; none: its cell is not kept, nor is the geotile. The aerial's road surface
+    # verdicts its cell was built with are checked as the cell's file is (vegetation.rs_tag). Codex r384-vegkey P1)
+    import vegetation as vegetationmod
+    ckey = geotiles.tile_cell(gx, gy)
+    vid = _veg().cell_ident()
+    if vid is None:
+        return _veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat)
+    k = revisit.key("vegg", str(tkey), int(zoom), bool(flat), _md_versions(), ("rules", _ground_rules()), ("veg", vid))
     got = revisit.load(_s.cache_dir, "vegg", k)
     if got is not None:
         blobs, extra = got
-        _write_bytes(os.path.join(out_dir, name), blobs["veg.json"])
-        return f"{vfs_dir}/{name}", int(extra["n"]), tuple(extra["frame"]), extra["pivot"]
+        rs = extra.get("rs")
+        if isinstance(rs, list) and len(rs) == 2 and vegetationmod.rs_tag(rs[0]) == rs[1]:
+            _write_bytes(os.path.join(out_dir, name), blobs["veg.json"])
+            return f"{vfs_dir}/{name}", int(extra["n"]), tuple(extra["frame"]), extra["pivot"]
     with revisit.scope() as f0:
         res = _veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat)
-    if res is not None and revisit.ON and f0.complete:
+    # (kept under the folder its cell was read under: a map data identity learned during the build, the OSM tags'
+    # manifest, moves the cell's and is not this key's. Codex r384-vegkey r2 P1)
+    items = _veg().peek(ckey)
+    if res is not None and revisit.ON and f0.complete and items is not None and _veg().cell_ident() == vid:
         try:
             with open(os.path.join(out_dir, name), "rb") as f:
                 data = f.read()
+            cells, tag = vegetationmod.Vegetation.rs_of(items)
             revisit.store(_s.cache_dir, "vegg", k, {"veg.json": data},
-                          {"n": int(res[1]), "frame": list(res[2]), "pivot": res[3]})
+                          {"n": int(res[1]), "frame": list(res[2]), "pivot": res[3], "rs": [list(cells), tag]})
         except Exception as ex:          # (not kept rather than no tile)
             log.debug("revisit: trees geotile %s not kept: %s: %s", tkey, type(ex).__name__, ex)
     return res
 
 
-def _veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat=False):
-    """veg_geo's build."""
-    import geotiles
+def _veg():
+    """This process's Vegetation (made at its first ask, with the server's settings)."""
     import vegetation as vegetationmod
     if getattr(_s, "veg", None) is None:
         v = vegetationmod.Vegetation(_s.md, _s.cache_dir)
         v.dem = _s.dem
         v.surface, v.widths = _s.surface, _s.widths
         _s.veg = v
+    return _s.veg
+
+
+def _veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat=False):
+    """veg_geo's build."""
+    import geotiles
+    import vegetation as vegetationmod
+    _veg()
     g, _ = _s.anchor(aid, lat, lon)
 
     def raw(la, lo):
@@ -2295,6 +2316,11 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
         powerlines.tile_lines(frame, tx, ty, _s.md, tower_ground, props, wires, clearance=clearance[0] if clearance else None)
         mappedpoles.tile_poles(frame, tx, ty, _s.md, elev, props, wires, pole_profile, urban,
                                clearance=clearance[0] if clearance else None)
+        try:                # (Vilnius: trolleybus poles + wires, the 20 m pole thinning, then the KET street signs;
+            import vilniussigns     # vilniussigns.streetscape is shared with earthd's anchor tiles)
+            vilniussigns.streetscape(frame, tx, ty, _s.md, elev, props, wires, near_roads, country)
+        except Exception as ex:
+            log.warning("vilnius streetscape: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
         import fences
         try:
             props.extend(fences.rows(frame, infra_fn, box, elev, decks=[{"n": np.column_stack((xy, z)), "w": spec.width}
@@ -2375,6 +2401,13 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
             props.extend(railstationprops.rows(frame, _s.md, box, elev, poleprofiles.lamp_country_selector(pole_profile, frame)))
         except Exception as ex:
             log.warning("rail station furniture: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+        try:                # (Vilnius: the street furniture kit swaps the stock benches, bins and bus shelters for its models
+            import vilniusprops             # and adds its own: recycling clusters, lockers, cabinets, salt boxes ...)
+            import buildings as buildingsmod_vp
+            vilniusprops.tile(frame, tx, ty, props, elev, near_roads, country,
+                              rings_fn=lambda: buildingsmod_vp.near_rings(frame, tx, ty, _s.md, margin=14.0))
+        except Exception as ex:
+            log.warning("vilnius props: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
         import industry
         garage_sound = (garage_sound + industry.refinery_sound_rows(frame, tx, ty, _s.md, elev)
                         + industry.power_plant_sound_rows(frame, tx, ty, _s.md, elev))
@@ -2689,6 +2722,7 @@ def _geo_content_key(key, zoom, buildings, left_hand, mph, gas_stations, buried,
     # collision must never fill in while the repaired tile is loading. Its skin key also includes this key.
     import deckseat
     deck_key = ("profiled-deck-slab-v1",) if _profiled_deck_slabs() else ()
+    deck_key += ("guardrail-deck-lanes-v1",)     # (the rails across a deck's lanes dropped, tq337)
     if deckseat.active():
         import heightmap
         deck_key += (("local-seat-content", deckseat.FORMAT, float(heightmap.SQUARE)),)

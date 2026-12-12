@@ -1,0 +1,680 @@
+"""build_lt_props.py: the Vilnius street furniture kit (round 48), generated headlessly with bpy (no Blender UI).
+
+    python3 tools/build_lt_props.py --shapes <lt_props dir> --previews <tmp/previews/street_props> [--only name,...]
+
+Needs `pip install bpy` (Blender 5.x as a module) and, for the Workbench previews, libegl1. Blender 5.x has no Collada
+exporter: the geometry, UVs and previews are bpy's; the .dae is written by build_rail_crossing_props.write_dae (the same
+writer as every other mod prop: Z up, metres, base00 -> start01, two drawn levels of detail and a Colmesh-1).
+
+Every prop stands on the ground at its origin (z 0), its FRONT toward -Y (the rows' yaw turns it), metric. Bases and
+posts run 0.10-0.25 m BELOW z 0 so nothing floats on a slope. One trim sheet (lt_props_trim.py), two materials:
+bne_ltp_trim and bne_ltp_glass.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import uuid
+
+import bpy
+import bmesh
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import build_rail_crossing_props as rr      # noqa: E402  (Mesh, write_dae)
+import lt_props_trim as T                   # noqa: E402
+
+TRIM, GLASS = "bne_ltp_trim", "bne_ltp_glass"
+TEX_DIR = "/levels/beamng_earth/art/shapes/beamngEarth/lt_props"
+LOD_PX = (64, 8)                            # the two drawn levels (as the ads: the nearer one is 64 px and up)
+
+
+def sw(name):
+    return ("sw", name)
+
+
+def cl(name):
+    return ("cell", name)
+
+
+def D(side=None, top=None, bottom=None, front=None, back=None):
+    """A per-face spec chooser by the face's direction."""
+    base = side or sw("black9004")
+
+    def pick(n):
+        if abs(n.z) > 0.7:
+            return (top if n.z > 0 else bottom) or base
+        if front and n.y < -0.7:
+            return front
+        if back and n.y > 0.7:
+            return back
+        return base
+    return pick
+
+
+def box_vf(c, h, rotz=0.0):
+    cx, cy, cz = c
+    co, si = math.cos(rotz), math.sin(rotz)
+    vs = []
+    for sz in (-1, 1):
+        for sy in (-1, 1):
+            for sx in (-1, 1):
+                x, y = sx * h[0], sy * h[1]
+                vs.append((cx + x * co - y * si, cy + x * si + y * co, cz + sz * h[2]))
+    # vertex index = (sz+1)/2*4 + (sy+1)/2*2 + (sx+1)/2
+    f = {"-z": (0, 1, 3, 2), "+z": (4, 6, 7, 5), "-y": (0, 4, 5, 1), "+y": (2, 3, 7, 6), "-x": (0, 2, 6, 4), "+x": (1, 5, 7, 3)}
+    return vs, f
+
+
+def hull_vf(b, t):
+    vs = list(b) + list(t)
+    f = {"-z": (0, 3, 2, 1), "+z": (4, 5, 6, 7)}
+    for i in range(4):
+        j = (i + 1) % 4
+        f[f"s{i}"] = (i, j, 4 + j, 4 + i)
+    return vs, f
+
+
+def cyl_vf(x, y, z0, z1, r0, r1, segs, caps=True, rot=0.0, axis="z"):
+    vs, f = [], {}
+    for z, r in ((z0, r0), (z1, r1)):
+        for i in range(segs):
+            a = rot + 2 * math.pi * i / segs
+            u, w = x + r * math.cos(a), y + r * math.sin(a)
+            vs.append((u, w, z))
+    for i in range(segs):
+        j = (i + 1) % segs
+        f[f"s{i}"] = (i, j, segs + j, segs + i)
+    if caps:
+        f["-z"] = tuple(reversed(range(segs)))
+        f["+z"] = tuple(range(segs, 2 * segs))
+    return vs, f
+
+
+class P:
+    """One prop: a bmesh with shared verts per part, per-face UV specs, a glass material index, a collision mesh."""
+
+    def __init__(self, name):
+        self.name = name
+        self.bm = bmesh.new()
+        self.uvl = self.bm.loops.layers.uv.new("UVMap")
+        self.pend = []
+        self.col = rr.Mesh(4)
+        self.collide = True
+
+    # ---- parts
+    def part(self, vs, faces, uv, mat=0, solid=True):
+        bm = self.bm
+        vv = [bm.verts.new(v) for v in vs]
+        fs = []
+        for key, idx in faces.items():
+            try:
+                fs.append(bm.faces.new([vv[i] for i in idx]))
+            except ValueError:
+                pass
+        if solid:
+            bmesh.ops.recalc_face_normals(bm, faces=fs)
+        for f in fs:
+            f.material_index = mat
+        self.pend.append((fs, uv))
+
+    def box(self, c, h, uv, rotz=0.0, skip=(), mat=0):
+        vs, f = box_vf(c, h, rotz)
+        for s in skip:
+            f.pop(s, None)
+        self.part(vs, f, uv, mat, solid=not skip)
+        if skip:        # an open box: orient by hand (every face outward from the centre)
+            self._outward(c)
+
+    def hull(self, b, t, uv, mat=0):
+        vs, f = hull_vf(b, t)
+        self.part(vs, f, uv, mat)
+
+    def cyl(self, x, y, z0, z1, r, segs, uv, r1=None, caps=True, rot=0.0):
+        vs, f = cyl_vf(x, y, z0, z1, r, r if r1 is None else r1, segs, caps, rot)
+        self.part(vs, f, uv)
+
+    def cylx(self, y, z, x0, x1, r, segs, uv):
+        """a cylinder along x (a wheel): built along z then turned."""
+        vs, f = cyl_vf(0, 0, x0, x1, r, r, segs)
+        vs = [(zz, y + xx, z + yy) for xx, yy, zz in vs]       # (x,y,z) -> axis to x
+        self.part(vs, f, uv)
+
+    def quad(self, pts, uv, mat=0, both=False):
+        """A flat face, counter-clockwise seen from its front."""
+        for p in ((pts, list(reversed(pts))) if both else (pts,)):
+            self.part(p, {"q": tuple(range(len(p)))}, uv, mat, solid=False)
+
+    def hemi(self, x, y, z, r, segs, rings, uv):
+        vs, f = [], {}
+        for k in range(rings):
+            phi = (math.pi / 2) * k / rings
+            for i in range(segs):
+                a = 2 * math.pi * i / segs
+                vs.append((x + r * math.cos(phi) * math.cos(a), y + r * math.cos(phi) * math.sin(a), z + r * math.sin(phi)))
+        vs.append((x, y, z + r))
+        top = len(vs) - 1
+        for k in range(rings - 1):
+            for i in range(segs):
+                j = (i + 1) % segs
+                f[f"q{k}_{i}"] = (k * segs + i, k * segs + j, (k + 1) * segs + j, (k + 1) * segs + i)
+        for i in range(segs):
+            f[f"t{i}"] = ((rings - 1) * segs + i, (rings - 1) * segs + (i + 1) % segs, top)
+        self.part(vs, f, uv, solid=False)
+        # (a skirt below z gives it its closed base; faces ordered counter-clockwise from outside: check below)
+        self._outward((x, y, z), faces=self.pend[-1][0])
+
+    def _outward(self, c, faces=None):
+        fs = faces if faces is not None else self.pend[-1][0]
+        cv = Vector(c)
+        for f in fs:
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - cv) < 0:
+                f.normal_flip()
+
+    def rot(self, axis, deg):
+        """turn the whole prop (rigid), then set it on the ground (lying props)"""
+        a = math.radians(deg)
+        c, s = math.cos(a), math.sin(a)
+        for v in self.bm.verts:
+            x, y, z = v.co
+            if axis == "y":
+                v.co = Vector((x * c + z * s, y, -x * s + z * c))
+            else:
+                v.co = Vector((x, y * c - z * s, y * s + z * c))
+        lo = min(v.co.z for v in self.bm.verts)
+        for v in self.bm.verts:
+            v.co.z -= lo - 0.01
+
+    # ---- collision (a Colmesh-1: minimal boxes)
+    def cbox(self, c, h):
+        self.col.box(TRIM, c, h)
+
+    # ---- finish
+    def finish(self):
+        bm = self.bm
+        for fs, uv in self.pend:
+            for f in fs:
+                if not f.is_valid:
+                    continue
+                f.normal_update()
+                spec = uv(f.normal) if callable(uv) else uv
+                _face_uv(f, spec, self.uvl)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        return bm
+
+
+def _face_uv(face, spec, uvl):
+    kind = spec[0]
+    if kind == "sw":
+        u, v = T.swatch_uv(spec[1])
+        for lp in face.loops:
+            lp[uvl].uv = (u, v)
+        return
+    n = face.normal
+    pts = [lp.vert.co for lp in face.loops]
+    if abs(n.z) > 0.7:
+        us = [p.x for p in pts]
+        vs = [p.y * (1 if n.z > 0 else -1) for p in pts]
+    else:
+        r = Vector((0, 0, 1)).cross(n)
+        r.z = 0
+        r.normalize()
+        us = [p.dot(r) for p in pts]
+        vs = [p.z for p in pts]
+    u0, v0, u1, v1 = T.cell_rect(spec[1])
+    umin, umax, vmin, vmax = min(us), max(us), min(vs), max(vs)
+    for lp, a, b in zip(face.loops, us, vs):
+        fu = (a - umin) / (umax - umin) if umax - umin > 1e-6 else 0.5
+        fv = (b - vmin) / (vmax - vmin) if vmax - vmin > 1e-6 else 0.5
+        if len(spec) > 2 and spec[2] == "rot":
+            fu, fv = fv, fu
+        lp[uvl].uv = (u0 + fu * (u1 - u0), v0 + fv * (v1 - v0))
+
+
+# ================= the props ====================================================================================
+def eurobin(p, lod, colour, ajar=False):
+    cell, swn = {"yellow": ("bin_ribs_yellow", "bin_yellow"), "blue": ("bin_ribs_blue", "bin_blue"),
+                 "green": ("bin_ribs_green", "bin_green"), "grey": ("bin_ribs_grey", "bin_grey")}[colour]
+    body = D(side=cl(cell), top=sw("dark"), bottom=sw("dark"))
+    p.box((0, 0, 0.13), (0.58, 0.44, 0.06), sw("dark"))
+    z0, z1 = 0.22, 1.12
+    p.hull([(-.60, -.46, z0), (.60, -.46, z0), (.60, .46, z0), (-.60, .46, z0)],
+           [(-.68, -.53, z1), (.68, -.53, z1), (.68, .53, z1), (-.68, .53, z1)], body)
+    lb = [(-.70, -.55, z1), (.70, -.55, z1), (.70, .55, z1), (-.70, .55, z1)]
+    lt = [(-.70, -.55, 1.18), (.70, -.55, 1.18), (.70, .55, 1.26), (-.70, .55, 1.26)]
+    if ajar:                                    # the lid propped open ~20 deg about its back hinge (y .55, z 1.12)
+        ph = math.radians(-20.0)
+
+        def hinge(q):
+            dy, dz = q[1] - .55, q[2] - 1.12
+            return (q[0], .55 + dy * math.cos(ph) - dz * math.sin(ph), 1.12 + dy * math.sin(ph) + dz * math.cos(ph))
+        lb, lt = [hinge(q) for q in lb], [hinge(q) for q in lt]
+    p.hull(lb, lt, D(side=sw("lid_grey"), top=sw(swn)))
+    seg = 8 if lod == 0 else 5
+    for x in (-.60, .60):
+        p.cylx(.40, .11, x - .04, x + .04, .11, seg, sw("rubber"))
+    if lod == 0:
+        p.box((0, .58, 1.2), (.45, .025, .025), sw("steel_dark"))
+    p.cbox((0, 0, 0.7), (0.70, 0.56, 0.7))
+
+
+def semi_ug(p, lod, colour):
+    cell = {"yellow": "flap_yellow", "blue": "flap_blue", "green": "flap_green"}[colour]
+    segs = 12 if lod == 0 else 8
+    p.cyl(0, 0, -0.3, 0.95, 0.62, segs, D(side=cl("drum_ribbed"), top=sw("dark")), rot=math.pi / segs)
+    p.cyl(0, 0, 0.95, 1.12, 0.62, segs, sw({"yellow": "bin_yellow", "blue": "bin_blue", "green": "bin_green"}[colour]), r1=0.45,
+          caps=False, rot=math.pi / segs)
+    p.cyl(0, 0, 1.12, 1.18, 0.46, segs, sw("steel_dark"), rot=math.pi / segs)
+    p.quad([(-.21, -.545, .965), (.21, -.545, .965), (.17, -.40, 1.105), (-.17, -.40, 1.105)], cl(cell))
+    p.quad([(-.15, -.606, .42), (.15, -.606, .42), (.15, -.606, .78), (-.15, -.606, .78)], cl(cell))
+    p.cbox((0, 0, 0.6), (0.62, 0.62, 0.6))
+
+
+def litter_aggregate(p, lod):
+    s = 10 if lod == 0 else 6
+    p.cyl(0, 0, -0.12, 0.85, 0.27, s, D(side=cl("aggregate"), top=sw("concrete")))
+    p.cyl(0, 0, 0.84, 0.86, 0.21, s, sw("dark"))
+    p.cyl(0, 0, 0.78, 0.84, 0.29, s, D(side=cl("concrete_weathered"), top=sw("concrete")))
+    p.cbox((0, 0, 0.4), (0.29, 0.29, 0.5))
+
+
+def litter_black(p, lod):
+    s = 8 if lod == 0 else 5
+    p.cyl(0, 0, -0.10, 0.06, 0.26, s, sw("black9004"))
+    p.cyl(0, 0, 0.06, 0.78, 0.20, s, sw("dark"), caps=False)
+    p.cyl(0, 0, 0.78, 0.86, 0.27, s, D(side=sw("black9004"), top=sw("dark")))
+    n = 8 if lod == 0 else 4
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        p.box((0.235 * math.cos(a), 0.235 * math.sin(a), 0.42), (0.02, 0.012, 0.36), cl("black_wear"), rotz=a + math.pi / 2,
+              skip=("-z", "+z", "+y") if lod else ("-z",))
+    p.cbox((0, 0, 0.4), (0.27, 0.27, 0.5))
+
+
+def salt_box(p, lod, colour):
+    body, lidc = {"yellow": ("salt_body_y", "salt_lid"), "green": ("salt_body_g", "salt_lid_g"),
+                  "grey": ("salt_body_d", "salt_lid_d")}[colour]
+    p.box((0, 0, -0.03), (0.42, 0.28, 0.07), sw("dark"))
+    p.box((0, 0, 0.27), (0.45, 0.30, 0.23), cl(body))
+    p.hull([(-.47, -.32, .50), (.47, -.32, .50), (.47, .32, .50), (-.47, .32, .50)],
+           [(-.47, -.32, .58), (.47, -.32, .58), (.47, .32, .72), (-.47, .32, .72)], D(side=cl(body), top=cl(lidc)))
+    p.cbox((0, 0, 0.35), (0.47, 0.32, 0.37))
+
+
+def shelter(p, lod, ad="ad_poster"):
+    blk = sw("black9004")
+    for x in (-1.75, 1.75):
+        for y in (-0.62, 0.62):
+            p.box((x, y, 1.2), (0.04, 0.04, 1.3), blk, skip=("-z",))
+    p.hull([(-1.9, -.8, 2.50), (1.9, -.8, 2.50), (1.9, .8, 2.54), (-1.9, .8, 2.54)],
+           [(-1.9, -.8, 2.57), (1.9, -.8, 2.57), (1.9, .8, 2.61), (-1.9, .8, 2.61)], D(side=blk, top=sw("steel_dark")))
+    for z in (0.25, 2.44):
+        p.box((0, 0.62, z), (1.75, 0.03, 0.04), blk)
+    # back glass (left, right of the ad box) and the two end panes
+    for x0, x1 in ((-1.72, -0.55), (0.55, 1.72)):
+        p.quad([(x0, .62, .29), (x1, .62, .29), (x1, .62, 2.40), (x0, .62, 2.40)], sw("white"), mat=1, both=True)
+    for x in (-1.75, 1.75):
+        p.quad([(x, -.58, .29), (x, .58, .29), (x, .58, 2.40), (x, -.58, 2.40)], sw("white"), mat=1, both=True)
+    p.box((0, 0.62, 1.35), (0.55, 0.07, 0.95), D(side=blk, front=cl(ad), back=cl(ad)))
+    p.box((-0.95, 0.36, 0.48), (0.85, 0.20, 0.03), D(side=cl("timber_old"), top=cl("timber_new")))
+    for x in (-1.6, -0.3):
+        p.box((x, 0.36, 0.23), (0.03, 0.18, 0.23), blk, skip=("-z",))
+    if lod == 0:
+        p.box((-0.95, 0.54, 0.80), (0.85, 0.02, 0.13), cl("timber_new"))
+    for pt in ((-1.75, -0.62), (1.75, -0.62), (-1.75, 0.62), (1.75, 0.62)):
+        p.cbox((pt[0], pt[1], 1.2), (0.05, 0.05, 1.3))
+    p.cbox((0, 0.62, 1.2), (1.75, 0.05, 1.2))
+    p.cbox((0, 0, 2.55), (1.9, 0.8, 0.06))
+    p.cbox((-0.95, 0.36, 0.3), (0.85, 0.2, 0.3))
+
+
+def totem(p, lod):
+    s = 8 if lod == 0 else 5
+    p.cyl(0, 0, -0.12, 0.08, 0.23, s, sw("concrete"))
+    p.cyl(0, 0, 0.0, 2.65, 0.04, s, cl("totem_pole"))
+    p.box((0, 0, 2.42), (0.28, 0.018, 0.30), D(side=sw("steel_dark"), front=cl("totem_header"), back=cl("totem_header")))
+    p.cbox((0, 0, 1.3), (0.07, 0.07, 1.3))
+
+
+def cabinet(p, lod, front="cabinet_front"):
+    p.box((0, 0, 0.0), (0.50, 0.28, 0.15), D(side=cl("concrete_weathered"), top=sw("concrete")))
+    p.box((0, 0, 0.77), (0.45, 0.24, 0.62), D(side=cl("cabinet_side"), front=cl(front), top=sw("galv")))
+    p.box((0, 0, 1.41), (0.47, 0.26, 0.025), sw("steel_dark"))
+    p.cbox((0, 0, 0.7), (0.5, 0.28, 0.85))
+
+
+def locker(p, lod, brand):
+    cell = {"orange": "locker_a", "yellow": "locker_b", "red": "locker_c"}[brand]
+    p.box((0, 0, -0.01), (1.22, 0.29, 0.07), sw("dark"))
+    xs = [(-1.21, 1.21)]
+    x = -1.21
+    for w, c in ((0.62, "locker_screen"), (0.60, cell), (0.60, cell), (0.60, cell)):
+        p.box((x + w / 2, 0, 1.05), (w / 2 - 0.004, 0.275, 0.98),
+              D(side=cl("locker_side"), front=cl(c), top=sw("galv")))
+        x += w
+    p.cbox((0, 0, 1.05), (1.21, 0.28, 1.0))
+
+
+def hemisphere(p, lod):
+    s, r = (8, 3) if lod == 0 else (6, 2)
+    p.cyl(0, 0, -0.14, 0.0, 0.25, s, sw("concrete_dark"), caps=False)
+    p.hemi(0, 0, 0.0, 0.25, s, r, sw("concrete"))
+    p.cbox((0, 0, 0.12), (0.25, 0.25, 0.26))
+
+
+def bollard(p, lod):
+    s = 8 if lod == 0 else 5
+    p.cyl(0, 0, -0.20, 0.90, 0.05, s, sw("black9004"))
+    p.cyl(0, 0, 0.62, 0.74, 0.052, s, sw("reflect"), caps=False)
+    p.cbox((0, 0, 0.35), (0.06, 0.06, 0.55))
+
+
+def delineator(p, lod, kind):
+    cell = "band_rw" if kind == "rw" else "band_yb"
+    p.cyl(0, 0, -0.03, 0.02, 0.10, 6, sw("rubber"))
+    p.cyl(0, 0, 0.02, 0.78, 0.02, 6, cl(cell), caps=False)
+    p.collide = False
+
+
+def bench_soviet(p, lod):
+    for x in (-0.70, 0.70):
+        p.box((x, 0, 0.17), (0.07, 0.22, 0.27), D(side=cl("bench_concrete"), top=sw("concrete")))
+        p.box((x, 0.25, 0.58), (0.05, 0.03, 0.26), cl("bench_concrete"))
+    for y in (-0.19, 0.0, 0.19):
+        p.box((0, y, 0.45), (0.95, 0.075, 0.02), D(side=cl("timber_old"), top=cl("timber_new")))
+    for z in (0.62, 0.80):
+        p.box((0, 0.29, z), (0.95, 0.015, 0.07), cl("timber_old"))
+    p.cbox((0, 0, 0.4), (0.95, 0.25, 0.4))
+
+
+def bench_modern(p, lod):
+    blk = sw("black9004")
+    for x in (-0.82, 0.82):
+        p.box((x, 0, 0.03), (0.025, 0.25, 0.025), blk, skip=("-y", "+y"))
+        p.box((x, -0.20, 0.24), (0.02, 0.02, 0.21), blk, skip=("-z",))
+        p.box((x, 0.20, 0.44), (0.02, 0.02, 0.41), blk, skip=("-z",))
+        p.box((x, 0.0, 0.46), (0.02, 0.24, 0.02), blk)
+    for y in (-0.17, 0.0, 0.17):
+        p.box((0, y, 0.485), (0.95, 0.065, 0.015), D(side=cl("timber_new"), top=cl("timber_new")))
+    for z in (0.68, 0.82):
+        p.box((0, 0.225, z), (0.95, 0.01, 0.055), cl("timber_new"))
+    p.cbox((0, 0, 0.4), (0.95, 0.25, 0.4))
+
+
+def scooter(p, lod, colour, tipped=False):
+    swn = {"lime": "lime", "green": "scoot_green", "black": "scoot_black"}[colour]
+    blk = sw("scoot_black")
+    L = 0.48                                    # half the deck's length: ~1.05 m over the wheels
+    p.box((0, 0, 0.12), (0.08, L, 0.02), D(side=blk, top=cl("scooter_deck")))
+    p.hull([(-.02, -L + .02, .12), (.02, -L + .02, .12), (.02, -L + .06, .12), (-.02, -L + .06, .12)],
+           [(-.02, -L + .09, 1.0), (.02, -L + .09, 1.0), (.02, -L + .13, 1.0), (-.02, -L + .13, 1.0)], sw(swn))
+    p.box((0, -L + .11, 1.03), (0.20, 0.02, 0.02), blk)
+    s = 6 if lod == 0 else 4
+    p.cylx(-L - 0.01, 0.09, -0.02, 0.02, 0.09, s, sw("rubber"))
+    p.cylx(L - 0.01, 0.09, -0.02, 0.02, 0.09, s, sw("rubber"))
+    p.box((0, L - 0.01, 0.21), (0.05, 0.09, 0.02), sw(swn))
+    p.collide = False
+    if tipped:
+        p.rot("y", 84.0)
+
+
+def cone(p, lod, tipped=False):
+    s = 8 if lod == 0 else 5
+    p.box((0, 0, 0.015), (0.18, 0.18, 0.015), sw("rubber"))
+    p.cyl(0, 0, 0.03, 0.70, 0.14, s, cl("band_rw"), r1=0.035, caps=False)
+    p.collide = False
+    if tipped:
+        p.rot("x", 82.0)
+
+
+def barrier(p, lod):
+    p.hull([(-.62, -.21, 0.0), (.62, -.21, 0.0), (.62, .21, 0.0), (-.62, .21, 0.0)],
+           [(-.58, -.14, 0.80), (.58, -.14, 0.80), (.58, .14, 0.80), (-.58, .14, 0.80)],
+           D(side=cl("band_rw"), top=sw("red"), bottom=sw("red")))
+    p.cbox((0, 0, 0.4), (0.62, 0.21, 0.4))
+
+
+def guardrail(p, lod, kind):
+    cell = "galv_brushed" if kind == "galv" else "black_wear"
+    c = cl(cell)
+    for x in (-0.95, 0.0, 0.95):
+        p.box((x, 0, 0.45), (0.03, 0.03, 0.55), c, skip=("-z",))
+    for z in (0.92, 0.55):
+        p.box((0, 0, z), (1.0, 0.015, 0.03), c, skip=("-x", "+x"))
+    for x in (-0.47, 0.47):
+        p.box((x, 0, 0.73), (0.012, 0.012, 0.19), c, skip=("-z", "+z"))
+    p.cbox((0, 0, 0.45), (1.0, 0.04, 0.55))
+
+
+# name: (function, kwargs)
+PROPS = {}
+for _c in ("yellow", "blue", "green", "grey"):
+    PROPS[f"eurobin_{_c}"] = (eurobin, {"colour": _c})
+for _c in ("yellow", "blue", "green"):
+    PROPS[f"semi_ug_{_c}"] = (semi_ug, {"colour": _c})
+PROPS["litter_aggregate"] = (litter_aggregate, {})
+PROPS["litter_black"] = (litter_black, {})
+for _c in ("yellow", "green", "grey"):
+    PROPS[f"salt_{_c}"] = (salt_box, {"colour": _c})
+PROPS["shelter"] = (shelter, {})
+for _s, _a in (("b", "ad_poster_b"), ("c", "ad_poster_c"), ("d", "ad_poster_d")):
+    PROPS[f"shelter_{_s}"] = (shelter, {"ad": _a})
+PROPS["totem"] = (totem, {})
+PROPS["cabinet"] = (cabinet, {})
+PROPS["cabinet_b"] = (cabinet, {"front": "cabinet_front_b"})
+PROPS["cabinet_c"] = (cabinet, {"front": "cabinet_front_c"})
+for _c in ("orange", "yellow", "red"):
+    PROPS[f"locker_{_c}"] = (locker, {"brand": _c})
+PROPS["hemisphere"] = (hemisphere, {})
+PROPS["bollard"] = (bollard, {})
+PROPS["delineator_rw"] = (delineator, {"kind": "rw"})
+PROPS["delineator_yb"] = (delineator, {"kind": "yb"})
+PROPS["bench_soviet"] = (bench_soviet, {})
+PROPS["bench_modern"] = (bench_modern, {})
+for _c in ("lime", "green", "black"):
+    PROPS[f"scooter_{_c}"] = (scooter, {"colour": _c})
+    PROPS[f"scooter_{_c}_tipped"] = (scooter, {"colour": _c, "tipped": True})
+for _c in ("yellow", "blue", "green", "grey"):
+    PROPS[f"eurobin_{_c}_ajar"] = (eurobin, {"colour": _c, "ajar": True})
+PROPS["cone"] = (cone, {})
+PROPS["cone_tipped"] = (cone, {"tipped": True})
+PROPS["barrier"] = (barrier, {})
+PROPS["guardrail_galv"] = (guardrail, {"kind": "galv"})
+PROPS["guardrail_black"] = (guardrail, {"kind": "black"})
+NOT_PLACED = {"guardrail_galv", "guardrail_black"}      # modelled only: Pass 2 owns the median railings
+
+
+# ================= output ======================================================================================
+def make(name, lod):
+    fn, kw = PROPS[name]
+    p = P(name)
+    fn(p, lod, **kw)
+    bm = p.finish()
+    return p, bm
+
+
+def to_rr(bm):
+    m = rr.Mesh(4)
+    uvl = bm.loops.layers.uv.active
+    for f in bm.faces:
+        k = len(m.p)
+        for lp in f.loops:
+            m.p.append(tuple(lp.vert.co))
+            m.n.append(tuple(f.normal))
+            m.uv.append(tuple(lp[uvl].uv))
+        m.tri.setdefault(GLASS if f.material_index == 1 else TRIM, []).append((k, k + 1, k + 2))
+    return m
+
+
+def bbox(bm):
+    xs = [v.co for v in bm.verts]
+    lo = [min(c[i] for c in xs) for i in range(3)]
+    hi = [max(c[i] for c in xs) for i in range(3)]
+    return lo, hi
+
+
+def write_materials(out):
+    pid = lambda n: str(uuid.uuid5(uuid.NAMESPACE_URL, "beamng-earth/" + n))
+    t = lambda f: f"{TEX_DIR}/{f}"
+    mats = {
+        TRIM: {"name": TRIM, "mapTo": TRIM, "class": "Material", "version": 1.5, "persistentId": pid(TRIM),
+               "Stages": [{"baseColorMap": t("lt_props_albedo.png"), "normalMap": t("lt_props_normal.png"),
+                           "roughnessMap": t("lt_props_roughness.png"), "metallicMap": t("lt_props_metallic.png"),
+                           "baseColorFactor": [1, 1, 1, 1], "roughnessFactor": 1.0, "metallicFactor": 1.0,
+                           "useAnisotropic": True}, {}, {}, {}]},
+        GLASS: {"name": GLASS, "mapTo": GLASS, "class": "Material", "version": 1.5, "persistentId": pid(GLASS),
+                "translucent": True, "doubleSided": True,
+                "Stages": [{"baseColorFactor": [0.55, 0.70, 0.76, 1.0], "opacityFactor": 0.22, "roughnessFactor": 0.06,
+                            "metallicFactor": 0.0}, {}, {}, {}]},
+    }
+    with open(os.path.join(out, "main.materials.json"), "w", encoding="utf-8") as fh:
+        json.dump(mats, fh, indent=2)
+
+
+# ================= previews ====================================================================================
+def setup_scene(albedo_png):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sc.render.resolution_x = sc.render.resolution_y = 640
+    sc.display.shading.light = "STUDIO"
+    sc.display.shading.color_type = "TEXTURE"
+    sc.display.shading.show_object_outline = False
+    sc.display.shading.show_shadows = False
+    sc.display.render_aa = "8"
+    sc.render.film_transparent = False
+    sc.view_settings.view_transform = "Standard"
+    w = bpy.data.worlds.new("w")
+    w.use_nodes = False
+    w.color = (0.80, 0.82, 0.85)
+    sc.world = w
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cam.data.type = "ORTHO"
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    img = bpy.data.images.load(albedo_png)
+    img.colorspace_settings.name = "sRGB"
+    mats = []
+    for nm in (TRIM, GLASS):
+        m = bpy.data.materials.new(nm)
+        m.use_nodes = True
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        if nm == TRIM:
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.image = img
+            tex.interpolation = "Linear"
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+            nt.nodes.active = tex
+        else:
+            gi = bpy.data.images.new("glass_prev", 4, 4, alpha=True)
+            gi.pixels = [0.55, 0.75, 0.85, 0.35] * 16
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.image = gi
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+            nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+            nt.nodes.active = tex
+            m.diffuse_color = (0.55, 0.75, 0.85, 0.35)
+            try:
+                m.surface_render_method = "BLENDED"
+            except Exception:
+                pass
+        mats.append(m)
+    # ground
+    gm = bpy.data.meshes.new("ground")
+    gb = bmesh.new()
+    bmesh.ops.create_grid(gb, x_segments=1, y_segments=1, size=6.0)
+    gb.to_mesh(gm)
+    gb.free()
+    g = bpy.data.objects.new("ground", gm)
+    gmat = bpy.data.materials.new("groundm")
+    gmat.diffuse_color = (0.55, 0.55, 0.52, 1)
+    gm.materials.append(gmat)
+    g.location.z = -0.002
+    sc.collection.objects.link(g)
+    return sc, cam, mats
+
+
+VIEWS = {"front": (0, -1, 0, False), "side": (1, 0, 0, False), "top": (0, 0, 1, True), "iso_3_4": (0.62, -0.72, 0.55, False)}
+
+
+def render_views(sc, cam, mats, name, bm, outdir):
+    from PIL import Image, ImageDraw
+    me = bpy.data.meshes.new(name)
+    bm2 = bm.copy()
+    bm2.to_mesh(me)
+    bm2.free()
+    for m in mats:
+        me.materials.append(m)
+    me.polygons.foreach_set("use_smooth", [False] * len(me.polygons))
+    ob = bpy.data.objects.new(name, me)
+    sc.collection.objects.link(ob)
+    lo, hi = bbox(bm)
+    ctr = Vector([(lo[i] + hi[i]) / 2 for i in range(3)])
+    size = max(hi[i] - lo[i] for i in range(3))
+    # a sunk base shows under the ground plane: the ground is at -0.002
+    os.makedirs(outdir, exist_ok=True)
+    paths = []
+    for vn, (dx, dy, dz, up) in VIEWS.items():
+        d = Vector((dx, dy, dz)).normalized()
+        cam.location = ctr + d * 20
+        look = ctr - cam.location
+        cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
+        cam.data.ortho_scale = max(size * 1.35, 0.8) * (1.15 if vn == "iso_3_4" else 1.0)
+        cam.data.clip_end = 100
+        p = os.path.join(outdir, vn + ".png")
+        sc.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        im = Image.open(p).convert("RGB")
+        dr = ImageDraw.Draw(im)
+        dims = f"{hi[0]-lo[0]:.2f} x {hi[1]-lo[1]:.2f} x {hi[2]:.2f} m (above ground)" if vn == "iso_3_4" else ""
+        dr.rectangle([0, 0, 640, 22], fill=(20, 20, 20))
+        dr.text((6, 5), f"{name}  {vn}  {dims}", fill=(255, 255, 0))
+        im.save(p)
+        paths.append(p)
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return paths
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--shapes", required=True)
+    ap.add_argument("--previews", required=True)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--no-previews", action="store_true")
+    a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
+    os.makedirs(a.shapes, exist_ok=True)
+    T.build(a.shapes)
+    write_materials(a.shapes)
+    names = [n for n in PROPS if not a.only or n in a.only.split(",")]
+    sc = cam = mats = None
+    if not a.no_previews:
+        sc, cam, mats = setup_scene(os.path.join(a.shapes, "lt_props_albedo.png"))
+    manifest = {}
+    for n in names:
+        p0, bm0 = make(n, 0)
+        p1, bm1 = make(n, 1)
+        m0, m1 = to_rr(bm0), to_rr(bm1)
+        col = p0.col if p0.collide else rr.Mesh(4)
+        dae = os.path.join(a.shapes, f"bne_ltp_{n}.dae")
+        rr.write_dae(dae, f"bne_ltp_{n}", [(LOD_PX[0], m0), (LOD_PX[1], m1)], col)
+        lo, hi = bbox(bm0)
+        tris0 = sum(len(v) for v in m0.tri.values())
+        manifest[n] = {"file": f"bne_ltp_{n}.dae", "tris_lod0": tris0, "tris_lod1": sum(len(v) for v in m1.tri.values()),
+                       "collision": bool(p0.collide), "collision_boxes": len(col.tri.get(TRIM, [])) // 12,
+                       "bbox_min": [round(v, 3) for v in lo], "bbox_max": [round(v, 3) for v in hi],
+                       "height_m": round(hi[2], 3), "glass_tris": len(m0.tri.get(GLASS, [])),
+                       "placed": n not in NOT_PLACED}
+        if sc is not None:
+            render_views(sc, cam, mats, n, bm0, os.path.join(a.previews, n))
+        print(f"{n:20s} tris {tris0:4d}/{manifest[n]['tris_lod1']:4d}  h {hi[2]:.2f}  col {manifest[n]['collision_boxes']}")
+    with open(os.path.join(a.shapes, "props_manifest.json"), "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=1)
+
+
+if __name__ == "__main__":
+    main()

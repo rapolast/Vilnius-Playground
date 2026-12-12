@@ -15,19 +15,37 @@ M.BASE_VFS = '/levels/beamng_earth/art/shapes/vilnius_lod2'
 
 -- Loading radii (m, distance from the camera to the chunk's square). The manifest can override them with
 -- "load_radius_m", "ahead_s", "ahead_max_m" and "ahead_radius_m".
-M.LOAD_RADIUS_M = 2000       -- always loaded around the camera (1200 before 2026-12-08: ~3x the chunks now)
+M.LOAD_RADIUS_M = 1300       -- always loaded around the camera (1200 before 2026-12-08, 2000 until 2026-12-09: the
+                             -- LOD research found ~64 chunks at 2000 m, ~30 at 1300 m; the skyline shows the tall ones beyond)
 M.UNLOAD_EXTRA_M = 300       -- hysteresis: a loaded chunk goes only this far past the radius
-M.AHEAD_S = 10               -- look-ahead: where the vehicle will be in this many seconds ...
-M.AHEAD_MAX_M = 1200         -- ... capped at this far ahead
+M.AHEAD_S = 40               -- look-ahead: where the vehicle will be in this many seconds ...
+M.AHEAD_MAX_M = 2600         -- ... capped at this far ahead (2026-12-09: 10 s / 1200 m stayed inside the 2000 m
+                             -- radius at any speed, so it never loaded anything early; now ~2 km ahead at 186 km/h)
 M.AHEAD_MIN_M = 250          -- a slow / parked car still looks this far along its heading
 M.AHEAD_RADIUS_M = 500       -- chunks within this of the look-ahead corridor are loaded too
-M.CHECK_S = 0.25             -- how often the wanted set is recomputed
+M.CHECK_S = 0.1              -- how often the wanted set is recomputed (one spawn per check: 0.25 s / 3 before)
+-- Behind a moving car (over BEHIND_MIN_SPEED m/s) chunks are kept only within BEHIND_RADIUS_M (RAM on a 16 GB PC):
+-- the full radius stays in front and to the sides. Manifest: "behind_radius_m" (0 = off).
+M.BEHIND_RADIUS_M = 1200
+M.BEHIND_MIN_SPEED = 8
+M.BEHIND_COS = -0.35         -- "behind": the chunk's direction from the car makes > ~110 deg with its heading
+-- The far-tile streaming budget (ms a frame, the governor's target, 1-4; the mod's default 2) set once when Vilnius
+-- loads. Manifest: "far_budget_ms" (0 = leave the game's own).
+M.FAR_BUDGET_MS = 3.0
+M.SLOW_SPAWN_MS = 40         -- a chunk spawn slower than this is logged (the first SLOW_LOG_MAX)
+M.SLOW_LOG_MAX = 20
 -- The far skyline (scripts/vilnius_skyline.py: tall buildings and buildings on high ground, one light shape per 500 m
 -- cell): shown from the load radius out to SKY_FAR_M, only where no full chunk over that cell is loaded. The chunk
 -- manifest can override with "skyline_min_m" (default: the load radius) and "skyline_far_m".
 M.SKY_FAR_M = 6000
 M.SKY_HYST_M = 300
-M.MAX_SPAWNS_PER_CHECK = 3   -- spawn the nearest few per check so a fast car never hitches on a burst
+M.MAX_SPAWNS_PER_CHECK = 1   -- one TSStatic (shape + 2 atlases) a check: three in one frame were a 100+ ms spike
+-- Frame-aware spawning (2026-12-09): no chunk is spawned in a frame that is already a spike (over SPIKE_FACTOR times the
+-- smoothed frame time and over SPIKE_MIN_S), unless the nearest wanted chunk is within SPIKE_NEAR_M (needed now).
+-- Manifest: "spike_factor" (0 = off). The skyline waits the same way.
+M.SPIKE_FACTOR = 1.8
+M.SPIKE_MIN_S = 0.033
+M.SPIKE_NEAR_M = 600
 
 local loadedMats = false
 local chunks = nil           -- manifest chunks: { file, zone, x0, y0, x1, y1 } (local m from the origin)
@@ -40,6 +58,15 @@ local lastAnchorKey = nil
 local streamMode = false
 local sinceCheck = 0
 local cfg = {}
+local slowLogged = 0
+local budgetSet = false
+local avgDt = nil            -- smoothed frame time (s), for the frame-aware spawning
+-- Hand-built landmark models (scripts/vilnius_landmark_models.py, 2026-12-10: Baltasis tiltas): landmarks_manifest.json
+-- beside the chunks lists .cdae shapes in the chunks' grid frame. Placed like a chunk, in every mode (static, hybrid,
+-- stream), within the manifest's load_radius_m; 'collide' ones use their Colmesh objects (collisionType
+-- 'Collision Mesh') and ask the roads' next collision rebuild for them.
+M.LM_RADIUS_M = 1500
+local lm = { list = nil, loaded = {} }
 
 -- Hand-built landmark models (scripts/vilnius_landmark_models.py, 2026-12-10: Baltasis tiltas): landmarks_manifest.json
 -- beside the chunks lists .cdae shapes in the chunks' grid frame. Placed like a chunk, in every mode (static, hybrid,
@@ -106,6 +133,11 @@ local function loadManifest()
     aheadMax = num(man.ahead_max_m, M.AHEAD_MAX_M),
     aheadR = num(man.ahead_radius_m, M.AHEAD_RADIUS_M),
   }
+  cfg.behindR = num(man.behind_radius_m, M.BEHIND_RADIUS_M)
+  cfg.maxSpawns = math.max(1, math.floor(num(man.max_spawns_per_check, M.MAX_SPAWNS_PER_CHECK)))
+  cfg.checkS = num(man.check_s, M.CHECK_S)
+  cfg.farBudget = num(man.far_budget_ms, M.FAR_BUDGET_MS)
+  cfg.spikeFactor = num(man.spike_factor, M.SPIKE_FACTOR)
   cfg.skyMin = num(man.skyline_min_m, cfg.radius)
   cfg.skyFar = num(man.skyline_far_m, M.SKY_FAR_M)
   if streamMode then return end
@@ -194,6 +226,7 @@ end
 
 local function spawnChunk(i)
   local c = chunks[i]
+  local t0 = os.clockhp and os.clockhp() or os.clock()
   local o = createObject('TSStatic')
   o:setField('shapeName', 0, c.file)
   o:setField('collisionType', 0, 'None')
@@ -206,6 +239,11 @@ local function spawnChunk(i)
   o:registerObject('')
   getGroup(c.zone):addObject(o)
   loaded[i] = o:getID()
+  local ms = ((os.clockhp and os.clockhp() or os.clock()) - t0) * 1000
+  if ms > M.SLOW_SPAWN_MS and slowLogged < M.SLOW_LOG_MAX then
+    slowLogged = slowLogged + 1
+    log('W', 'beamngEarth', string.format('vilniuslod2: slow chunk spawn %.0f ms (%s)', ms, tostring(c.file):match('[^/]+$') or '?'))
+  end
 end
 
 local function spawnSky(i)
@@ -232,7 +270,7 @@ local function despawnSky(i)
 end
 
 -- The skyline cells to show: far enough, near enough, and no full chunk over them loaded.
-local function updateSky(x, y)
+local function updateSky(x, y, spike)
   if not sky or #sky == 0 then return end
   local want = {}
   for i, s in ipairs(sky) do
@@ -247,6 +285,7 @@ local function updateSky(x, y)
       want[#want + 1] = { i = i, d = d }
     end
   end
+  if spike then return end
   table.sort(want, function(a, b) return a.d < b.d end)
   for k = 1, math.min(#want, M.MAX_SPAWNS_PER_CHECK) do spawnSky(want[k].i) end
 end
@@ -351,38 +390,69 @@ local function viewer()
         if l > 1e-3 then dirx, diry = d.x / l, d.y / l end
       end
     end
+    local moving = dist >= M.BEHIND_MIN_SPEED * cfg.aheadS
     dist = math.min(cfg.aheadMax, math.max(M.AHEAD_MIN_M, dist))
     ax, ay = vx0 + dirx * dist, vy0 + diry * dist
-    return x, y, vx0, vy0, ax, ay
+    return x, y, vx0, vy0, ax, ay, moving and dirx or nil, moving and diry or nil
   end
   return x, y, x, y, x, y
 end
 
+-- Is chunk c behind a moving car at (vx, vy) heading (hx, hy), farther than the behind radius? (nil heading: no)
+local function farBehind(c, vx, vy, hx, hy)
+  if not hx or not cfg.behindR or cfg.behindR <= 0 then return false end
+  local cx, cy = 0.5 * (c.x0 + c.x1) - vx, 0.5 * (c.y0 + c.y1) - vy
+  local l = math.sqrt(cx * cx + cy * cy)
+  if l < 1 then return false end
+  return (cx * hx + cy * hy) / l < M.BEHIND_COS and boxDist(c, vx, vy) > cfg.behindR
+end
+
 function M.update(dt)
   if not origin or not chunks then return end
-  sinceCheck = sinceCheck + (dt or 0)
-  if sinceCheck < M.CHECK_S then return end
+  local fdt = dt or 0
+  local spike = false
+  if fdt > 0 then
+    local f = cfg.spikeFactor == nil and M.SPIKE_FACTOR or cfg.spikeFactor
+    spike = f > 0 and avgDt ~= nil and fdt > M.SPIKE_MIN_S and fdt > f * avgDt
+    avgDt = avgDt and (avgDt * 0.9 + math.min(fdt, 0.25) * 0.1) or fdt
+  end
+  sinceCheck = sinceCheck + fdt
+  if sinceCheck < (cfg.checkS or M.CHECK_S) then return end
   sinceCheck = 0
-  local x, y, vx, vy, ax, ay = viewer()
+  local x, y, vx, vy, ax, ay, hx, hy = viewer()
   if not x then return end
   updateLandmarks(x, y)
   if streamMode or #chunks == 0 then
-    updateSky(x, y)
+    updateSky(x, y, spike)
     return
   end
   local want = {}
   for i, c in ipairs(chunks) do
     local d = boxDist(c, x, y)
     local da = segDist(c, vx, vy, ax, ay)
-    if d <= cfg.radius or da <= cfg.aheadR then
-      if not loaded[i] then want[#want + 1] = { i = i, d = math.min(d, da) } end
-    elseif loaded[i] and d > cfg.radius + M.UNLOAD_EXTRA_M and da > cfg.aheadR + M.UNLOAD_EXTRA_M then
+    local behind = hx and farBehind(c, vx, vy, hx, hy)
+    if (d <= cfg.radius or da <= cfg.aheadR) and not behind then
+      -- (the corridor ahead first: a chunk on it ranks as if half as far; a chunk behind a moving car last)
+      if not loaded[i] then
+        local key = math.min(d, da <= cfg.aheadR and da * 0.5 or math.huge)
+        if hx and d > 0 then
+          local cx, cy = 0.5 * (c.x0 + c.x1) - vx, 0.5 * (c.y0 + c.y1) - vy
+          if cx * hx + cy * hy < 0 then key = key * 1.5 end
+        end
+        want[#want + 1] = { i = i, d = key }
+      end
+    elseif loaded[i] and ((d > cfg.radius + M.UNLOAD_EXTRA_M and da > cfg.aheadR + M.UNLOAD_EXTRA_M)
+        or (behind and boxDist(c, vx, vy) > cfg.behindR + M.UNLOAD_EXTRA_M)) then
       despawnChunk(i)
     end
   end
   table.sort(want, function(a, b) return a.d < b.d end)
-  for k = 1, math.min(#want, M.MAX_SPAWNS_PER_CHECK) do spawnChunk(want[k].i) end
-  updateSky(x, y)
+  if spike and #want > 0 and want[1].d > M.SPIKE_NEAR_M then
+    updateSky(x, y, true)
+    return
+  end
+  for k = 1, math.min(#want, cfg.maxSpawns or M.MAX_SPAWNS_PER_CHECK) do spawnChunk(want[k].i) end
+  updateSky(x, y, spike)
 end
 
 function M.ensureAnchor(anchorObj)
@@ -428,7 +498,15 @@ function M.ensureAnchor(anchorObj)
     log('I', 'beamngEarth', string.format('vilniuslod2: %d static chunks available, loading within %.0f m + %.0f s ahead',
       #chunks, cfg.radius or M.LOAD_RADIUS_M, cfg.aheadS or M.AHEAD_S))
   end
-  sinceCheck = M.CHECK_S
+  if not budgetSet and (cfg.farBudget or 0) > 0 then
+    budgetSet = true
+    local core = rawget(_G, 'beamngEarth_core')
+    if core and core.setFarBudget then
+      local ok, v = pcall(core.setFarBudget, cfg.farBudget)
+      if ok then log('I', 'beamngEarth', string.format('vilniuslod2: streaming budget %.1f ms/frame', tonumber(v) or 0)) end
+    end
+  end
+  sinceCheck = cfg.checkS or M.CHECK_S
   M.update(0)
 end
 

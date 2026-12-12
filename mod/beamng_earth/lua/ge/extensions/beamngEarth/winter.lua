@@ -282,6 +282,14 @@ end
 
 -- Does the server's rain film reach the grip? weather.lua serverWetGrip: Wet roads on and the real weather shown (no
 -- weather extension: as before).
+-- Vilnius fork: does the server's real snow and ice reach the grip, the readout and the road skins? weather.lua
+-- realWinterShown: the Real weather mode only (a preset or Off wins). No weather extension: as before.
+function M.realWinter()
+  local w = rawget(_G, 'beamngEarth_weather') or package.loaded['beamngEarth/weather']
+  if type(w) ~= 'table' or type(w.realWinterShown) ~= 'function' then return true end
+  return w.realWinterShown() and true or false
+end
+
 function M.serverWet()
   local w = rawget(_G, 'beamngEarth_weather') or package.loaded['beamngEarth/weather']
   if type(w) ~= 'table' or type(w.serverWetGrip) ~= 'function' then return true end
@@ -295,7 +303,7 @@ local function rows()
     return r, r
   end
   local road, deck = nil, nil
-  if state and type(state.roads) == 'table' then
+  if state and type(state.roads) == 'table' and M.realWinter() then
     road = M.stableRow(state.roads, cls)
     deck = type(state.bridges) == 'table' and M.stableRow(state.bridges, cls) or nil
     if not M.serverWet() then road, deck = M.dryFilm(road), M.dryFilm(deck) end
@@ -325,7 +333,7 @@ function M.apply()
   for _, name in ipairs(M.DECK) do
     if setModel(gms, name, dv) then n = n + 1 end
   end
-  local g = (not forced) and state and state.ground or nil
+  local g = (not forced) and state and M.realWinter() and state.ground or nil
   for _, name in ipairs(M.OPEN) do
     local cap = M.TERRAIN_ONLY[name] and M.TERRAIN_DEPTH_MAX or M.MESH_DEPTH_MAX
     if setModel(gms, name, M.groundValues(g, cap)) then n = n + 1 end
@@ -561,7 +569,7 @@ end
 
 local function refreshReadout()
   local road, deck = rows()
-  readoutText = M.composeReadout(road, deck, state and state.ground)
+  readoutText = M.composeReadout(road, deck, state and M.realWinter() and state.ground or nil)
   if (state or forced or shown) and M._aggression then M._aggression(M.AI_MARGINS and M.speedFactor() < 0.9) end
   M.syncVehicles(clock)
 end
@@ -639,6 +647,7 @@ function M.onState(msg)
   -- winter W3 (the server's snowroad.py): the road skins' winter materials, loaded with the first look
   if type(msg.look) == 'table' then
     M._road = M._road or require('beamngEarth/winterroad')
+    if M._road.setSuppressed then pcall(M._road.setSuppressed, not M.realWinter()) end
     local ok, err = pcall(M._road.onState, msg)
     if not ok and log then log('E', 'beamngEarth.winter', 'winterroad: ' .. tostring(err)) end
   end
@@ -707,6 +716,11 @@ function M.update(dt)
     if not forced then hook(false) end
     return
   end
+  -- Vilnius fork: the weather mode decides whether the real winter shows (the road skins' snow, the ground photos')
+  local real = M.realWinter()
+  if M._road and M._road.setSuppressed then pcall(M._road.setSuppressed, not real) end
+  local wl = package.loaded['beamngEarth/winterlook']
+  if wl and wl.followWeather then pcall(wl.followWeather, real, clock) end
   local gms = envModels()
   if gms ~= gmTable or (gms and gms.ASPHALT_OLD and gms.ASPHALT_OLD.cdata) ~= gmProbe then
     -- (a level load reloaded every ground model: our values are gone, the stock ones back)

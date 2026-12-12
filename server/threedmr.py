@@ -2182,6 +2182,67 @@ def gltf_mesh(glb, model_id=None):
 
 
 # --- writing the shape, texture and material --------------------------------------------
+# Textures as DDS (round50_ram_opt, 2026-12-12): a model's PNG went to the game as it is, which decoded it to raw
+# RGBA8 (2048² = 22 MB with mips) and built the mips on its main thread; Vilnius's 7 local models held 189 PNGs (only 50
+# different images: a split model's every section wrote every texture again under its own name) = ~2.3 GB decoded.
+# Now one file per distinct image per model (all sections share it) and that file a DDS with its full mip chain:
+# BC1 (DXT1, plain UNORM like the PNG it replaces, 8:1) where the image is opaque, BC7 UNORM with its alpha (4:1)
+# where it has transparency. BNE_3DMR_DDS=off: PNGs as before (still one per distinct image).
+DDS_ON = os.environ.get("BNE_3DMR_DDS", "on").strip().lower() not in ("off", "0", "false", "no")
+DDS_MAX = 4096          # (a side over this is scaled down; sides not powers of two are scaled up to the next one)
+
+
+def _pow2(n):
+    return 1 << max(2, (int(n) - 1).bit_length())
+
+
+def png_to_dds(png_bytes):
+    """DDS bytes of a PNG: BC1 (plain DXT1) when every pixel is opaque, BC7_UNORM with alpha otherwise, full mips, sides
+    scaled to powers of two (the model's UVs are 0-1 over the image, so a stretch maps the same)."""
+    with Image.open(io.BytesIO(bytes(png_bytes))) as im:
+        im.load()
+        alpha = None
+        if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
+            rgba = im.convert("RGBA")
+            a = np.asarray(rgba)[:, :, 3]
+            if int(a.min()) < 255:
+                alpha = rgba
+        img = alpha if alpha is not None else im.convert("RGB")
+        w, h = img.size
+        pw, ph = min(_pow2(w), DDS_MAX), min(_pow2(h), DDS_MAX)
+        if (pw, ph) != (w, h):
+            img = img.resize((pw, ph), Image.LANCZOS)
+        arr = np.ascontiguousarray(np.asarray(img, np.uint8))
+    if alpha is None:
+        import imagery
+        return imagery.encode_dds(arr, srgb=False)
+    import bc7
+    chain = bc7.mips(arr)
+    return bc7.header(pw, ph, len(chain), dxgi=bc7.DXGI_BC7_UNORM) + b"".join(bc7.encode(m) for m in chain)
+
+
+_DDS_MEMO = {}          # sha256(png) -> dds bytes, this process (a model baked again on the next tile: no re-encode)
+_DDS_MEMO_MAX = 64
+
+
+def _tex_payload(png_bytes):
+    """(extension, bytes) a texture is written as: (".dds", DDS) when DDS_ON and it converts, else (".png", the PNG)."""
+    if not DDS_ON:
+        return ".png", png_bytes
+    key = hashlib.sha256(png_bytes).digest()
+    got = _DDS_MEMO.get(key)
+    if got is None:
+        try:
+            got = png_to_dds(png_bytes)
+        except Exception as e:      # (never lose the model over its texture: the PNG as before)
+            log.info("3dmr: texture kept as PNG (%s: %s)", type(e).__name__, e)
+            return ".png", png_bytes
+        if len(_DDS_MEMO) >= _DDS_MEMO_MAX:
+            _DDS_MEMO.pop(next(iter(_DDS_MEMO)))
+        _DDS_MEMO[key] = got
+    return ".dds", got
+
+
 def _write_texture(out_dir, name, png_bytes):
     path = os.path.join(out_dir, name)
     tmp = staging.tmp_for(path)
@@ -2305,6 +2366,7 @@ def _write_section(
     alpha_cutoff,
     force_multi=False,
     tex_cache_dir=None,
+    tex_written=None,
 ):
     """One section's worth of write_model's own write: threedmr_<name_id>.cdae (+ its texture(s)), named
     exactly as write_model always has for an unsplit model (force_multi False, name_id the model_id itself -
@@ -2316,8 +2378,12 @@ def _write_section(
     tex_cache_dir: write_model's own (write_model's docstring) - when given, textures are written into
     _persistent_png_dir(tex_cache_dir) (write_persistent_png) instead of out_dir, under the same names as
     always; the .cdae always goes into out_dir either way (it is re-created by the revisit cache on a later
-    visit, unlike a texture)."""
+    visit, unlike a texture).
+
+    tex_written: {sha256(png): texture file name} shared by all sections of one model (write_model): a texture an
+    earlier section wrote is pointed at, not written again under this section's name (round50_ram_opt)."""
     shape_name = f"threedmr_{name_id}.cdae"
+    written = tex_written if tex_written is not None else {}
 
     def write_tex(tex_name, png):
         if tex_cache_dir is not None:
@@ -2340,8 +2406,13 @@ def _write_section(
         )
         result = {"shape": shape_name, "texture": None, "material": material}
         if png_bytes:
-            tex_name = f"threedmr_{name_id}.png"
-            write_tex(tex_name, png_bytes)
+            digest = hashlib.sha256(png_bytes).hexdigest()
+            tex_name = written.get(digest)
+            if tex_name is None:
+                ext, data = _tex_payload(png_bytes)
+                tex_name = f"threedmr_{name_id}{ext}"
+                write_tex(tex_name, data)
+                written[digest] = tex_name
             result["texture"] = tex_name
         result["has_alpha"] = (
             has_alpha
@@ -2365,7 +2436,7 @@ def _write_section(
         close=False,                # (a placed 3dmr model, as made)
     )
     textures = [None] * len(pngs)
-    written = {}  # sha256(png bytes) -> tex_name already written: several slots sharing the same source
+    # written: sha256(png bytes) -> tex_name already written: several slots sharing the same source
     # image (observed on 3dmr.eu id 10: 234 materials, several byte-identical) write one
     # file and point at it, instead of one file per slot regardless of content
     for i, png in enumerate(pngs):
@@ -2373,8 +2444,9 @@ def _write_section(
             digest = hashlib.sha256(png).hexdigest()
             tex_name = written.get(digest)
             if tex_name is None:
-                tex_name = f"threedmr_{name_id}_{i}.png"
-                write_tex(tex_name, png)
+                ext, data = _tex_payload(png)
+                tex_name = f"threedmr_{name_id}_{i}{ext}"
+                write_tex(tex_name, data)
                 written[digest] = tex_name
             textures[i] = tex_name
     has_alphas = (
@@ -2515,6 +2587,7 @@ def write_model(
     if tilt is not None:    # (a model bridge leaned onto its ground roads: bridge_tilt, in the centred frame)
         P[:, 2] += tilt_dz(tilt, P[:, :2] - np.asarray(offset_xy, np.float64))
 
+    tex_written = {}    # (one texture file per distinct image for every section of this model: round50_ram_opt)
     if len(P) <= SPLIT_VERTEX_TRIGGER:
         result = _write_section(
             out_dir,
@@ -2555,6 +2628,7 @@ def write_model(
             alpha_cutoff,
             force_multi=(k > 0),
             tex_cache_dir=tex_cache_dir,
+            tex_written=tex_written,
         )
         for k, sec in enumerate(sections)
     ]

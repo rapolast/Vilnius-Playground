@@ -142,14 +142,28 @@ echo one step at a time (no extra RAM), resumed after restarts, and kept (pinned
 echo.
 "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" plan
 echo.
+echo   [H] Headless FAST: queue if needed, then build it all now with the game CLOSED (every core, resumable)
 echo   [Q] Queue it (stop the server first)   [S] Show progress   [R] Remove it   [B] Back
 set "WCH="
 set /p "WCH=Choice: "
 if /i "%WCH%"=="Q" "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" queue
 if /i "%WCH%"=="S" "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" status
 if /i "%WCH%"=="R" "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" remove
+if /i "%WCH%"=="H" goto city_areas_fast
 echo.
 pause
+goto menu
+
+:city_areas_fast
+echo.
+echo Headless FAST whole-city pre-cache. Close BeamNG first. Uses most CPU cores and RAM (16 GB: ~4-6 builders).
+echo Press Ctrl+C ONCE to stop (never close the window with X). Run again to resume; built tiles are kept.
+echo The server quits by itself when every area is complete. Needs internet.
+echo.
+"%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" queue --if-missing
+set "VILNIUS_PRECACHE_FAST=1"
+call "%ROOT%\run_vilnius.bat"
+set "VILNIUS_PRECACHE_FAST="
 goto menu
 
 :prewarm_cache

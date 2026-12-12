@@ -725,6 +725,7 @@ def parse_args():
     p.add_argument("--zones", default="all", help="Comma-separated zone names or 'all'")
     p.add_argument("--chunk", default="", help="Single chunk 'cx_cy' to process")
     p.add_argument("--chunk-size", type=int, default=0, help="Override chunk size (250 or 500) with --chunk")
+    p.add_argument("--chunk-list", default="", help="a text file of chunk ids (250_4_-3 / 500_1_2, one per line)")
     p.add_argument("--force", action="store_true", help="Ignore build_state.json and overwrite existing outputs")
     p.add_argument("--retry-failed", action="store_true", help="Re-run only chunks marked failed in build_state.json")
     p.add_argument("--upgrade-photomesh", action="store_true",
@@ -740,6 +741,9 @@ def parse_args():
     p.add_argument("--toggle-mode", action="store_true", help="Toggle run_vilnius.bat & chunks_manifest.json between Live Stream and Static Baked Chunks")
     p.add_argument("--set-mode", choices=["live", "static", "hybrid"], default="", help="Set building mode: live, static, or hybrid (static + live around static)")
     p.add_argument("--output-dir", default=DEFAULT_OUT)
+    p.add_argument("--look-rules", action="store_true",
+                   help="Per-building look rules (vilnius_look_rules.py): plain buildings to the generator in their "
+                        "photo colour (BNE_VILNIUS_LOOK_RULES=1 for the bake)")
     return p.parse_args()
 
 
@@ -807,6 +811,8 @@ def toggle_building_mode(logger, out_dir=None):
 
 def main():
     args = parse_args()
+    if args.look_rules:
+        os.environ["BNE_VILNIUS_LOOK_RULES"] = "1"      # (the Blender bakes inherit it)
     logger = setup_logging()
 
     if args.set_mode:
@@ -833,7 +839,13 @@ def main():
 
     state = load_build_state()
 
-    if args.chunk:
+    if args.chunk_list:
+        with open(args.chunk_list, encoding="utf-8") as f:
+            ids = {ln.strip() for ln in f if ln.strip() and not ln.startswith("#")}
+        selected = [c for c in all_chunks if c["id"] in ids]
+        logger.info("Chunk list %s: %d of %d ids found", args.chunk_list, len(selected), len(ids))
+        args.chunk = args.chunk or "list"     # (as --chunk: the active zones stay as they are)
+    elif args.chunk:
         parts = args.chunk.split("_")
         if len(parts) != 2:
             raise SystemExit(f"Invalid --chunk {args.chunk!r}, expected <cx>_<cy>")

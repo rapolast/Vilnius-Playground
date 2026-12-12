@@ -78,6 +78,9 @@ DEFAULT_H = {"deciduous": 9.0, "conifer": 14.0, "oak": 12.0, "beech": 14.0, "bir
              "pine": 13.0, "fir": 15.0, "redwood": 25.0, "cypress": 8.0, "juniper": 5.0, "olive": 5.0,
              "holm_oak": 9.0, "palm": 9.0, "eucalyptus": 16.0}
 ROW_SPACING_M = 8.0         # a tree row's trees this far apart (a crown diameter where tagged; avenues: 6-10 m)
+MAPPED_DUP_M = 2.5          # two mapped point trees nearer than this are one tree (a city inventory's and OpenStreetMap's
+                            # natural=tree for the same trunk, 0.15-1.7 m apart along Vilnius' medians, 2026-12-10):
+                            # the inventory's kept (its species and measured height), tree_inputs
 DEDUPE_M = 3.0              # a canopy top this near a mapped tree (its crown's radius at least) is that tree
 CANOPY_SEARCH_M = 3.0       # a mapped tree without a height: the canopy's top within this
 TREE_MIN_M = 3.0            # (vegetation.TREE_MIN_M)
@@ -169,12 +172,47 @@ def _line_xy(f, sel, to3857):
     return (np.concatenate(pts) if pts else np.zeros((0, 2)), np.asarray(off, np.int64))
 
 
+def spaced(x, y, prio, spacing, fixed_x=None, fixed_y=None):
+    """bool mask of points (x, y) kept at least spacing apart, the highest prio first (ties by index), each also
+    spacing from every fixed point (fixed_x, fixed_y: kept regardless). Greedy on a grid of spacing squares; pure."""
+    n = len(x)
+    keep = np.zeros(n, bool)
+    if n == 0:
+        return keep
+    s = float(spacing)
+    s2 = s * s
+    grid = {}
+
+    def add(px, py):
+        grid.setdefault((int(np.floor(px / s)), int(np.floor(py / s))), []).append((px, py))
+
+    def free(px, py):
+        gi, gj = int(np.floor(px / s)), int(np.floor(py / s))
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                for qx, qy in grid.get((gi + di, gj + dj), ()):
+                    dx, dy = px - qx, py - qy
+                    if dx * dx + dy * dy < s2:
+                        return False
+        return True
+    if fixed_x is not None:
+        for px, py in zip(np.asarray(fixed_x, np.float64).tolist(), np.asarray(fixed_y, np.float64).tolist()):
+            add(px, py)
+    xs, ys = np.asarray(x, np.float64).tolist(), np.asarray(y, np.float64).tolist()
+    for i in np.lexsort((np.arange(n), -np.asarray(prio, np.float64))).tolist():
+        if free(xs[i], ys[i]):
+            keep[i] = True
+            add(xs[i], ys[i])
+    return keep
+
+
 def tree_inputs(feats_list, to3857, extra=None):
     """The mapped single trees (points) and tree rows (lines) of the land Features in feats_list (the cell's and its
     neighbours'), for natural_trees: (pts (m, 2) Web Mercator, slot, height, crown, circumference, leaf, rows (k, 2),
     row_off, row_slot, row_height, row_crown, row_leaf)."""
     ef = require()
     pxy, ptags, rtags = [], [], []
+    pprio = []                  # (MAPPED_DUP_M: the inventory's trees before OpenStreetMap's)
     rpts, roff = [], [0]
     seen = set()                # (a line is in every cell it crosses, a point on an edge in both: each feature once)
     for f in feats_list:
@@ -196,6 +234,7 @@ def tree_inputs(feats_list, to3857, extra=None):
             ll = np.asarray(f.parts(i)[0][0], np.float64)[0]
             pxy.append(ll)
         ptags += tags(f, pt)
+        pprio += [0.0] * len(pt)
         rw = [i for i in np.flatnonzero(np.isin(cls, ROW_CLASSES) & (f.kind == 2)) if fresh(i)]
         for i in rw:
             xy, off = _line_xy(f, [i], to3857)
@@ -207,10 +246,16 @@ def tree_inputs(feats_list, to3857, extra=None):
     if extra is not None and len(extra[0]):     # (a city's tree inventory, citytrees.py: lon / lat, OSM-like tags)
         pxy += [np.asarray(p, np.float64) for p in extra[0]]
         ptags += list(extra[1])
+        pprio += [1.0] * len(extra[0])
     if pxy:
         ll = np.asarray(pxy, np.float64)
         x, y = to3857(ll[:, 0], ll[:, 1])
         pts = np.ascontiguousarray(np.stack([x, y], axis=1))
+        sec = 1.0 / max(0.05, dmath.cos(dmath.radians(min(abs(float(np.mean(ll[:, 1]))), 85.0))))
+        one = spaced(pts[:, 0], pts[:, 1], pprio, MAPPED_DUP_M * sec)
+        if not one.all():
+            pts = np.ascontiguousarray(pts[one])
+            ptags = [t for t, k in zip(ptags, one.tolist()) if k]
     else:
         pts = np.zeros((0, 2))
     slot, leaf, h, cr, circ = ef.natural_tree_info(ptags)

@@ -245,7 +245,12 @@ def status():
 def main():
     ap = argparse.ArgumentParser(description="Queue the whole of Vilnius for the server's Saved Areas pre-build")
     ap.add_argument("cmd", choices=["plan", "queue", "status", "remove"])
+    ap.add_argument("--if-missing", action="store_true", help="queue: do nothing when the bands are already queued "
+                    "(keeps their progress; the headless fast pre-cache, manager [W] -> [H])")
     args = ap.parse_args()
+    if args.cmd == "queue" and args.if_missing and any(_ours(a) for a in _load().get("areas", [])):
+        print("  Already queued: resuming the bands there.")
+        return 0
     if not os.path.isfile(META):
         print(f"  Pastatai_3D metadata missing ({META}): download the 3D buildings first (manager [2]).")
         return 1

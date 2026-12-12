@@ -68,6 +68,7 @@ import errno  # noqa: E402
 import glob  # noqa: E402
 import functools  # noqa: E402
 import itertools  # noqa: E402
+import jobtrace  # noqa: E402
 import io  # noqa: E402
 import json  # noqa: E402
 import logging  # noqa: E402
@@ -490,6 +491,14 @@ def base_ao_vfs(px):
 # 4 (2026-12-04, tq279): one snow spec per photo job (SNOW_LIVE); the older path read the snow again for the render after
 # its key's, and could keep a snowy photo under the dry key (Codex P1 on the weather defaults): those entries never taken
 BASE_PHOTO_VERSION = 4
+# The road paint's compatibility part of a kept base photo's key (tq340, Codex r340dry P2 #3): the ordinary key already
+# changes with the code (code_key: surface.py, paintlist.py, the native module), but the opt-in stale revisit
+# (BNE_STALE_REVISIT=on) looks up an older generation's photo under its code and the SAME other parts, and could show a
+# photo painted before the road tones' green-cast cap (earthfast 699) next to one painted after. A part no older
+# generation wrote: their photos are never a stand-in. Of the stale-served kinds (revisit.STALE_KINDS: roadsg, rskin,
+# vegg, signs, basephoto) only basephoto holds painted road pixels; far textures and terrain blocks are not stale-served.
+# A named part, not a BASE_PHOTO_VERSION bump: two branches bumping the same number would alias each other.
+BASE_PAINT_PARTS = (("paint", "road-tone-cast-v1"),)
 # (a base photo helper's snow argument not given: read now, Server.base_snow. Every photo job hands its one snapshot on:
 # _base_photo, _base_kept_photo, base_refresh; None is a snapshot of no snow)
 SNOW_LIVE = object()
@@ -3332,6 +3341,7 @@ class Server:
         # (an anchor shown from an older version: that version's content and skin, or nothing yet (None: asked again),
         # never the current one's beside it: Connection.stale_run)
         st = Server.stale_of(self, anchor)
+        jst = jobtrace.ON and bool(st)      # (BNGE_JOBTRACE: st is the stage sums past a slow tile, below)
         job = revisitmod.StaleJob(blockworker.roads_geo, st, only=True) if st else blockworker.roads_geo
         lh, mph, buried, lamps, country, gzoom = self.geo_rules(gx, gy)
         pending = getattr(anchor, "short_geo", None)
@@ -3401,6 +3411,11 @@ class Server:
                     pending.popitem(last=False)
             else:
                 pending.pop((gx, gy), None)
+        if jobtrace.ON:     # (BNGE_JOBTRACE: this tile's result, its passes' digests)
+            jobtrace.roadgeo(res, aid, gx, gy, stale=jst, swap=getattr(anchor, "swap_gate", None) is not None,
+                             late=pool is not self.road_pool, content=content, skin=skin, exact=exact,
+                             queue=waited[0] if waited else 0.0, wall=time.perf_counter() - t0,
+                             vfs_dir=self.vfs_dir, out_dir=self.out_dir)
         return res
 
     def geo_content_key(self, gx, gy):
@@ -3992,6 +4007,19 @@ class Server:
                     Server.pole_profile(self, anchor), anchor.frame)))
             except Exception as ex:
                 log.warning("rail station furniture: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+            try:            # (Vilnius: trolleybus poles + wires, pole thinning, KET street signs: the same pass as blockworker)
+                import vilniussigns
+                vilniussigns.streetscape(anchor.frame, tx, ty, self.mapdata, elev, props, wires, near_roads,
+                                         self.country(anchor))
+            except Exception as ex:
+                log.warning("vilnius streetscape: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+            try:            # (Vilnius: the street furniture kit swaps the stock benches, bins and bus shelters for its models
+                import vilniusprops         # and adds its own: recycling clusters, lockers, cabinets, salt boxes ...)
+                import buildings as buildingsmod_vp
+                vilniusprops.tile(anchor.frame, tx, ty, props, elev, near_roads, self.country(anchor),
+                                  rings_fn=lambda: buildingsmod_vp.near_rings(anchor.frame, tx, ty, self.mapdata, margin=14.0))
+            except Exception as ex:
+                log.warning("vilnius props: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
             import industry
             garage_sound = (garage_sound + industry.refinery_sound_rows(anchor.frame, tx, ty, self.mapdata, elev)
                             + industry.power_plant_sound_rows(anchor.frame, tx, ty, self.mapdata, elev))
@@ -4300,6 +4328,8 @@ class Server:
                 if again:
                     log.info("osm fuel: cell %s brought %d stations: road tiles %s again", k, len(rows), sorted(again))
                     roads.again(again)
+                    if jobtrace.ON:     # (BNGE_JOBTRACE: tiles built again, and why)
+                        jobtrace.emit("invalidate", cause="fuel", n=len(again), geo=bool(geo))
 
     def keep_fuel_pads(self, pads):
         """Keep the road tile's pads and refresh the material layers of the affected blocks."""
@@ -5383,6 +5413,7 @@ class Server:
                                   self.road_widths is not None, self.surface is not None, anchor.zooms[0],
                                   terraincache.PHOTO_EXT, terraincache.NO_PACK, ("rules", Server.ground_rules(self)),
                                   ("pads", Server._base_pad_digest(self, anchor, cx, cy)),
+                                  *BASE_PAINT_PARTS,
                                   *((("genground", vegetationmod.VERSION, getattr(self, "veg", None) is not None,
                                       ("shade", genground.SHADE_VERSION, getattr(self, "dem", None) is not None),
                                       genground.block_fade_key()),)
@@ -13877,6 +13908,8 @@ async def main_async(args, restart=None):
     memwatchmod.register(*[m for p in [p for p, _q in block_pools] + [photo_pool, far_pool, road_pool, far_bld_pool]
                            for m in (poolsmod.members(p) if isinstance(p, poolsmod.SlotPool) else [p])])
     memwatchmod.start()
+    if jobtrace.ON:     # (BNGE_JOBTRACE: this process's memory census, a "mem" record every jobtrace.CENSUS_S)
+        jobtrace.census_start(server)
     server.boost_cpus = (cpupin.boosted(server.server_cpus, server.game_cpus)
                          if getattr(args, "load_boost", "on") == "on" else None)
     # (a driving player's catch-up lends less: half the game's cores for the whole of a 150 mph drive took its frame
@@ -14224,9 +14257,11 @@ def prune_own_caches(cache_dir, started=None):
                 log.info("cache: %s: %d older version folders removed (%.2f GB)", sub, n, freed / 1e9)
         except Exception as e:
             log.warning("cache: %s's older versions not removed: %s", sub, e)
-    try:        # (past endpoint sessions' lake cells and lidar fits: each start keys its own; round 2 #17)
+    try:        # (past endpoint sessions' lake cells, lidar fits and tree cells: each start keys its own; round 2 #17)
         n, freed = cachemod.prune_endpoint_namespaces([os.path.join(cache_dir, "seacarve"),
-                                                       os.path.join(cache_dir, "roadz")], revisitmod.endpoint_token())
+                                                       os.path.join(cache_dir, "roadz"),
+                                                       os.path.join(cache_dir, "vegetation")],
+                                                      revisitmod.endpoint_token())
         if n:
             log.info("cache: %d past endpoint sessions' folders removed (%.2f GB)", n, freed / 1e9)
     except Exception as e:

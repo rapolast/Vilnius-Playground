@@ -95,7 +95,7 @@
     "persistentId": "398b7d7b-d1f3-5c1c-9817-05a2624c1bcd",
     "Stages": [
       {
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_posters_h.png",
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_posters_h.dds",
         "metallicFactor": 0,
         "roughnessFactor": 0.35
       },
@@ -112,7 +112,7 @@
     "persistentId": "79146ea0-2b88-52b3-98c5-3bfe3e6a32f7",
     "Stages": [
       {
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_posters_v.png",
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_posters_v.dds",
         "metallicFactor": 0,
         "roughnessFactor": 0.35
       },
@@ -129,7 +129,7 @@
     "persistentId": "47f572df-4de4-5914-b017-fdbbebdf2e7f",
     "Stages": [
       {
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_info.png",
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_ads/bne_ad_info.dds",
         "metallicFactor": 0,
         "roughnessFactor": 0.35
       },

@@ -37,16 +37,44 @@ set "BNE_DIRSIGNS=on"
 set "BNE_REGIONAL_POLES=europe"
 set "BNE_RAIL_XING=1"
 set "BNE_CATENARY=1"
+rem Real weather on the roads (2026-12-09): snow, ice and grip from the real weather at the car (Open-Meteo, hourly),
+rem rain's wet roads, and the trees' leaf cycle (bare in winter). Live only: no road tile is rebuilt. Put "rem " before
+rem BNE_WINTER for dry summer grip on hotlaps (BNE_WINTER=off keeps only wet roads).
+rem 2026-12-09: left to the game now. Set here they overrode the in-game BeamNG.Earth Experimental switches
+rem (Winter, Wet roads, Leaf cycle are on by default there). Remove "rem " to force them on again.
+rem set "BNE_WINTER=on"
+rem set "BNE_WET_ROADS=on"
+rem set "BNE_LEAF_CYCLE=on"
+rem After a server code change, show the last finished roads at once and rebuild them behind (upstream experiment,
+rem 2 at a time). Not part of any key. Put "rem " in front if roads ever look mismatched.
+set "BNE_STALE_REVISIT=on"
 rem Smoother wide roads for hotlaps (2026-12-08): height-profile smoothing of motorway, trunk and primary roads, m (BeamNG.Earth default 40; 80 = smoother but flatter hills)
 set "BNE_GRADE_MAJOR=60"
+rem round34 (2026-12-09): bridge-end ski-ramp fixes (deck ends, gap, ground at the deck); re-keys road tiles,
+rem so all roads rebuild once at the next start. Put "rem " before the three lines to undo.
+set "BNE_FAST_DECK_ENDS=on"
+set "BNE_FAST_GAP=on"
+set "BNE_FAST_DECK_GROUND=on"
 set "BNGE_CACHE_DIR=%ROOT%\cache"
 set "BNE_REVISIT_MB=20000"
+rem Built roads, road plans and tree cells kept from one start to the next (2026-12-09). Lithuania's Mapterhorn elevation
+rem archive (6-36-20) is not in BeamNG.Earth's bindings, so each start picked a new random key and built everything again.
+rem This fixes the key. Remove the line once upstream binds 6-36-20 (log: "an endpoint session") or if far hills show seams.
+set "BNE_MT_ENDPOINT=sc5fdaf851fe797a4d22a0382"
 rem Server memory tier: Auto (by this PC's RAM). "lean" is the 8 GB profile: 2 processes, one road-tile builder.
 rem set "BNGE_BUDGET=lean"
 set "BNGEARTH_RESTARTABLE=1"
 rem Experiment (2026-12-09): the road processes are replaced by fresh ones every 40 jobs on a 16 GB PC, about one every
 rem 15 s while driving, each starting with empty road caches. Remove "rem" to replace them every 200 jobs (more RAM).
-rem set "BNGE_TASKS_PER_CHILD=200"
+rem (2026-12-09: turned on at 200, fewer cold road processes; put "rem " back if memory runs out)
+rem (2026-12-12 round50_ram_opt: 200 let a road process grow to 1.6-2.5 GB; 60 keeps them near 1 GB. 200 = old value)
+set "BNGE_TASKS_PER_CHILD=60"
+rem No second replacement while replaced road processes still finish (server over its limit): off = as before
+set "BNGE_ROTATE_OVERLAP=on"
+rem Server RAM limit fixed at 12 GB (2026-12-12, 32 GB PC): Auto gave 19.2 GB, caches were sized for it, then the
+rem watchdog cut the limit to ~12 GB as the PC ran short (187 cache drops, 11 cold restarts in 30 min). "rem" this line = Auto
+rem (not for manager [H]: the headless pre-build runs with the game closed and may use the whole PC)
+if not defined VILNIUS_PRECACHE_FAST set "BNGE_MAX_RAM_GB=12"
 set "PYTHON=%ROOT%\venv\Scripts\python.exe"
 rem (vilnius_earthd.py runs earthd.py with the local trees fix, server\slotaging.py; set "VILNIUS_TREES_FIX=off" for earthd.py as it is)
 set "EARTHD=%REPO%\server\vilnius_earthd.py"
@@ -79,9 +107,21 @@ echo Fetching Vilnius street data from the city GIS and Geoportal, one time only
 "%PYTHON%" "%REPO%\tools_vilnius_citystreets.py" --if-missing --timeout 30 --retries 1 --out "%ROOT%\data\lithuania\city"
 echo.
 :city_ready
+rem Vilnius trolleybus streets for the overhead wires (city GTFS from stops.lt; one time only, a few seconds)
+"%PYTHON%" "%REPO%\tools_vilnius_trolley.py" --if-missing --timeout 30 --out "%ROOT%\data\lithuania\city"
+rem RAM fixes (round50): props/ads textures as DDS, texture-less entries for unbaked chunk materials (set BNGE_RAM_TEXTURES=off to skip)
+if /i not "%BNGE_RAM_TEXTURES%"=="off" "%PYTHON%" "%REPO%\scripts\vilnius_ram_textures.py" --mod "%USER_DIR%\mods\unpacked\beamng_earth"
 rem The Vilnius billboard models and their catalog into the game mod (does nothing once there)
 "%PYTHON%" "%REPO%\scripts\vilnius_sync_ads.py" --mod "%USER_DIR%\mods\unpacked\beamng_earth"
+rem The Vilnius street furniture kit: OSM points from the local Geofabrik extract (one time only), then the models + catalog into the game mod
+"%PYTHON%" "%REPO%\tools_vilnius_street_points.py" --if-missing
+"%PYTHON%" "%REPO%\scripts\vilnius_sync_props.py" --mod "%USER_DIR%\mods\unpacked\beamng_earth"
+rem The Vilnius KET street sign models and their catalog into the game mod (does nothing once there)
+"%PYTHON%" "%REPO%\scripts\vilnius_sync_signs.py" --mod "%USER_DIR%\mods\unpacked\beamng_earth"
+rem Vilnius patches still in place after an upstream update? Also keeps the update-proof hooks in the game mod (round 32)
+"%PYTHON%" "%REPO%\scripts\vilnius_mod_check.py" --mod "%USER_DIR%\mods\unpacked\beamng_earth"
 
+rem --season off = summer trees and ground photos all year (Vilnius parity, round 47); auto = the real date
 :loop
 rem (the server's log is also kept in logs\server_<date-time>.log, the newest 12)
 "%PYTHON%" "%REPO%\scripts\vilnius_run_logged.py" "%ROOT%\logs" "%PYTHON%" "%EARTHD%" ^
@@ -92,6 +132,7 @@ rem (the server's log is also kept in logs\server_<date-time>.log, the newest 12
   --near-visual detail ^
   --airports on ^
   --sea on ^
+  --season off ^
   --trees on ^
   --buildings on ^
   --gas-stations on %*

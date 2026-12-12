@@ -1,0 +1,10 @@
+{
+"vilniusQa_snapshot": {
+"cat": "gameplay",
+"order": 130,
+"ctx": "tlua",
+"onDown": "if not beamngEarth_vilniusqa then extensions.load('beamngEarth_vilniusqa') end if beamngEarth_vilniusqa then beamngEarth_vilniusqa.snapshot() end",
+"title": "Vilnius QA: save snapshot",
+"desc": "Saves a screenshot, your position, speed, time of day, weather, frame times and the end of beamng.log into vilnius_qa in the user folder (Ctrl+Shift+F9). qa_pack.bat zips them with the server log for sending."
+}
+}

@@ -50,6 +50,22 @@ US_RAMPS_ONLY = {"CA", "OR", "WA", "VA"}
 LAMP_SPACING_NA_SPARSE = dict(LAMP_SPACING_NA, residential=(130.0, False), unclassified=(150.0, False),
                               living_street=(60.0, False))
 LAMP_SPACING_NA_SPARSE_DENSE = dict(LAMP_SPACING_NA_DENSE, residential=(60.0, False), unclassified=(66.0, False))
+# Lithuania (round 47, Rapolas 2026-12-11: a divided avenue had two staggered pole rows in its median): each carriageway
+# of a divided road (spec.median) lit and poled along its OUTER edge only, one lamp every OUTER_LAMP_M (Vilnius
+# arterials: a pole every 32-38 m on each outer kerb); nothing in the median
+OUTER_ONLY_COUNTRIES = {"LT"}
+OUTER_LAMP_M = 35.0
+
+
+def outer_only(spec, country):
+    """Is spec one carriageway of a divided road whose lamps and poles stand along its outer edge only?"""
+    return country in OUTER_ONLY_COUNTRIES and bool(spec.oneway) and bool(getattr(spec, "dir", 0)) \
+        and bool(getattr(spec, "median", None))
+
+
+def outer_side(spec, left_hand):
+    """The walk side (+1 left / -1 right of the geometry) of a one-way carriageway's outer edge: the drivers' right."""
+    return int(spec.dir) if left_hand else -int(spec.dir)
 
 
 
@@ -782,6 +798,10 @@ MAPPED_LAMP_HEADS = {
     "streetlight_high_mast": ((0., 0., 17.9326, 0.),),
     "streetlight_pedestrian": ((0., 0., 3.36, 0.),),     # (the stock si_lampost's glow ring: z 3.36 .. 3.43)
 }
+# Lithuanian trolleybus / street-light poles with curved arms (round 47, scripts/vilnius_lt_poles.py LAMP_HEAD;
+# vilniustrolley.py places them): one arm over the road (+x), or two (a median pole)
+MAPPED_LAMP_HEADS["lt_trolley_pole_lamp"] = ((2.82, 0., 9.535, 0.),)
+MAPPED_LAMP_HEADS["lt_trolley_pole_lamp2"] = ((2.82, 0., 9.535, 0.), (-2.82, 0., 9.535, 180.))
 G_HIGH_MAST_LENS = "high_mast_light"      # (nightlights.lua: a broader, brighter downward light)
 LENS_DROP_M = 0.03
 TOWN_POLE_CLASSES = {"residential", "tertiary", "unclassified", "secondary", "living_street", "primary", "trunk"}
@@ -813,7 +833,8 @@ PARTIAL_END_M = 15.0        # m from a rural ramp's ends its two lamps stand (pa
 HIGHWAY_LAMP_H = {"na": 13.5, None: 11.0}         # (ramps: the street post, NJDOT's 26 ft on ramps)
 LAMP_H = {G_LAMP: 9.0, "polelamp": 1.1, "fr_lantern": 5.4, **{g: citylamps.HEIGHT for g in citylamps.GROUPS},
          "streetlight_straight_mast": 12.25, "streetlight_double_arm": 13.76, "streetlight_high_mast": 18.03,
-         "streetlight_pedestrian": 3.48}    # the catalog's heights (trees.lua CATALOG): a row's height over it, its scale
+         "streetlight_pedestrian": 3.48,
+         "lt_trolley_pole_lamp": 10.4, "lt_trolley_pole_lamp2": 10.4}    # the catalog's heights (trees.lua CATALOG): a row's height over it, its scale
 POLE_LAMP_Z = 7.0           # m above the pole's base
 HYDRANT_SPACING = 120.0
 BENCH_SPACING = 140.0
@@ -1372,6 +1393,8 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
         if town and spec.cls in TOWN_POLE_CLASSES and overhead(fid) and not getattr(spec, "mountain", False):
             # towns and suburbs: wooden utility poles along one side, wired, a cobra-head lamp on every other
             pole_side = 1 if _h01(fid, "side") < 0.5 else -1
+            if outer_only(spec, country):
+                pole_side = outer_side(spec, left_hand)
             if side == pole_side:
                 lit.add(fid)
                 run_poles = []
@@ -1405,6 +1428,8 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
         if rule is not None and lighting.get(fid) != "no":
             spacing, both = rule
             lamp_side = 1 if _h01(fid, "side") < 0.5 else -1
+            if outer_only(spec, country):
+                spacing, both, lamp_side = OUTER_LAMP_M, False, outer_side(spec, left_hand)
             if both or side == lamp_side:
                 lit.add(fid)            # (a mapped-lamp road too: lit by its own, nothing at its edge)
                 phase = _h01(fid, "phase") * spacing + (spacing / 2 if (both and side < 0) else 0.0)
@@ -1457,13 +1482,15 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
         if not (drawn or poles):
             continue
         side = 1 if _h01(fid, "pside") < 0.5 else -1
-        if highway and spec.dir:            # a one-way carriageway: its outer edge (the drivers' right, left-hand: left)
+        if (highway or outer_only(spec, country)) and spec.dir:   # a one-way carriageway: its outer edge (the drivers' right, left-hand: left)
             side = int(spec.dir) if left_hand else -int(spec.dir)
         if highway:
             spacing = (LINK_LAMP_SPACING if spec.link else HIGHWAY_LAMP_SPACING)["na" if _na(region) else None]
         else:
             spacing = ((TOWN_POLE_SPACING if lamps else POLE_SPACING) if poles
                        else spacing_of.get(spec.cls, (HIGHWAY_LAMP_SPACING[None], False))[0])
+            if not poles and outer_only(spec, country):
+                spacing = OUTER_LAMP_M
         phase = _h01(fid, "pphase") * spacing
         L = _arclen(line)[-1]
         s = phase + spacing * np.arange(0, int((L - phase) // spacing) + 1)

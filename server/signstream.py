@@ -93,6 +93,12 @@ def build_tile(md, frame, aid, tx, ty, elev, out_dir, vfs_dir, urban=None, width
     dir_mesh, dir_faces = (_dirs(md, frame, tx, ty, elev, context, decks, left_hand, mph, out_dir, vfs_dir, aid,
                                  autobahn=german) if dirs else (None, {}))
     rsign_mesh = _rsigns(md, frame, tx, ty, elev, context, decks, left_hand, mph, country) if rsigns else None
+    try:                                # (Vilnius: the KET sign models replace the stock road / speed signs in the city box;
+        import vilniussigns             # highway, direction and town signs stay)
+        if vilniussigns.replaces(frame, tx, ty, country):
+            speeds, rsign_mesh = None, None
+    except Exception:
+        pass
     import busstationsign               # the bus stations' name signs (on whether or not the direction boards are)
     bus_mesh, bus_faces = _optional('Bus station signs', busstationsign.sign_tile, md, frame, tx, ty, elev, out_dir,
                                     vfs_dir, country)
