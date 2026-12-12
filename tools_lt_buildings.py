@@ -20,7 +20,10 @@ import urllib.request
 
 import numpy as np
 
-ROOT = r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+import vilnius_paths as vp  # noqa: E402  (where the install folder is: scripts/vilnius_paths.py)
+
+ROOT = vp.ROOT
 DEFAULT_OUT = os.path.join(ROOT, "data", "lithuania", "lod2", "lod2-lt")
 QUERY_URL = (
     "https://services-eu1.arcgis.com/rHAjZpbf6qHK8UCL/arcgis/rest/services/"

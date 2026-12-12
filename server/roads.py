@@ -183,14 +183,11 @@ def _cobble_subtype(spec):
 
 
 def surface_material_kind(spec):
-    """The material the ground under a spec is painted with (surface.py): 'rock' / 'grass' for those surfaces,
-    'pavers' / 'brick' / 'cobble' for stone/brick streets, else the spec's kind (paved, gravel, dirt)."""
-    ts = terrain_surface(spec)
-    if ts is not None:
-        return ts
-    if spec.kind == "cobble":
-        return _cobble_subtype(spec)
-    return spec.kind
+    """The material the ground under a spec is painted with (surface.py): 'rock' / 'grass' for those surfaces, else
+    the spec's kind (paved, cobble, gravel, dirt). Smooth pavers and red brick (_cobble_subtype) differ only in their
+    road decal (look_of): the ground under them is the cobble material, as surface.py has a material for each of
+    ROAD_ORDER only (a 'pavers' / 'brick' kind here raised KeyError in surface.paint_roads; Vilnius, 2026-12-09)."""
+    return terrain_surface(spec) or spec.kind
 
 
 def look_of(spec, fid=None):
@@ -814,6 +811,13 @@ def _facts_load(feats, kind, extra):
 # change makes other facts (level ranges, specs, lane flow, grade separations or their inputs' rules), or players keep
 # the old ones; tests/test_bake_formats.py fails until it is bumped.
 FACTS_FORMAT = 33     # 33: discard facts published from fallback layers; 32: a segment Overture merged from several OSM ways takes the surface most of it has (merged_surface; Sulzburg's Herrenweg, GitHub #1506), 2026-11-24; 31: small machine-learned outlines (sheds, garages) kept where OSM maps a house within 20 m (osmml.py, 2026-11-19); 30: the street walls without the machine-learned building outlines OSM's buildings make stale (osmml.py: an ML outline where OSM maps a cell's buildings, or overlapping an OSM one, left out of the buildings layer; Fells Point's demolished rowhouses on vacant lots, the user 2026-11-18): the widths of town streets between buildings (_wall_capped, _laned_walled), 2026-11-18; 29: a mapped width (Overture's width rule, OpenStreetMap's width) wider than WIDTH_PLATFORM_X x the road's lanes and a shoulder each side is a right-of-way, not the carriageway: left out by every reader of a mapped width (width_rejected, its lanes the most any lane data gives the road, read from its home copy; MA Route 2's 100 ft on a two-lane trunk, GitHub #901), 2026-11-17; 28: a long feature's level ranges from its home copy laid on this copy's own extent (home_ranges: the copies of a segment are cut to other lengths per cell; the Main-Weser-Bahn's bridge in Treysa lay 100 m off in one; PR #1399), 2026-11-16; 27: a motorway link mapped with 3 or more lanes, with no width or turn:lanes, that its diverge gives 2 or more fewer lanes takes what it gives (_lane_overrides, tapers::ramp_lane_rule; rampoverrides' I-65 Exit 76 correction by way id deleted: the road revamp's R1, 2026-11-16); 26: a cycleway with sidewalk=both / left / right is a street closed to cars, a road with its sidewalks (STYLE "cycleway", the user's London report 2026-11-12), 2026-11-12; 25: a town street of a mapped lane count between buildings takes its sidewalks out to them and, a two-lane primary, its parking lanes (roads._laned_walled; Eastern Avenue at Fells Point, the user's reports 18 and 19), 2026-11-12; 23: deterministic maths (GitHub #1169: the same facts on Windows, Linux and every glibc / CPU), 2026-11-12; 22: the roads layer's max_height_m rule (vehicle height limits) and the rail parts of a long segment where the map puts them (pmtiles anchors, railways MIN_PART_M: short rail bridges kept), Robitnik's PR #1193; 21: a motorway's or trunk road's built-up land read 90 m out (URBAN_HIGHWAY_BESIDE_M, PR #1117: its urban flag, widths); 20: a road's measured width and wall clearance from its own copy of the road in each cell, not whichever cell's copy the process measured first (roadwidth._memo_key), 2026-11-12; 19: a road joined at a bridge's end node is not a crossing under it on any system (earthfast levelrules END_EPS_M: the bridge's reach hung on the last bit of the C library's hypot, other level ranges on Ubuntu 22.04 / Windows than on a newer glibc at Vienna's S1 Rautenweg), 2026-11-12; 18: a town street's carriageway kept clear of the walls along it where the map gives no width (roads._wall_capped, roadwidth.clearance_row: Campulung, Setagaya, Trastevere; GitHub #1184, #543), 2026-11-12; 17: a junction standing over a tunnel the DEM shows open is an underpass: its arms' crossings by the node count (gradesep.JOINED_ENDS, Vienna's S1 under Rautenweg, GitHub #1083), 2026-11-12; 16: a merged highway's ways of other lane counts as lane sections of their own (lanesections.py, PR #880 by DerEifrige-f), the default widths of roads without a mapped width measured on aerials (WIDTH_TABLE: regions, town one-way streets, no parking on top of a mapped lane count), narrow winding rural roads (WINDING_*), 2026-11-12; 15: the road centrelines rounded and curvature continuous by default (roadsmooth.py), 2026-11-12; 14: the regional gravel rule needs REGIONAL_MIN_ROADS mapped roads, not one road's segments (GitHub #834), and a residential / unclassified street with built-up land beside it stays paved (REGIONAL_BESIDE_SHARE, GitHub #824); flagstone / tiles paving cobble (PR #971); 13: a grade separation's bridge spans a skew crossing (the bridged road's half width over the tangent added: a track at 45 deg under the A4 at Glaireuse cut a trench through its carriageway past a square deck, GitHub #1020), its fractions and every bridge/tunnel reach's in sub_polyline's metric (gradesep._metric, _ring_kx: on a 15 km road the deck stood 8.7 m off its crossing); 12: a long road's copy far from its home takes the grade separations its neighbour cells found too (_home_far: the A4 at Glaireuse, GitHub #1020); 11: an underpass in a cutting the DEM shows (gradesep._underpasses: a longer road tunnel with the ground over it under TUNNEL_OPEN_COVER, SEP_M under the line over it either side: Highway 3 at Hameenlinna, GitHub #1009) bridged by the roads over it; 10: a short ground gap between a tunnel's portal and a bridge of the same road made bridge (_portal_decks: CA-1's northbound Tom Lantos bore, a 22 % drop onto its bridge); 9: underpasses: a tunnel's portal kept where its own approach road joins it (_tunnel_reach, the I-280 underpass at Millbrae), a road's home cell takes the grade separations every cell it crosses found for it (_gradesep_elsewhere: CA-1's bridge over Wilder Tunnel); 8: bridge parts retain mapped local level transitions (PR #873), a segment's tunnel ranges joined only over a gap inside one source way (PR #927, was: any gap under 30 m); 7: PR #843 (restored highway shoulders, regional merge marking profiles: Spec.state); 6: busways (PR #836) and walkway spans (PR #842) in the cells; 5: PR #505's Spec.france (French road scenery flag); 4: pass roads with a mapped or default two-lane count stay mountain roads (the Stelvio); 3: PR #471 lane counts (validated highway counts, two-lane highway default) and #686 (Swedish dual carriageways, 2.75 m lanes); 2: OSM's own surface first, "unpaved" on car roads gravel, regional gravel for untagged minor roads
+
+
+# The measured widths' specs' own version (road_specs with widths: in their facts key's extra, beside FACTS_FORMAT, so
+# only they move, not every cell's facts and plans): "measured2", they are made without a bus station's widened lanes
+# (passages=False, widened on the way out); older ones, kept on disk and in shared decisions under the same key, held
+# them, and vegetation (passages=False) read them (Codex r384-vegkey r4 P1). Vegetation's cell key holds it too.
+MEASURED_SPECS = "measured2"
 
 
 def _facts_baked(feats, kind, extra):
@@ -2343,16 +2347,19 @@ def dual_cap(gap, w, lanes=None, other=None):
 
 
 
-def road_specs(feats, urban_fn=None, widths=None, left_hand=False):
+def road_specs(feats, urban_fn=None, widths=None, left_hand=False, passages=True):
     """Per feature: None (left out) or (width m, surface kind). urban_fn(lat, lon) -> bool array (built-up
     land cover), None = rural everywhere; called once for every candidate's points (its cost is per
     call: 2026-10-11, one call per road made 4.4 of a physics block's 6 s). Pure given urban_fn.
-    Remembered on feats (mapdata keeps decoded cells in memory: every tile of a cell asked again)."""
-    return list(_road_specs_kept(feats, urban_fn, widths, left_hand))
+    Remembered on feats (mapdata keeps decoded cells in memory: every tile of a cell asked again). passages False: a
+    bus station's drive lanes not widened (_passage_widths: what this process's road jobs found so far, so not for a
+    product kept by a key without them: vegetation's; Codex r384-vegkey r2 P1)."""
+    return list(_road_specs_kept(feats, urban_fn, widths, left_hand, passages))
 
 
-def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False):
-    """road_specs' list itself, the one remembered on feats when it was (callers must not change it)."""
+def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False, passages=True):
+    """road_specs' list itself, the one remembered on feats when it was (callers must not change it; passages True:
+    a copy, _passage_widths)."""
     memo = feats.__dict__.setdefault("_road_specs", {})
     import europewalks
     import franceroads
@@ -2361,7 +2368,8 @@ def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False):
     if got is None:             # (the measured widths on the specs without them: those are asked for too, _bridge_reach)
         keep = True             # (specs made while a download failed are not remembered: asked again, PR #634)
         import germanroads
-        extra = (widths is not None, bool(left_hand)) + ((franceroads.VERSION,) if franceroads.ON else ()) + (
+        extra = (widths is not None, bool(left_hand)) + ((MEASURED_SPECS,) if widths is not None else ()) + (
+            (franceroads.VERSION,) if franceroads.ON else ()) + (
             ()) + ((europewalks.VERSION,) if europewalks.enabled() else ()) + (
             (germanroads.VERSION,) if germanroads.ON else ()) + roadsurf.layer_tags(feats)
         cid = _fact_cell(feats.__dict__)
@@ -2383,7 +2391,9 @@ def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False):
             f0, l0 = revisit.thread_faults(), revisit.thread_lidar_faults()
             towns = [] if widths is None and urban_fn is not None else None
             got = (_road_specs(feats, urban_fn, left_hand, towns) if widths is None else
-                   _measured_widths(feats, road_specs(feats, urban_fn, None, left_hand), widths))
+                   _measured_widths(feats, road_specs(feats, urban_fn, None, left_hand, passages=False), widths))
+            # (passages False: the remembered specs never hold a bus station's widened lanes, _passage_widths widens
+            # them on the way out, for the callers that ask; Codex r384-vegkey r3 P1)
             clean = (revisit.thread_faults() == f0 and revisit.thread_lidar_faults() == l0
                      and not feats.__dict__.get("_lidar_rule"))
             if urban_fn is None and clean and _facts_key(feats, "specs", extra) is not None:
@@ -2400,7 +2410,7 @@ def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False):
             got = memo.setdefault(k, got)
             if towns is not None and len(towns) == len(feats):
                 memo.setdefault(tk, towns)
-    return _passage_widths(feats, list(got))
+    return _passage_widths(feats, list(got)) if passages else got
 
 
 def _passage_widths(feats, specs):
@@ -6070,6 +6080,7 @@ BORE_FIT = os.environ.get("BNE_TUNNEL_BORE_FIT", "on") != "off"   # a tube no ta
 BORE_FIT_M = 0.7        # m kept between a tube's vault and a road over it (arch_raise's soil + 0.1)
 BORE_FIT_MAX_M = 250.0  # m: covered sections up to this long are fitted under the roads over them
 TUNNEL_FULL_H = 6.8     # m: roadmesh.TUNNEL_H (a full tube's height: the shorter ones are kept in heights)
+THIN_TUBE_FIT = os.environ.get("VILNIUS_THIN_TUBE_FIT", "on") != "off"   # (local) a full tube under thin ground lowered
 CHAIN_PORTAL_M = 3.0    # m: a tunnel part's end this near its own road's ground part is a portal (_chain_pins) ...
 CHAIN_END_M = 1.0       # ... or this near another ground road's end, or on one running on in line with it
 CHAIN_JOIN_M = 1.5      # m: tunnel parts' ends this near one another are one joint of the network
@@ -6508,6 +6519,8 @@ def walk_sides(spec, left_hand=False):
     if street is not None:
         return tuple(side for side, walk in street.walks() if walk.setback == 0.)
     if getattr(spec, "sides", None):
+        if MEDIAN_LAWN_ON and spec.oneway and has_median(spec):     # (no sidewalk on the median's side: its band)
+            return tuple(s for s in spec.sides if s != median_side(spec, left_hand))
         return tuple(spec.sides)
     if (spec.cls == "trunk" or has_median(spec)) and spec.oneway:     # (a divided road's median: its curbed band)
         right = -1 if spec.dir >= 0 else 1
@@ -6521,6 +6534,23 @@ MEDIAN_CURB_W = 0.6     # ... a curbed band this wide along each carriageway, ..
 MEDIAN_MIN_M = 0.8      # ... where its ground between them is this wide or more (Boston Street's is ~1.5 m of concrete
                         # curb, Mapillary 2026-10-17), lawn on one wider than MEDIAN_SLAB_M (surface.paint_roads), ...
 MEDIAN_MAX_M = 16.0     # ... and no wider (two one-way streets a block apart are not one road with a median)
+# Vilnius (Rapolas, 2026-12-09: Konstitucijos pr. and Laisvės pr. "should have parts with the green island in the middle
+# of the road"): a median's raised band is grass inside its curb, not a concrete slab (the city's aerial photo: a ~3.5 m
+# strip of grass and trees on Konstitucijos pr., 12-16 m of grass on Laisvės pr.), and Laisvės pr.'s widest parts (8 m
+# carriageways 24.6 m apart: 16.7 m of ground) are still a median: they had a sidewalk on the median's side instead.
+# BNE_MEDIAN_LAWN=on / off (a build switch: revisit.code_key); on with the Vilnius streamer.
+MEDIAN_LAWN_ON = os.environ.get("BNE_MEDIAN_LAWN", "on" if os.environ.get("BNE_VILNIUS_STREAM", "").strip() not in (
+    "", "0", "off") else "off").strip().lower() in ("on", "1", "yes", "true")
+MEDIAN_LAWN_MIN_W = 0.45    # m: a band at least this wide has grass past its curb top (sidewalks.CURB_W: 0.15 m)
+MEDIAN_HALF_GAP_M = 0.15    # m a slab median's half keeps short of the middle (extras)
+if MEDIAN_LAWN_ON:
+    MEDIAN_MAX_M = 22.0     # (medians.MAX_GAP_M)
+    MEDIAN_HALF_GAP_M = 0.02    # (the two halves' backs met in a 0.3 m groove of curb concrete down the lawn's middle)
+    # a city's divided road with no surveyed width: its carriageways out to 3.5 m of median, not 1.5 m (Konstitucijos
+    # pr.: 14.3 m centre to centre, three lanes of ~11 m each side of 3.5 m of grass and trees on the 2024 aerial; they
+    # were 12 m each with 2.3 m between). 22 of central Vilnius's 188 divided pieces change (Konstitucijos pr., Ukmergės
+    # g., Kalvarijų g., Tuskulėnų g., Gelvonų g., Oslo g.): 0.5-2 m narrower, towards their lanes' own width.
+    URBAN_MEDIAN_M = 3.5
 
 
 def has_median(spec):
@@ -6532,7 +6562,25 @@ def median_side(spec, left_hand=False):
     """The side (+1 left / -1 right of the geometry) of a divided road's carriageway that faces its median, or None."""
     if not has_median(spec):
         return None
+    if MEDIAN_LAWN_ON:      # (by its direction: the driver's left; the map's own sidewalk sides say nothing of it)
+        right = -1 if (spec.dir or 1) >= 0 else 1
+        return right if left_hand else -right
     return -walk_sides(spec, left_hand)[0]
+
+
+MEDIAN_BARE_MAX_KMH = 60    # (Vilnius) a divided road without sidewalks gets its median band only up to this speed
+
+
+def _median_band_bare_ok(spec, cls):
+    """(Vilnius) May a divided road with no sidewalks of its own get its median's curbed band? A city street: not a
+    motorway, not a link (ramps), and signed MEDIAN_BARE_MAX_KMH or slower (trunk ring roads and viaducts at 70-90 km/h:
+    their medians are graded ground and barriers, the band floated over it); no speed: not a trunk."""
+    if cls == "motorway" or spec.link:
+        return False
+    kmh = spec.kmh
+    if kmh:
+        return float(kmh) <= MEDIAN_BARE_MAX_KMH
+    return cls != "trunk"
 
 
 def median_width(spec):
@@ -6722,7 +6770,7 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
             mw = median_width(spec)
             # (each carriageway's half, a hair short of the middle: touching the other's carriageway where the gap
             # narrows, the band was cut away)
-            band = max(0.3, mw / 2 - 0.15) if mw <= MEDIAN_SLAB_M else MEDIAN_CURB_W
+            band = max(0.3, mw / 2 - MEDIAN_HALF_GAP_M) if mw <= MEDIAN_SLAB_M else MEDIAN_CURB_W
             out.append(({**SIDEWALK, "side": ms, "median": True}, band, offset_polyline(pts, ms * (wv / 2 + band / 2))))
             if kind == "paved":     # a double yellow line along it (Boston Street, Mapillary 2026-10-17) ...
                 look = {"m": st.centre, "tl": CENTRE["tl"], "p": CENTRE["p"]}
@@ -6731,6 +6779,13 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
                     out.append((look, st.w, offset_polyline(
                         pts, ms * (wv / 2 - EDGE_LINE["inset"] - k * (st.w + st.double_gap)))))
             out.append(({**GUTTER, "side": ms}, GUTTER["w"], offset_polyline(pts, ms * (wv / 2 - GUTTER["w"] / 2))))
+    elif MEDIAN_LAWN_ON and median_side(spec, left_hand) is not None and _median_band_bare_ok(spec, cls):
+        # a divided road with no sidewalks of its own (the map draws them apart: Konstitucijos pr.) still has its
+        # median's curbed band (the gap was bare ground between two edge lines). Not on fast roads (2026-12-09: on
+        # Tukstantmecio g.'s viaduct ends and the ring roads the band's curb blocks hung over falling ground)
+        ms, mw = median_side(spec, left_hand), median_width(spec)
+        band = max(0.3, mw / 2 - MEDIAN_HALF_GAP_M) if mw <= MEDIAN_SLAB_M else MEDIAN_CURB_W
+        out.append(({**SIDEWALK, "side": ms, "median": True}, band, offset_polyline(pts, ms * (wv / 2 + band / 2))))
     base = pts                              # (the asphalt's own line: its edge decal)
     if shift is not None:                   # (the markings from here on: shifted at a merge / split)
         pts = offset_polyline(pts, shift)
@@ -6805,6 +6860,9 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
                 if sweden and how == "bus":      # (M6: broken, wider than the lane lines)
                     mark("lane", "line_white", max(lw_, markings.M6_W), along, markings.M6_PATTERN)
                     continue
+                if how == "bus" and st is markings.STYLES.get("LT"):     # (KET 1.2: a wide solid line)
+                    mark("lane", "line_white", max(lw_, markings.LT_BUS_W), along)
+                    continue
                 if lane_growth is None:
                     mark("lane", "line_white", lw_, along, None if how else pat)
                     continue
@@ -6818,11 +6876,12 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
             elif role == "twltl":           # solid on the through side, broken on the turn lane's (MUTCD 3B.05)
                 mark("centre", st.centre, lw_, at(off + how * d))
                 mark("centre", st.centre, lw_, at(off - how * d), cpat)
-            elif how == "double" or (sweden and lanes >= 4 and how is None):     # (TSFS 2010:171 2 kap. 17 §)
+            elif how == "double" or (sweden and lanes >= 4 and how is None) \
+                    or (how is None and st.double_from and max(lanes, len(plan) + 1) >= st.double_from):     # (TSFS 2010:171 2 kap. 17 §; LT 1.3)
                 if st.warning and w < markings.WARNING_BELOW_M:
                     mark("centre", st.centre, lw_, at(off), st.warning)
                 elif st.centre == "line_yellow" or sweden or st is markings.STYLES.get("GB") \
-                        or st is markings.STYLES.get("PL"):      # (P-4: two continuous 0.12 m lines)
+                        or st is markings.STYLES.get("PL") or st.double_from:      # (P-4: two continuous 0.12 m lines)
                     for sd in (1, -1):
                         mark("centre", st.centre, lw_, at(off + sd * d))
                 else:
@@ -6840,7 +6899,7 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
         # more get a solid line (the Americas: double solid yellow), and in the US a town's street a double solid one;
         # otherwise one broken line in the country's colour and town / country pattern
         solid = lanes >= 4 or (st.double_centre_urban and urban)
-        if solid and (st.centre == "line_yellow" or sweden):
+        if solid and (st.centre == "line_yellow" or sweden or st.double_from):
             for side in (1, -1):
                 mark("centre", st.centre, lw_, offset_polyline(pts, side * (st.double_gap + lw_) / 2))
         elif solid:
@@ -7626,6 +7685,9 @@ def lane_tags(feats, i):
         col = feats.attrs.get(railtags.lane_attr(k))
         if col is not None and col[i] not in (None, ""):
             out[k] = col[i]
+    vb = feats.attrs.get("vilnius_bus")         # (the city's bus lanes where the map has none: vilniuscity.py)
+    if vb is not None and vb[i] is not None:
+        out["vilnius:bus"] = vb[i]
     import franceroads
     return franceroads.observed_lane_tags(feats, i, out)
 
@@ -7642,6 +7704,9 @@ def lane_tag_parts(feats, i):
         fast.require(383, "lane_tag_parts")
         got = fast._ef.lane_tag_parts(parts[i])
         if got is not None:
+            vb = feats.attrs.get("vilnius_bus")     # (vilniuscity.py's bus lanes on each way's tags)
+            if vb is not None and vb[i] is not None:
+                got = [(a, b, w, {**(t or {}), "vilnius:bus": vb[i]}) for a, b, w, t in got]
             return got
     rec = feats.attrs.get("src_record")
     return [(0.0, 1.0, railtags.way_id(str(rec[i])) if rec is not None else None, lane_tags(feats, i))]
@@ -7651,6 +7716,39 @@ def mark_poly(pts):
     """A white painted shape's road chunk: pts (k, 2 or 3), a convex polygon (draped by roadmesh: its z doesn't count)."""
     return {"m": "line_white", "w": 0.0, "tl": EDGE_LINE["tl"], "p": CENTRE["p"], "layer": "mark",
             "poly": [[round(float(v), 3) for v in q] for q in pts], "uvq": [[0.5, 0.5]] * len(pts), "n": []}
+
+
+APPROACH_COUNTRIES = {"LT"}
+APPROACH_M = 25.0          # m of solid lane line before the stop position (KET 1.1 at junction approaches)
+APPROACH_LINE_W = 0.10
+APPROACH_STEP_M = 2.5
+
+
+def approach_lines(arms, left_hand=False):
+    """Solid lane-line polylines (k, 3) over the last APPROACH_M of every stopping arm (furniture.give_way_arms with
+    stops: (fid, spec, centreline from the junction, half the crossing road's width, what)) with two or more lanes
+    coming in: between those lanes, from the stop position (markings.M14_KERB_M past the crossing road) back. Pure."""
+    import markings
+    out = []
+    for _fid, spec, line, wide, _what in arms:
+        lanes = int(getattr(spec, "lanes", 0) or 0)
+        n_in = lanes if spec.oneway else lanes // 2
+        if n_in < 2 or spec.kind != "paved":
+            continue
+        line = np.asarray(line, np.float64)
+        s = np.r_[0.0, np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))]
+        a0 = float(wide) + markings.M14_KERB_M
+        if s[-1] < a0 + APPROACH_M + 5.0:
+            continue
+        half = spec.width / 2
+        lo, hi = (-half, half) if spec.oneway else (0.0, half)
+        step = (hi - lo) / n_in
+        ats = np.arange(a0, a0 + APPROACH_M + 1e-6, APPROACH_STEP_M)
+        frames = [markings._way_in(line, s, float(at), spec, left_hand) for at in ats]
+        for k in range(1, n_in):
+            o = lo + k * step
+            out.append(np.array([np.r_[c[:2] + n * o, c[2]] for c, _t, n, _r in frames], np.float64))
+    return out
 
 
 def _chunk(look, w, c):
@@ -10570,6 +10668,15 @@ class TunnelProfiles(BridgeProfiles):
                     # Tunnel's west portal: 1,600 lane cells short of clearance under its ramps' boxes))
                     low_h = MAJOR_LOW_H
                 room = math.inf             # (t1k: the tallest tube the ground and the roads over it leave room for)
+                if kd == 2 and not underwater and THIN_TUBE_FIT:
+                    # (a full tube under ground thinner than the tube over most of its length: sized from that cover as
+                    # a low arch is. One high DEM sample made Gelezinio Vilko's 330 m west bore in Vilnius a 6.8 m tube
+                    # under ~5.7 m of square, its roof standing ~1 m out of Gedimino pr.; its twin bore is a 5 m box)
+                    c_ = cover[a:b + 1]
+                    if len(c_) >= 3 and float(np.median(c_)) < roadmesh.TUNNEL_H + TUNNEL_SOIL_M:
+                        k0, k1 = int(len(c_) * 0.2), max(int(len(c_) * 0.8), int(len(c_) * 0.2) + 1)
+                        th = float(np.clip(float(np.percentile(c_[k0:k1], 20)) - TUNNEL_SOIL_M, low_h,
+                                           roadmesh.TUNNEL_H))
                 if kd == 1:
                     c_ = cover[a:b + 1]
                     k0, k1 = int(len(c_) * 0.2), max(int(len(c_) * 0.8), int(len(c_) * 0.2) + 1)
@@ -15546,7 +15653,12 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
             face_chunks, covered = got
             for ch in bridge_out:
                 f = ch.get("fid")
-                if (f is not None and roadsys.feature(f) in covered) or (f is None and not ch.get("tunnel")):
+                # (tq335: a fid-less chunk: rampmerges' paint ("ramp_merge", roads._chunk) hidden only where the road
+                # system draws that paint; any other (V3's deck faces and markings, roadsurf3_decks: no fid, no
+                # owner kept) as before, hidden once the road system draws this tile's decks)
+                if (f is not None and roadsys.feature(f) in covered) or (
+                        f is None and not ch.get("tunnel") and (
+                            "ramp_merge" not in ch or roadsys.paint_drawn(ch.get("n", ()), ch.get("m"), face_chunks))):
                     ch["rs_hide"] = True
             skews = face_chunks[0].get("rs_skews") if face_chunks else None
             if skews:
@@ -15772,6 +15884,17 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
                     # each side of the bars
                     for sd in (1, -1):
                         chunks.append(_chunk(EDGE_LINE, LADDER_LINE_W, offset_polyline(ab, sd * cw["w"] / 2)))
+    if str(country or "").upper() in APPROACH_COUNTRIES:
+        # Lithuania (round 47, Rapolas 2026-12-11): KET 1.1 solid lane lines on the last APPROACH_M before a junction
+        # that stops traffic (signals, stop signs), over the broken lane lines (dashed between same-direction lanes)
+        try:
+            import furniture as _fu
+            for line_ in approach_lines(_fu.give_way_arms(roads, signals, country, priority, stops=True), left_hand):
+                mid = line_[len(line_) // 2]
+                if skin_own(float(mid[0]), float(mid[1])):
+                    chunks.append(_chunk({**EDGE_LINE, "kind": "lane"}, APPROACH_LINE_W, line_))
+        except Exception as ex:
+            log.warning("approach lines: %s: %s", type(ex).__name__, ex)
     import markings
     for fid, spec, pts, lon in roads:               # turn arrows (OpenStreetMap turn:lanes; MUTCD 3B.20)
         tags = lane_tags(*seen[fid][:2]) if fid in seen else None
@@ -16115,6 +16238,10 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
                 ramps = [] if detached else junctions.ramp_ranges(run, rl)
                 walks.append({"pts": run, "side": side, "caps": caps, "ramps": ramps, "w": w, "fid": fid,
                               "median": rn.get("median", False), **style, **v2_extra})
+                if MEDIAN_LAWN_ON and rn.get("median") and w >= MEDIAN_LAWN_MIN_W and not style:
+                    # (a median's band: lawn inside its curb, as a roundabout island's planting: sidewalks.PLANTINGS)
+                    walks[-1].update(brick=True, mat=_sw.PLANTINGS[0])
+                    walks[-1].pop("town_mat", None)
                 if v2_extra:
                     ends = []
                     for q in (run[0, :2], run[-1, :2]):
@@ -16567,11 +16694,44 @@ def fail_retry_s(fails, e):
 # does not depend on it.
 SHORT_RETRY_S = 3
 SHORT_RETRY_MAX_S = 120
+# A short skin the same as the one sent for the anchor goes again this many times at its retries (tq375 round 2: the
+# mod reports no skin it failed to apply, roads.lua onSkin; the identical short retries were the only way back), then
+# no more: before, it went at every retry, every 2 min for good.
+SKIN_SAME_RESENDS = 2
+# (tq408 slice A, opt-in BNGE_SHORT_CLIMB=1, read at import; off: no state, every wait as above) a tile whose short
+# result is the SHORT_CLIMB_N-th or later in a row with the very same identity (_short_identity) waits
+# SHORT_RETRY_MAX_S from that result, not short_retry_s(n): the same bytes again at 12, 24, 48, 96 s were CPU for
+# nothing (tq384's traces). Never longer than the cap; only when a short tile is built again changes, never what a
+# build makes or sends (scheduling only: in no key, blockcache._ENV_IGNORED). GeoTracker._short_climb.
+SHORT_CLIMB = os.environ.get("BNGE_SHORT_CLIMB", "").strip().lower() in ("1", "on", "yes", "true")
+SHORT_CLIMB_N = 3
 
 
 def short_retry_s(n):
     """s (an int) before a road tile built short n times in a row is built again (GeoTracker._built)."""
     return min(SHORT_RETRY_MAX_S, SHORT_RETRY_S << min(max(int(n), 1) - 1, 16))
+
+
+def _short_identity(res, content, skin, make):
+    """(tq408) A road geotile result's identity for SHORT_CLIMB, or None (no identity: the count is dropped): what was
+    asked; per asked part its "h" and whether it is whole (a "complete" other than False: blockworker sets only
+    complete=False, and a cached whole skin has none, Codex r3); the exact parts' names, exact_short, the deck's hash
+    and its deck_follow. An asked content or skin that did not come back, or without an h: None."""
+    def part(asked, got, at):
+        if not asked:
+            return None, None
+        info = got[at] if isinstance(got, (tuple, list)) and len(got) > at else None
+        if not isinstance(info, dict) or info.get("h") is None:
+            raise LookupError
+        return info["h"], info.get("complete") is not False
+    try:
+        ch, cc = part(content, res.get("content"), 2)
+        sh, sc = part(skin, res.get("skin"), 1)
+    except LookupError:
+        return None
+    exact = tuple(sorted(res.get("exact") or ())) if make is not None else None
+    return (bool(content), bool(skin), make is not None, ch, cc, sh, sc, exact, bool(res.get("exact_short")),
+            res.get("exact_deck_hash"), res.get("deck_follow"))
 
 
 TILE_STUCK_S = 90.0             # s a road tile's build may take before the log says it may be stuck
@@ -16839,6 +16999,12 @@ class GeoTracker:
         self.swap_sealed = False
         self.deck_follow = {}
         self.skin_h = {}        # (gx, gy) -> the digest of the skin sent (blockworker._geo_skin's "h")
+        # (gx, gy) whose skin of self.aid with digest skin_h went to the mod and is still its own, short or not (tq375:
+        # a short skin's retry built the same bytes again and again and sent them each time, every 2 min for good;
+        # skins keeps meaning a whole skin sent). Out wherever the mod can have lost it: a new anchor, a drop, again(),
+        # reskin, a swap given up, content sent (roads.lua onGeoTile makes the tile anew, without its skin)
+        self.skin_kept = set()
+        self.skin_same = {}     # (gx, gy) -> its kept skin's identical re-sends so far (SKIN_SAME_RESENDS)
         self.skin_gen = 0       # (reskin) bumped when every skin is due again: a skin started before is not counted
         self.reskinning = set()     # (gx, gy) whose skin reskin asked for again: done for progress() meanwhile
 
@@ -16859,8 +17025,10 @@ class GeoTracker:
         if keys is None:
             self.reskinning |= self.skins
             self.skins = set()
+            self.skin_kept = set()
             self.skin_gen += 1
             return
+        self.skin_kept -= set(keys)
         due = (self.skins | self.building | self.reskinning) & set(keys)
         if not due:
             return
@@ -16945,6 +17113,8 @@ class GeoTracker:
                         table.pop(item, None)
                     else:
                         table[item] = old
+            # (the mod's swapAbort: the staged skins go, the old ones back; which it holds is not known here)
+            self.skin_kept.difference_update(prior.keys() | versions.keys() | acquired.keys())
             for key, (conn, aid) in acquired.items():
                 self.retry.pop(key, None)
                 self._drop_tile(conn, aid, key)
@@ -16962,6 +17132,8 @@ class GeoTracker:
             local = getattr(conn, "road_patch", False)
             if replay and (not local or (key in self.skins and version == self.skin_version(key))):
                 conn.send(replay())
+            else:
+                self.skin_kept.discard(key)     # (the new content's tile came without its skin)
         self.reskin(deferred)
         self.again(content_due)
         return sent_content
@@ -17019,6 +17191,7 @@ class GeoTracker:
         for k in keys:
             self.sent.discard(k)
             self.skins.discard(k)
+            self.skin_kept.discard(k)
             self.need = {nk: v for nk, v in self.need.items() if nk[0] != k}
 
     def exact_need(self, key, aid=None, frame=None):
@@ -17055,8 +17228,12 @@ class GeoTracker:
                 old = min(a for a in self.frames if a != aid)
                 del self.frames[old]
             self.skins, self.retry, self.fails, self.started, self.stuck_said = set(), {}, {}, {}, set()
+            self.skin_kept = set()      # (another anchor's skins: the mod's are not this one's)
+            self.skin_same = {}
             self.shorts = {}            # (a new anchor: new inputs, its short tiles' waits from SHORT_RETRY_S again)
             self.short_due = {}
+            if "ident" in self.__dict__:
+                self.ident = {}
             self.need = {}
             self.deck_retried = set()
             self.__dict__.pop("tile_gen", None)
@@ -17073,6 +17250,8 @@ class GeoTracker:
         # fail_retry_s's 5 min; once per tile until it builds or the anchor changes, Codex stallfix #10)
         retried = self.__dict__.setdefault("deck_retried", set())
         for k in getattr(self, "deck_first", None) or ():
+            if SHORT_CLIMB:
+                self._short_unclimb(k)
             if k not in retried and self.retry.get(k, 0.) > now:
                 self.retry.pop(k, None)
                 retried.add(k)
@@ -17136,11 +17315,61 @@ class GeoTracker:
         wanted_at = self.__dict__.get("wanted_at") or {}
         held = (self.sent, self.building, self.futs, self.retry, self.swap_required, self.redo,
                 set(getattr(self, "deck_first", None) or ()))
+        ident = self.__dict__.get("ident", {})
+        for k, e in list(ident.items()):
+            # (SHORT_CLIMB: a climbed wait holds a left tile no longer than stock's would have, whose deadline the
+            # scheduler has expired by now (roads.rs expire): gone as stock's, so a return is built at once; Codex
+            # tq408a r1 P2)
+            if (e[2] is not None and e[2] <= now and self.retry.get(k) == e[3] and wanted_at.get(k) != now
+                    and not any(k in h for h in held if h is not self.retry)):
+                del self.retry[k]
         for k in [k for k in self.short_due if wanted_at.get(k) != now and not any(k in h for h in held)]:
             self.short_due.pop(k, None)
             self.shorts.pop(k, None)
+            ident.pop(k, None)
         for k in [k for k in self.__dict__.get("shorts", ()) if k not in self.short_due]:
             self.shorts.pop(k, None)     # (a count with no deadline: none is set without the other)
+            ident.pop(k, None)
+
+    def _short_unclimb(self, k):
+        """(SHORT_CLIMB, the deck guard's loop, on_pose) a tile the mod's deck guard waits on, in a climbed wait: its
+        stock deadline back before the guard's test, so the guard's one-time bypass is spent only when stock's own
+        deadline is still ahead. Only while retry still holds the deadline the climb wrote (redo_all, a failure or a
+        drop replaced it: that one stays, Codex r3); the saved deadline is used once."""
+        ident = self.__dict__.get("ident") or {}
+        e = ident.get(k)
+        if e is None or e[2] is None:
+            return
+        if self.retry.get(k) == e[3]:
+            self.retry[k] = e[2]
+            if self.short_due.get(k) == e[3]:
+                self.short_due[k] = e[2]
+        ident[k] = (e[0], e[1], None, None)
+
+    def _short_climb(self, key, prev, res, content, skin, make, short_wait, skin_short, plain):
+        """(SHORT_CLIMB, the end of _built, this anchor's result) the tile's identity count (ident: key -> (identity,
+        results in a row, the stock deadline and the climbed one when this result climbed)); a short result that is
+        the SHORT_CLIMB_N-th identical in a row waits SHORT_RETRY_MAX_S from its own time when plain (no swap, not
+        stale, no obsolete skin, make None or "auto", content or skin asked, not a deck guard tile) and its short skin
+        owes no identical re-send (skin_same, read after _built's update). n stays stock's."""
+        if not short_wait:
+            return
+        me = _short_identity(res, content, skin, make)
+        if me is None:
+            return                      # (no identity: the count dropped, the wait stock's)
+        count = prev[1] + 1 if prev is not None and prev[0] == me else 1
+        ident = self.__dict__.setdefault("ident", {})
+        ident[key] = (me, count, None, None)
+        if count < SHORT_CLIMB_N or not plain:
+            return
+        if skin_short and self.skin_same.get(key, 0) < SKIN_SAME_RESENDS:
+            return
+        stock = short_wait[0]
+        n = self.__dict__.get("shorts", {}).get(key, 1)
+        due = stock - short_retry_s(n) + SHORT_RETRY_MAX_S     # (the instant stock took + the cap: no second read)
+        if due > stock and self.retry.get(key) == stock:
+            self.retry[key] = self.short_due[key] = due
+            ident[key] = (me, count, stock, due)
 
     def _drop_tile(self, conn, aid, k):
         import geotiles
@@ -17154,6 +17383,8 @@ class GeoTracker:
             self.swap_held.pop(k, None)
         self.sent.discard(k)
         self.skins.discard(k)
+        self.skin_kept.discard(k)
+        self.skin_same.pop(k, None)
         if hasattr(self, "tile_gen"):
             self.tile_gen.pop(k, None)
         self.skin_h.pop(k, None)
@@ -17166,6 +17397,7 @@ class GeoTracker:
         # (its short builds in a row go with it: a later visit's first short build waits SHORT_RETRY_S, not the
         # departed tile's grown wait, and a long drive keeps no counter per tile it left)
         self.__dict__.setdefault("shorts", {}).pop(k, None)
+        self.__dict__.get("ident", {}).pop(k, None)
         # (and its short wait: a revisit before the deadline builds it at once, Codex tq205b r1 #2; a failure's
         # cooldown, set over the short deadline, stays)
         due = self.__dict__.setdefault("short_due", {}).pop(k, None)
@@ -17196,8 +17428,11 @@ class GeoTracker:
             fut.exception()  # Consume an obsolete worker error without applying its retry cooldown.
         if discarded or self.closed or fut.cancelled():
             return
+        # (SHORT_CLIMB: the tile's identity count taken out; only _short_climb, at the end, puts one back: every early
+        # return below (a failure, None, a stale result under a swap, a local swap's short result) drops it)
+        climb_prev = self.__dict__.get("ident", {}).pop(key, None) if SHORT_CLIMB else None
         s = getattr(conn, "s", None)
-        local_swap = self.swap is not None and getattr(conn, "road_patch", False)
+        local_swap =self.swap is not None and getattr(conn, "road_patch", False)
         managed = getattr(conn, "road_patch", False) or getattr(s, "roadstate", None) is not None
         stage_deck = self.swap is not None and managed
         global_gen, tile_gen = gen if isinstance(gen, tuple) else (gen, 0)
@@ -17265,6 +17500,7 @@ class GeoTracker:
                 self.swap_required.add(key)
                 self.reskinning.add(key)
                 self.skins.discard(key)
+                self.skin_kept.discard(key)
                 self.swap_versions.pop(key, None)
             if key in self.sent:
                 self.redo.add(key)
@@ -17360,6 +17596,8 @@ class GeoTracker:
                 self.swap_versions.pop(key, None)
             else:
                 conn.send(_geo_shape_message(conn, m, pool, files, snapshots))
+                # (the mod makes the tile anew for new content, its skin gone with the old one: roads.lua onGeoTile)
+                self.skin_kept.discard(key)
         if content_short:
             self.redo.add(key)
             self.retry[key] = short_retry()
@@ -17401,11 +17639,29 @@ class GeoTracker:
             sk = sk0 = None
         if local_swap and skin and sk is None:
             self.skins.discard(key)
+            self.skin_kept.discard(key)
             self.swap_versions.pop(key, None)
+        same = False
         if skin and sk is not None:
             h1 = (sk[1] or {}).get("h") if len(sk) > 1 else None
-            if again and not local_swap and h1 is not None and self.skin_h.get(key) == h1 and key in self.skins:
-                sk = None               # (the same skin as the one the mod has)
+            # (the same skin as the one the mod has: not sent again. skin_kept: one sent for this anchor and not lost
+            # since, short or whole: a short tile's retries, every 2 min for as long as it stays short, sent the same
+            # bytes each time before, tq375. Still sent: SKIN_SAME_RESENDS times at its first short retries (the mod
+            # tells no failure to apply one: these were its only way back) and once whole (the tile then done, its
+            # retries over); content sent by this build: the mod made the tile anew, without a skin)
+            content_now = c is not None and not held_content
+            kept_same = (not local_swap and h1 is not None and self.skin_h.get(key) == h1 and not content_now
+                         and key in self.skin_kept)
+            same = (not local_swap and h1 is not None and self.skin_h.get(key) == h1 and not content_now
+                    and ((again and key in self.skins)
+                         or (kept_same and skin_short and self.skin_same.get(key, 0) >= SKIN_SAME_RESENDS)))
+            if not same:
+                if kept_same:
+                    self.skin_same[key] = self.skin_same.get(key, 0) + 1
+                else:
+                    self.skin_same.pop(key, None)
+            if same:
+                sk = None
             else:
                 self.skin_h[key] = h1
 
@@ -17422,14 +17678,16 @@ class GeoTracker:
                 names = (sk0[1] or {}).get("names") or blockworker.geo_names(gkey, aid)
                 files = {w: name for w, name in names.items() if w != "json"}
             return _geo_shape_message(conn, m, pool, files, snapshots)
-        if skin and sk is not None:
+        if skin and (sk is not None or (same and not skin_short)):
             if gen is None or global_gen == self.skin_gen:
                 self.skins.add(key)         # (else started before a reskin: made with the old inputs, still due)
                 getattr(self, "reskinning", set()).discard(key)
+        if skin and sk is not None:
             self.stats["skins"] += 1
             if self.swap is not None:
                 self.swap_staged += 1
             conn.send(skin_msg(sk[0], self.swap))
+            self.skin_kept.add(key)
         if skin_short:
             self.skins.discard(key)
             self.reskinning.add(key)
@@ -17461,6 +17719,10 @@ class GeoTracker:
                     conn.send(_geo_shape_message(conn, m, pool, files, snapshots))
         if make and c is None:
             self.need[(key, aid)] = {w: v for w, v in (self.need.get((key, aid)) or {}).items() if w not in ex}
+        if SHORT_CLIMB:
+            plain = (not res.get("stale") and self.swap is None and not obsolete_skin and make in (None, "auto")
+                     and bool(content or skin) and key not in (getattr(self, "deck_first", None) or ()))
+            self._short_climb(key, climb_prev, res, content, skin, make, short_wait, skin_short, plain)
 
 
 def _geo_inline_paths(res):

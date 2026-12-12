@@ -501,12 +501,86 @@ def _deck_segments(decks):
 RAIL_CLEAR_M = 0.25             # m a rail across a road's line keeps clear of its carriageway's edge
 LANE_CENTER_M = 1.5             # m of the centre line that stays put: a median, not a side rail drawn in the lane
 CROSS_SAMPLES = 7               # points along a module checked
+# A ground rail module still standing this deep inside a carriageway it runs along after _shift_to_edge (and not on
+# its centre line: a centre barrier) is dropped: it is a mapping / width mismatch, a piece sticking into the lanes
+# (Geležinio Vilko g., Vilnius; Rapolas, 2026-12-08). BNE_RAIL_IN_LANE=keep: as before.
+IN_LANE_DROP_M = 0.6
+IN_LANE_DROP_ON = os.environ.get("BNE_RAIL_IN_LANE", "drop") != "keep"
+
+# Nor across a deck's lanes at its own height (a stacked interchange, tq337: rails mapped 34-90 deg across a
+# motorway deck, related to a nearer aligned deck, stood at the crossed deck's height, 38 modules in its lanes at one
+# junction). The test is made at the height a row is given, against every deck at that level, so the deck it is
+# related to and the one whose height it took need not be the same, and it holds whichever that is.
+LANE_PARALLEL_DOT = 0.97        # |cos| of 14 deg: a module this well aligned with a deck runs along it
+LANE_INSET_M = 0.3              # m inside a deck's drawn outline (its uncertainty) a skewed module may reach
+LANE_LEVEL_TOL_M = 2.5          # m: a deck this near a module's height is its level (stacked decks: 5 m and more)
+# Known gaps of this test (reviewed residuals, not done):
+#  - It does not cover rails crossing at 14 deg or less (treated as aligned), nor rails crossing a road at ground
+#    level (the ground mode is unchanged: only deck and median rows are tested).
+#  - The deck height is taken on the deck's own line, and the module's height is linear between its ends (a flat-z
+#    test), not a height sampled across the carriageway, so a banked or sloping deck can differ a little.
+#  - The lane test uses the drawn pavement width; a shoulder-only flare inside that width, outside the travel lanes,
+#    is judged the same as a rail across the lanes.
+
+
+def _deck_level_segments(decks):
+    """Deck centre-line segments with their end heights: start, unit, length, half width, z0, z1. Decks and segments
+    without a finite height are left out (no level: never tested against)."""
+    cols = {"a": [], "unit": [], "len": [], "half": [], "z0": [], "z1": []}
+    for deck in decks or ():
+        line = np.asarray(deck.get("n", ()), np.float64)
+        if line.ndim != 2 or len(line) < 2 or line.shape[1] < 3:
+            continue
+        d = np.diff(line[:, :2], axis=0)
+        length = dnp.hypot(d[:, 0], d[:, 1])
+        width = float(deck.get("w", 0.0))
+        keep = (length > 1e-6) & np.isfinite(line[:-1, 2]) & np.isfinite(line[1:, 2])
+        if not keep.any():
+            continue
+        cols["a"].append(line[:-1, :2][keep])
+        cols["unit"].append(d[keep] / length[keep, None])
+        cols["len"].append(length[keep])
+        cols["half"].append(np.full(int(keep.sum()), max(0.0, width if np.isfinite(width) else 0.0) / 2.0))
+        cols["z0"].append(line[:-1, 2][keep])
+        cols["z1"].append(line[1:, 2][keep])
+    if not cols["a"]:
+        return None
+    return {key: np.concatenate(val) for key, val in cols.items()}
+
+
+def _across_deck_lanes(a, b, za, zb, lsegs):
+    """Whether a module (a to b, at heights za to zb) stands across a deck's lanes at its own height: one of
+    CROSS_SAMPLES points along it is more than LANE_INSET_M inside the drawn half width of a deck segment it is not
+    aligned with (|dot| < LANE_PARALLEL_DOT) whose height there is within LANE_LEVEL_TOL_M of its own, and inside the
+    outline (half + RAIL_CLEAR_M) of no aligned segment at that level (the deck it runs along: its centre or median
+    rail, a ramp's rail where outlines overlap). Order-free (any over all segments). A function of the module's line
+    and heights only: a cap, on its module's line, gets the module's decision."""
+    if lsegs is None:
+        return False
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    direction = b - a
+    length = float(dnp.hypot(direction[0], direction[1]))
+    if length < 1e-6:
+        return False
+    s = np.linspace(0.0, 1.0, CROSS_SAMPLES)
+    pts = a + s[:, None] * direction
+    zr = float(za) + s * (float(zb) - float(za))
+    su, sl, sh = lsegs["unit"], lsegs["len"], lsegs["half"]
+    par = np.abs(dnp.matmul(su, direction / length)) >= LANE_PARALLEL_DOT
+    v = pts[:, None, :] - lsegs["a"][None]
+    along = np.clip(np.sum(v * su[None], axis=2), 0.0, sl[None])
+    d = dnp.hypot(*(v - along[..., None] * su[None]).transpose(2, 0, 1))
+    zs = lsegs["z0"][None] + (lsegs["z1"] - lsegs["z0"])[None] * (along / sl[None])
+    level = np.abs(zs - zr[:, None]) <= LANE_LEVEL_TOL_M
+    deep = ((d < sh[None] - LANE_INSET_M) & level & ~par[None]).any(axis=1)
+    owned = ((d < sh[None] + RAIL_CLEAR_M) & level & par[None]).any(axis=1)
+    return bool(np.any(deep & ~owned))
 
 
 def _road_segments(roads):
     """Ground carriageway segments (build_tile roads_out: (fid, spec, centreline (k, >= 2), ...)): start, unit,
     length, half width."""
-    cols = {"a": [], "unit": [], "len": [], "half": []}
+    cols = {"a": [], "unit": [], "len": [], "half": [], "oneway": []}
     for item in roads or ():
         spec, line = item[1], np.asarray(item[2], np.float64)
         if spec is None or line.ndim != 2 or len(line) < 2:
@@ -520,6 +594,7 @@ def _road_segments(roads):
         cols["unit"].append(d[keep] / length[keep, None])
         cols["len"].append(length[keep])
         cols["half"].append(np.full(int(keep.sum()), float(spec.width) / 2.0))
+        cols["oneway"].append(np.full(int(keep.sum()), bool(getattr(spec, "oneway", False))))
     if not cols["a"]:
         return None
     return {key: np.concatenate(val) for key, val in cols.items()}
@@ -600,10 +675,35 @@ def _along_road(a, b, rsegs):
                 gap = (h1, sep - h2, d2[j])
     return {"dot": float(dots[k]), "lat": float(lateral[k]), "half": float(rsegs["half"][k]),
             "origin": np.asarray(rsegs["a"][k], np.float64), "unit": np.asarray(unit, np.float64),
-            "median": median, "gap": gap}
+            "median": median, "gap": gap,
+            "oneway": bool(rsegs["oneway"][k]) if "oneway" in rsegs else False}
 
 
-def _shift_to_edge(a, b, road):
+def _in_lanes(a, b, rsegs):
+    """Whether a ground rail module (a to b) stands inside the lanes of a carriageway it runs along: any of
+    CROSS_SAMPLES points more than IN_LANE_DROP_M inside its edge, except on its centre line (within LANE_CENTER_M:
+    a centre barrier)."""
+    if rsegs is None or not IN_LANE_DROP_ON:
+        return False
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    direction = b - a
+    tangent_len = float(dnp.hypot(direction[0], direction[1]))
+    if tangent_len < 1e-6:
+        return False
+    aligned = np.abs(dnp.matmul(rsegs["unit"], direction / tangent_len)) >= PARAPET_PARALLEL_DOT
+    if not aligned.any():
+        return False
+    sa, su, sl, sh = rsegs["a"][aligned], rsegs["unit"][aligned], rsegs["len"][aligned], rsegs["half"][aligned]
+    pts = a + np.linspace(0.0, 1.0, CROSS_SAMPLES)[:, None] * direction
+    v = pts[:, None, :] - sa[None]
+    along = np.sum(v * su[None], axis=2)
+    on = (along >= 0.0) & (along <= sl[None])                                   # (beside the segment, not past its ends)
+    lat = np.abs(v[..., 0] * su[None, :, 1] - v[..., 1] * su[None, :, 0])
+    inside = on & (lat < sh[None] - IN_LANE_DROP_M) & (lat > LANE_CENTER_M)
+    return bool(inside.any())
+
+
+def _shift_to_edge(a, b, road, rail=None):
     """Move both ends of a side rail out to its carriageway edge. A centre barrier, and a rail already outside the
     edge stay where they were mapped; a median barrier too, unless it stands on either carriageway's lanes: then
     it goes to the middle of the gap between their edges (the S7 at Gdansk: a mapped median's jersey barrier
@@ -612,10 +712,33 @@ def _shift_to_edge(a, b, road):
         return a, b
     if road["median"]:
         return _to_gap(a, b, road["gap"], road["lat"], road["origin"], road["unit"])
-    if abs(road["lat"]) <= LANE_CENTER_M or abs(road["lat"]) >= road["half"] - 0.05:
+    if abs(road["lat"]) >= road["half"] - 0.05:
         return a, b
-    target = math.copysign(road["half"] + RAIL_CLEAR_M, road["lat"])
+    # (rail: the whole mapped rail's call, _rail_call: a centre barrier, or a side rail and its side. Decided module by
+    # module, a rail wandering around LANE_CENTER_M was cut into pieces left in the lane and pieces at the edge)
+    centre = abs(road["lat"]) <= LANE_CENTER_M if rail is None else rail[0]
+    if centre:
+        return a, b
+    side = road["lat"] if rail is None or abs(road["lat"]) > LANE_CENTER_M else rail[1]
+    target = math.copysign(road["half"] + RAIL_CLEAR_M, side)
     return _moved(a, b, target, road["origin"], road["unit"])
+
+
+def _rail_call(spans, rsegs):
+    """One call for a whole mapped rail (spans: (k, a, b, p, rank)): (centre barrier?, the side of the road it is on),
+    by the median of its modules' offsets from the ground carriageways they run along (no median, no deck); None: no
+    module runs along one."""
+    if rsegs is None:
+        return None
+    lats = []
+    for _k, a, b, _p, _r in spans:
+        road = _along_road(a, b, rsegs)
+        if road is not None and not road["median"]:
+            lats.append(road["lat"])
+    if not lats:
+        return None
+    med = float(np.median(np.abs(lats)))
+    return med <= LANE_CENTER_M, float(np.median(lats)) or 1.0
 
 
 def _to_gap(a, b, gap, lat, origin, unit):
@@ -972,6 +1095,7 @@ def _mapped_forest_rows(frame, infra_fn, exact, elev, decks=(), parapets=(), bri
 
                 if not spans:
                     continue
+                call = _rail_call(spans, rsegs)
                 _, first_a, first_b, _, first_rank = spans[0]
                 _, last_a, last_b, _, last_rank = spans[-1]
                 candidates = []
@@ -1039,12 +1163,15 @@ def _mapped_forest_rows(frame, infra_fn, exact, elev, decks=(), parapets=(), bri
                             if shifts is not None:
                                 mode = "join"
                     if mode == "ground":
-                        source_a, source_b = _shift_to_edge(source_a, source_b, road)
+                        source_a, source_b = _shift_to_edge(source_a, source_b, road, call)
                     elif mode == "median":                 # (off either deck's lanes, #1025)
                         source_a, source_b = _to_gap(source_a, source_b, rel["gap"], rel["slat"], rel["origin"],
                                                      rel["unit"])
                     if mode not in ("deck", "median") and _across_road(source_a, source_b, rsegs):
                         continue                               # across a road's lanes: no real rail stands there
+                    if mode == "ground" and not (road is not None and road["median"]) \
+                            and _in_lanes(source_a, source_b, rsegs):
+                        continue                               # still on a carriageway's lanes after the shift
                     # The span of a bridge is a deck, not a ground road, so a rail that cuts across it
                     # and follows no carriageway is never caught above. Where the bank is at the road's
                     # height that piece stands in the lane. A rail that does follow a road stays.
@@ -1117,6 +1244,7 @@ def _mapped_forest_rows(frame, infra_fn, exact, elev, decks=(), parapets=(), bri
                 sample_deck_hints.append(None)
     heights, ground_z, deck_z = _surface_info(frame, np.asarray(sample_points, np.float64), elev, decks,
                                               deck_preference=sample_deck_hints)
+    lsegs = _deck_level_segments(decks)
     rows = []
     for i, pl in enumerate(placements):
         j = slice(3 * i, 3 * i + 3)
@@ -1137,6 +1265,8 @@ def _mapped_forest_rows(frame, infra_fn, exact, elev, decks=(), parapets=(), bri
             z, za, zb = (float(dz[0]) if np.isfinite(dz[0]) else z,
                          float(dz[1]) if np.isfinite(dz[1]) else za,
                          float(dz[2]) if np.isfinite(dz[2]) else zb)
+            if _across_deck_lanes(pl["ma"], pl["mb"], za, zb, lsegs):
+                continue                # across the lanes of a deck at the height it stands at: no rail stands there
         elif mode == "join":
             gz = ground_z[j]
             at = pl["axis_at"]

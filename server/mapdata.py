@@ -231,7 +231,31 @@ def _source(layer, release):
         return "overture", release
     if layer == "landcover":
         return "worldcover", maprasters.WORLDCOVER_RELEASE
-    return "chm", maprasters.CHM_RELEASE
+    # (LidarBC's canopy blended in, BNE_BC_CANOPY: a folder of its own, so a cell built in one mode is never read in
+    # the other; nor is the canopy then taken from a CIP cell, _cip_layer. Codex r384-vegkey P1)
+    # (its indexes' identity too, maprasters.bc_ident: Codex r384-vegkey r3 P1)
+    return "chm", maprasters.CHM_RELEASE + (f"-bc{maprasters.bc_ident()}" if maprasters.BC_CANOPY else "")
+
+
+def _mode_ok(layer, arrays):
+    """False for a canopy cell with LidarBC's blended in read without BNE_BC_CANOPY: such cells were written to the
+    plain folder before the "-bc" one (_source; Codex r384-vegkey r2 P1). It is built again (and written over)."""
+    if layer != "canopy" or maprasters.BC_CANOPY:
+        return True
+    try:
+        return json.loads(str(arrays["provenance"])).get("id") != LIDAR_CANOPY["id"]
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return True
+
+
+def _if_mode_ok(layer, arrays):
+    return arrays if arrays is not None and _mode_ok(layer, arrays) else None
+
+
+def _cip_layer(layer):
+    """Is the layer taken from its CIP cell (cip.py) when it has one? Not the canopy with LidarBC's blended in: the
+    CIP cells hold Meta / WRI's alone."""
+    return not (layer == "canopy" and maprasters.BC_CANOPY)
 
 
 def _key(key):
@@ -650,6 +674,7 @@ class MapData:
         self._rails(key, layer, c)
         self._lanes(key, layer, c)
         self._drive(key, layer, c)
+        self._city(c)
         if all(c.__dict__.get(f) == feats.__dict__.get(f) for f in ("_rails_built", "_lanes_built", "_drive_built")):
             return feats                    # (nothing joined: unreachable again, faulted by the join)
         k = (str(_key(key)), layer)
@@ -675,6 +700,25 @@ class MapData:
                 feats.__dict__["_drive_built"] = built
         except Exception as e:      # (the roads as they are)
             log.debug("drivetags join %s: %s: %s", key, type(e).__name__, e)
+
+    def _landmarks(self, feats):
+        """The roads layer without the ways a hand-built Vilnius landmark replaces (vilniuslandmarks.py: a footbridge
+        model's own deck), before anything else reads the rows. Nothing without the rules file."""
+        try:
+            import vilniuslandmarks
+            return vilniuslandmarks.drop(feats)
+        except Exception as e:      # (the roads as they are)
+            log.debug("vilniuslandmarks: %s: %s", type(e).__name__, e)
+            return feats
+
+    def _city(self, feats):
+        """Vilnius municipality street data on the roads layer (vilniuscity.py: surfaces, bus lanes), in place; after
+        _drive (it rewrites osm_surface). Nothing without the city's file."""
+        try:
+            import vilniuscity
+            vilniuscity.join(feats)
+        except Exception as e:      # (the roads as they are)
+            log.debug("vilniuscity join: %s: %s", type(e).__name__, e)
 
     # --- the roads layer as decoded, on disk (roadlayercache.py) ---------------------------------
     def _dec_dir(self, key, layer):
@@ -725,7 +769,7 @@ class MapData:
         except OSError:
             pass
         r = getattr(self, "cip", None)
-        if r is not None and r.has_section(key, f"m:{self.layer_name(layer)}"):
+        if r is not None and _cip_layer(layer) and r.has_section(key, f"m:{self.layer_name(layer)}"):
             return f"cip {r.build} {key}"
         return None
 
@@ -754,7 +798,7 @@ class MapData:
             pass
         try:
             r = getattr(self, "cip", None)
-            if r is not None and r.has_section(key, f"m:{self.layer_name(layer)}"):
+            if r is not None and _cip_layer(layer) and r.has_section(key, f"m:{self.layer_name(layer)}"):
                 return f"cip {r.build} {key}"
         except (OSError, ValueError):
             pass
@@ -1130,7 +1174,7 @@ class MapData:
         if os.path.exists(self.path(key, layer)):
             return True
         r = getattr(self, "cip", None)
-        return r is not None and r.has_section(_key(key), f"m:{self.layer_name(layer)}")
+        return r is not None and _cip_layer(layer) and r.has_section(_key(key), f"m:{self.layer_name(layer)}")
 
     def layer_provenance(self, key, layer, wait=False):
         """The provenance dict of a cached layer file, None when it is not cached (or has none, or, wait false, not
@@ -1162,7 +1206,8 @@ class MapData:
         except FileNotFoundError:
             kl = self.__dict__.get("_prov_keys", {}).get(path)
             r = getattr(self, "cip", None)
-            if kl is not None and r is not None and r.has_section(kl[0], f"m:{self.layer_name(kl[1])}"):
+            if kl is not None and r is not None and _cip_layer(kl[1]) and \
+                    r.has_section(kl[0], f"m:{self.layer_name(kl[1])}"):
                 got = cip.layer_arrays(r, kl[0], self.layer_name(kl[1]), "background")    # (on disk: no fetch)
                 if got is not None and "provenance" in got:
                     p = json.loads(str(got["provenance"]))
@@ -1232,9 +1277,9 @@ class MapData:
     def _build(self, key, layer, kind):
         """(content arrays, provenance record or None) of one layer, from the sources (or their CIP cell: the same
         arrays)."""
-        if getattr(self, "cip", None) is not None:
+        if getattr(self, "cip", None) is not None and _cip_layer(layer):
             got = cip.layer_arrays(self.cip, key, self.layer_name(layer), kind)
-            if got is not None:
+            if got is not None and _mode_ok(layer, got):
                 return got
         if layer in VECTOR_LAYERS:
             # the roads' OpenStreetMap tag shard tile is fetched alongside Overture's (each half a fresh cell's wait),
@@ -1682,16 +1727,16 @@ class MapData:
         key = _key(key)
         path = self.path(key, layer)
         arrays = self._mirror_load(path)
-        if arrays is not None:
+        if arrays is not None and _mode_ok(layer, arrays):
             return arrays, True
         arrays = self._load(path)
-        if arrays is not None:
+        if arrays is not None and _mode_ok(layer, arrays):
             return self._mirrored(key, layer, path, arrays), True
-        if getattr(self, "cip", None) is not None:
+        if getattr(self, "cip", None) is not None and _cip_layer(layer):
             # (CIP on: the cell's arrays from its CIP cell as they are, ~ms; no cell file, no mirror: the CIP cell is
             # the copy on disk)
             got = cip.layer_arrays(self.cip, key, self.layer_name(layer), kind)
-            if got is not None:
+            if got is not None and _mode_ok(layer, got):    # (a CIP built with LidarBC's blend: from the sources)
                 return got, True
         # (the tiles failed less than STAND_IN_S ago: the fallback's outcome again, a stand-in still; the tiles' file,
         # once there, is read above before this)
@@ -1700,7 +1745,7 @@ class MapData:
             return got, False
         with self._key_lock(key, layer):
             # another thread, or another of the server's processes (xproc), built it meanwhile
-            arrays, mine = xproc.once(path + ".lock", lambda: self._load(path), BUILD_WAIT_S, kind)
+            arrays, mine = xproc.once(path + ".lock", lambda: _if_mode_ok(layer, self._load(path)), BUILD_WAIT_S, kind)
             if arrays is not None:
                 self._stand_in_drop(path)
                 return self._mirrored(key, layer, path, arrays), True
@@ -1933,6 +1978,8 @@ class MapData:
                 osm_ok = True
                 if made:
                     f = mapgeom.Features.from_arrays(layer, arrays, "")
+                    if layer == "roads":
+                        f = self._landmarks(f)     # (ways a Vilnius landmark model replaces: vilniuslandmarks.py)
                     moved = False
                     if layer == "roads":
                         # (OpenStreetMap's road tags of the run's build: the file is Overture's alone, roads 10)
@@ -1960,6 +2007,7 @@ class MapData:
                         self._dec_store(key, layer, dec, f, ctx, vers)
                 if layer == "roads":
                     self._drive(key, layer, f)             # (after the decode is kept: drivefeat's way tags)
+                    self._city(f)                          # (Vilnius municipality surfaces / bus lanes: vilniuscity.py)
                 if layer == "buildings":
                     f = mapgeom.drop_huge(f, BUILDING_MAX_M2)
                     # (OpenStreetMap over machine-learned outlines where OSM maps the cell's buildings: osmml.py)

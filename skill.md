@@ -6,11 +6,11 @@ description: Project handover overview and architecture for the Vilnius BeamNG.E
 # Vilnius BeamNG.Earth — Project Handover Guide
 
 ## Specialized Maintenance Skills (Read First)
-Detailed runbooks, invariants, and verification commands live in `BeamNG.Earth/.agents/skills/`:
-1. `vilnius-realtime-streamer/SKILL.md` — Non-blocking 2-tier `Pastatai_3D` + pure-Python `Vilnius_mesh_2022` streamer (`pastataibld.py`, `buildings.py`, `bldfaces.lua`, `vilniuslod2.lua`, `run_vilnius.bat`).
-2. `vilnius-offline-bake-pipeline/SKILL.md` — 16 GB-RAM-safe headless Blender Cycles batch builder (`scripts/vilnius_batch_pipeline.py`, `vilnius_builder.bat`, `BC1_UNORM_SRGB`, adaptive `2048`/`1024` atlases).
-3. `vilnius-road-surfaces/SKILL.md` — Road surface differentiation (`roads.py`, `surface.py`: `italy_sidewalk_tiles` for Gedimino pr. smooth pavers, `italy_cobblestone` for Old Town cobbles, `bne_sidewalk_brick` for bricks, drawn even with `ROADS_IN_GROUND=1`).
-4. `vilnius-mod-sync-and-guardrails/SKILL.md` — Never run `install.py`, always sync Lua to both repo and unpacked mod, keep `data/lithuania/{raw,terrarium,terrarium_parts}` strictly read-only, `download_lidar.bat`, `50 GB` cache, and VVT `LTBUS*` traffic zones.
+Detailed runbooks, invariants, and verification commands live in `.agents/skills/vilnius-*/` (paths relative to the repo root):
+1. `.agents/skills/vilnius-realtime-streamer/SKILL.md` — Non-blocking 2-tier `Pastatai_3D` + pure-Python `Vilnius_mesh_2022` streamer (`pastataibld.py`, `buildings.py`, `bldfaces.lua`, `vilniuslod2.lua`, `run_vilnius.bat`).
+2. `.agents/skills/vilnius-offline-bake-pipeline/SKILL.md` — 16 GB-RAM-safe headless Blender Cycles batch builder (`scripts/vilnius_batch_pipeline.py`, `vilnius_builder.bat`, `BC1_UNORM_SRGB`, adaptive `2048`/`1024` atlases).
+3. `.agents/skills/vilnius-road-surfaces/SKILL.md` — Road surface differentiation (`roads.py`, `surface.py`: `italy_sidewalk_tiles` for Gedimino pr. smooth pavers, `italy_cobblestone` for Old Town cobbles, `bne_sidewalk_brick` for bricks, drawn even with `ROADS_IN_GROUND=1`).
+4. `.agents/skills/vilnius-mod-sync-and-guardrails/SKILL.md` — Never run `install.py`, always sync Lua to both repo and unpacked mod, keep `data/lithuania/{raw,terrarium,terrarium_parts}` strictly read-only, `download_lidar.bat`, `50 GB` cache, and VVT `LTBUS*` traffic zones.
 
 ## Current Active Setup
 - **GitHub Fork:** `rapolast/Vilnius-Playground` (default branch: `vilnius-playground`).

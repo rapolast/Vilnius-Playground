@@ -12,8 +12,8 @@ description: >-
 Prevents `BeamNG.Earth` from collapsing all stone/brick OSM `surface=*` tags into a single bumpy `cobble` material or hiding cobbles under `ROADS_IN_GROUND=1`.
 
 ## Key Files
-- Classification & DecalRoad look: `BeamNG.Earth/server/roads.py` (`SMOOTH_PAVER_SURFS`, `BRICK_SURFS`, `_cobble_subtype`, `surface_material_kind`, `look_of`, and line ~15475 `ROADS_IN_GROUND` DecalRoad filter)
-- Terrain material table: `BeamNG.Earth/server/surface.py` (`MATERIALS`, `ROAD_MATERIAL`, `ROAD_ORDER`)
+- Classification & DecalRoad look: `server/roads.py` (`SMOOTH_PAVER_SURFS`, `BRICK_SURFS`, `_cobble_subtype`, `surface_material_kind`, `look_of`, and line ~15475 `ROADS_IN_GROUND` DecalRoad filter)
+- Terrain material table: `server/surface.py` (`MATERIALS`, `ROAD_MATERIAL`, `ROAD_ORDER`)
 
 ## Surface Mapping
 | Surface Subtype | Trigger (`_cobble_subtype`) | Terrain Material (`groundType`) | DecalRoad Mesh (Drawn even with `ROADS_IN_GROUND=1`) |

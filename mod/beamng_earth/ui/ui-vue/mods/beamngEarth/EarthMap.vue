@@ -60,6 +60,10 @@
           <polyline v-for="(p, i) in interstateLines" :key="'ic' + i" class="hw-i-casing" :points="p" />
           <polyline v-for="(p, i) in interstateLines" :key="'i' + i" class="hw-i" :points="p" />
         </g>
+        <!-- the Vilnius custom-data coverage: a slim blue outline round the active baked chunks (mapcoverage.js) -->
+        <g v-if="coverageLines.length" :transform="lineTransform">
+          <polyline v-for="(p, i) in coverageLines" :key="'cv' + i" class="layer-coverage" :points="p" />
+        </g>
         <polyline v-for="r in areaRoutes" :key="'rt' + r.id" class="area-route" :class="r.cls" :points="r.points"
                   :style="{ strokeWidth: r.px + 'px' }" />
         <polyline v-if="routeDone" class="route-done" :points="routeDone" />
@@ -278,6 +282,8 @@
             <span class="layer-hint">(world to city zoom)</span></label>
           <label class="layer-opt" title="The US Interstates and US routes with their shields, while zoomed out (Natural Earth; closer in, Roads &amp; labels shows every road)">
             <input type="checkbox" v-model="highwaysOn" /> Highways <span class="layer-hint">(US, zoomed out)</span></label>
+          <label class="layer-opt" title="A slim blue line round the area that has the Vilnius custom data (the active baked building chunks)">
+            <input type="checkbox" v-model="coverageOn" /> Vilnius coverage <span class="layer-hint">(blue outline)</span></label>
           <label class="layer-opt" title="Gas stations where the map data is downloaded (around the car, where you have driven, pre-cached areas); click one to set the GPS">
             <input type="checkbox" v-model="fuelOn" /> Gas stations <span class="layer-hint">(zoom in)</span></label>
           <label class="layer-opt" title="EV chargers where the map data is downloaded (around the car, where you have driven, pre-cached areas); click one to set the GPS">
@@ -573,6 +579,7 @@ import * as ma from "./mapaircraft.js"
 import * as sm from "./mapsearch.js"
 import * as st from "./mapstops.js"
 import layerData from "./maplayers.js"
+import coverageData from "./mapcoverage.js"
 import { BngSelect } from "@/common/components/base"
 
 const props = defineProps({ embedded: { type: Boolean, default: false } })
@@ -840,6 +847,17 @@ const borderLines = computed(() => {
 const stateLines = computed(() => {
   const a = lineAnchor.value
   return layersOn.value && a && a.z >= 4 && a.z <= 13 ? anchoredLines(layerData.states, stateBoxes, stateNorm) : []
+})
+// ---- the Vilnius custom-data coverage outline (mapcoverage.js, built by scripts/build_map_coverage.py) ----------
+// The union of the active baked chunks (chunks_manifest.json), gaps closed: where this install has its own data.
+const COVERAGE_MIN_Z = 6.5                // (under it the whole outline is a few pixels wide)
+const coverageOn = ref(stored("beamngEarthMapCoverage", "1") !== "0")
+watch(coverageOn, on => store("beamngEarthMapCoverage", on ? "1" : "0"))
+const coverageSrc = (coverageData && coverageData.lines) || []
+const coverageBoxes = mm.lineBoxes(coverageSrc), coverageNorm = mm.normLines(coverageSrc)
+const coverageLines = computed(() => {
+  const a = lineAnchor.value
+  return coverageOn.value && a && a.z >= COVERAGE_MIN_Z ? anchoredLines(coverageSrc, coverageBoxes, coverageNorm) : []
 })
 const countryLabels = computed(() => {
   const v = view.value
@@ -2622,6 +2640,7 @@ const fmtLatLon = mm.fmtLatLon
 /* layers (Natural Earth): borders with a dark casing so they read over any photo; names with a halo */
 .map-grid .layer-border { fill: none; stroke: rgba(255, 236, 170, 0.85); stroke-width: 1.6; stroke-dasharray: 6 3; }
 .map-grid .layer-state { fill: none; stroke: rgba(255, 255, 255, 0.45); stroke-width: 1; stroke-dasharray: 3 3; }
+.map-grid .layer-coverage { fill: none; stroke: #2f8cff; stroke-width: 1.5; stroke-linejoin: round; }
 /* the Highways layer: Interstates orange on a dark casing (apart from the blue GPS route and the dashed borders),
    US routes thinner and pale; shields in the real signs' colours */
 .map-grid .hw-i-casing, .map-grid .hw-i, .map-grid .hw-us { fill: none; stroke-linejoin: round; stroke-linecap: round; }

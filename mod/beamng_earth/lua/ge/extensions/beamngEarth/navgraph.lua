@@ -1152,6 +1152,9 @@ function M.regionalGroupParams(cc, getSetting)
     params.filters['Config Type'] = { Police = 0, other = 1 }
     if params.allMods then params.filters.Type.automation = 1; params.minPop = 0 end
   end
+  if string.upper(cc) == 'LT' then      -- (Vilnius: the city's car mix, vilniustraffic.lua / tools_vilnius_fleet.py)
+    pcall(function() require('beamngEarth/vilniustraffic').adjustGroupParams(params) end)
+  end
   return params, region
 end
 
@@ -1254,6 +1257,14 @@ local function regionalGroup()
   if not ok or type(g) ~= 'table' or not g[1] then return nil end
   M.trafficRegion = region
   log('I', 'beamngEarth', string.format('traffic: %s vehicles (%s)', region, tostring(cc)))
+  if params.filters.Brand then          -- (the Vilnius mix: which models the pool drew, to check it in the log)
+    local n = {}
+    for _, e in ipairs(g) do local k = tostring(e.model) n[k] = (n[k] or 0) + 1 end
+    local s = {}
+    for k, v in pairs(n) do s[#s + 1] = k .. ' ' .. v end
+    table.sort(s)
+    log('I', 'beamngEarth', 'traffic: Vilnius car mix pool: ' .. table.concat(s, ', '))
+  end
   return g
 end
 

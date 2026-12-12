@@ -1,9 +1,19 @@
 @echo off
 setlocal EnableDelayedExpansion
-set "ROOT=%~dp0"
-if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+rem The folder this .bat is in: the install folder (repo in BeamNG.Earth\ beside it) or the repo itself.
+set "HERE=%~dp0"
+if "%HERE:~-1%"=="\" set "HERE=%HERE:~0,-1%"
+if exist "%HERE%\BeamNG.Earth\server\earthd.py" (
+  set "ROOT=%HERE%"
+  set "REPO=%HERE%\BeamNG.Earth"
+) else (
+  set "REPO=%HERE%"
+  for %%I in ("%HERE%\..") do set "ROOT=%%~fI"
+)
+set "BNE_VILNIUS_ROOT=%ROOT%"
+set "BNE_VILNIUS_RUN_BAT=%HERE%\run_vilnius.bat"
 set "PY=%ROOT%\venv\Scripts\python.exe"
-set "CLI=%ROOT%\scripts\vilnius_batch_pipeline.py"
+set "CLI=%REPO%\scripts\vilnius_batch_pipeline.py"
 set "WORKERS=2"
 
 :menu
@@ -19,12 +29,13 @@ echo   [4] Retry failed chunks only (%WORKERS% workers)
 echo   [5] Choose active zones for BeamNG (FPS / RAM control)
 echo   [6] Re-bake a single chunk
 echo   [7] Start Vilnius Server (run_vilnius.bat)
+echo   [U] Give the plain grey chunks real 2022 photo facades (overnight, resumable, game closed)
 echo   [W] Set parallel workers (1=safe 16GB, 2=fast default, 3-4=max)
 echo   [M] Choose building mode (Live / Static / Hybrid)
 echo   [0] Exit
 echo.
 set "CHOICE="
-set /p CHOICE="Pick an option (0-7, W, or M): "
+set /p CHOICE="Pick an option (0-7, U, W, or M): "
 
 if /i "%CHOICE%"=="1" goto dryrun
 if /i "%CHOICE%"=="2" goto starter
@@ -33,6 +44,7 @@ if /i "%CHOICE%"=="4" goto retry
 if /i "%CHOICE%"=="5" goto activate
 if /i "%CHOICE%"=="6" goto single
 if /i "%CHOICE%"=="7" goto server
+if /i "%CHOICE%"=="U" goto upgrade
 if /i "%CHOICE%"=="W" goto setworkers
 if /i "%CHOICE%"=="M" goto togglemode
 if /i "%CHOICE%"=="0" exit /b 0
@@ -85,18 +97,45 @@ echo.
 pause
 goto menu
 
+:upgrade
+echo.
+echo Re-bakes the chunks whose buildings all got plain materials (baked before the whole-city
+echo photomesh index): ~710 chunks, centre first. Only the photo pieces that touch buildings are
+echo downloaded (~73 GB, 6 at a time), two Blenders run side by side, each building also gets a
+echo depth (bump) map: roughly 5-7 hours in all,
+echo depending on your internet speed. Close the game first (RAM). Ctrl+C stops after the current
+echo chunks; run [U] again to continue where it stopped.
+set "ULIM="
+set /p ULIM="How many chunks this run (Enter = all, e.g. 5 for a test): "
+if "%ULIM%"=="" set "ULIM=0"
+if /i "%ULIM%"=="all" set "ULIM=0"
+set /a ULIM=ULIM+0 2>nul
+set "UWORK="
+set /p UWORK="Blenders side by side (Enter = 2, 1 if RAM runs short): "
+if "%UWORK%"=="" set "UWORK=2"
+set /a UWORK=UWORK+0 2>nul
+if %UWORK% LSS 1 set "UWORK=2"
+set "UALL="
+set /p UALL="Also redo the ~85 chunks that already have photo facades (new depth maps, fewer grey)? (y/N): "
+set "UALLFLAG="
+if /i "%UALL%"=="y" set "UALLFLAG=--upgrade-all"
+"%PY%" "%CLI%" --upgrade-photomesh %UALLFLAG% --limit=%ULIM% --workers %UWORK%
+echo.
+pause
+goto menu
+
 :single
 echo.
 set /p CHUNK="Enter chunk coordinates (e.g. 2_-1): "
 set /p CSIZE="Enter chunk size (250 for Old Town, 500 for outer city, default 250): "
 if "%CSIZE%"=="" set "CSIZE=250"
-if not "%CHUNK%"=="" "%PY%" "%CLI%" --chunk "%CHUNK%" --chunk-size %CSIZE% --force
+if not "%CHUNK%"=="" "%PY%" "%CLI%" --chunk="%CHUNK%" --chunk-size=%CSIZE% --force
 echo.
 pause
 goto menu
 
 :server
-call "%ROOT%\run_vilnius.bat"
+call "%HERE%\run_vilnius.bat"
 goto menu
 
 :setworkers

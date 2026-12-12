@@ -1280,6 +1280,45 @@ class WriteModelSplitTest(unittest.TestCase):
         self.assertEqual(result["shape"], "threedmr_9.cdae")
 
 
+class WriteModelDdsTest(unittest.TestCase):
+    """round50_ram_opt: every section of a split model points at ONE texture file per distinct image, written as a DDS
+    (BC1 opaque, BC7 with alpha) with its mips."""
+
+    @staticmethod
+    def _png(rgba):
+        import io
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGBA" if len(rgba) == 4 else "RGB", (300, 128), rgba).save(buf, "PNG")
+        return buf.getvalue()
+
+    def test_sections_share_one_dds_per_image(self):
+        positions, tris, uvs, _normals, _tm = _disjoint_mesh(70000)
+        tm = np.arange(len(tris)) % 2
+        pngs = [self._png((200, 30, 30)), self._png((10, 200, 10, 100))]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(threedmr, "DDS_ON", True):
+            result = threedmr.write_model(d, "77", positions, tris, uvs, None, pngs, ground_z=0.0, tri_materials=tm)
+            self.assertGreaterEqual(len(result["sections"]), 2)
+            names = {t for sec in result["sections"] for t in sec["textures"]}
+            self.assertEqual(names, {"threedmr_77_0.dds", "threedmr_77_1.dds"}, "section 0's files for all sections")
+            files = sorted(f for f in os.listdir(d) if not f.endswith(".cdae"))
+            self.assertEqual(files, ["threedmr_77_0.dds", "threedmr_77_1.dds"])
+            with open(os.path.join(d, "threedmr_77_0.dds"), "rb") as f:
+                head = f.read(148)
+            self.assertEqual(head[84:88], b"DXT1", "opaque: BC1")
+            self.assertEqual(struct.unpack("<II", head[12:20]), (128, 512), "sides to powers of two (h, w)")
+            with open(os.path.join(d, "threedmr_77_1.dds"), "rb") as f:
+                head = f.read(148)
+            self.assertEqual((head[84:88], struct.unpack("<I", head[128:132])[0]), (b"DX10", 98), "alpha: BC7_UNORM")
+
+    def test_off_writes_pngs(self):
+        positions, tris, uvs, _normals, _tm = _disjoint_mesh(100)
+        png = self._png((1, 2, 3))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(threedmr, "DDS_ON", False):
+            result = threedmr.write_model(d, "78", positions, tris, uvs, None, png, ground_z=0.0)
+            self.assertEqual(result["texture"], "threedmr_78.png")
+
+
 class WriteModelTest(unittest.TestCase):
     def test_write_and_read_back(self):
         positions = np.array(

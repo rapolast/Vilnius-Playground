@@ -19,10 +19,11 @@ import dnp
 # double_centre_urban: a town's two-way road gets a double solid centre line (the US practice on arterials) instead of
 # a broken one; double_gap: the space between the two lines of a double line; edge_pattern: a broken edge line (dash,
 # gap) off the main roads; warning: the broken line in place of a double solid one on a narrow road; w_urban: a line's
-# width in town (else w).
+# width in town (else w); double_from: a two-way road with this many lanes or more gets a double solid centre line
+# where the map says nothing about overtaking (None: only where overtaking=no).
 Style = namedtuple("Style", "centre w w_motorway edge edge_motorway centre_rural centre_urban lane_rural lane_urban "
                             "lane_motorway left_edge double_centre_urban double_gap min_centre_m edge_classes ladder "
-                            "edge_pattern warning w_urban", defaults=(None, False, None, None, None))
+                            "edge_pattern warning w_urban double_from", defaults=(None, False, None, None, None, None))
 
 _US = Style(centre="line_yellow", w=0.12, w_motorway=0.15, edge=0.12, edge_motorway=0.15,
             centre_rural=(3.05, 9.14), centre_urban=(3.05, 9.14), lane_rural=(3.05, 9.14), lane_urban=(3.05, 9.14),
@@ -74,6 +75,16 @@ BARRIER_LINE_W, BARRIER_LINE_M, MOTESFRI_EDGE_W = 0.30, 0.04 + 0.20 + 0.15, 0.20
 _PL = Style(centre="line_white", w=0.12, w_motorway=0.12, edge=0.12, edge_motorway=0.24,
             centre_rural=(4.0, 8.0), centre_urban=(2.0, 4.0), lane_rural=(4.0, 8.0), lane_urban=(2.0, 4.0),
             lane_motorway=(4.0, 8.0), left_edge=None, double_centre_urban=False, double_gap=0.12, min_centre_m=5.8)
+# Lithuania (Rapolas, 2026-12-08: "they dont even have the dviguba ištisinė juosta"). KET horizontal markings
+# (automokyklos.lt/ket/keliu-zenklinimas/horizontalusis): 1.1 narrow solid, 1.2 wide solid (motorway / expressway edge,
+# bus lane), 1.3 double solid between the directions, 1.5 narrow broken with dashes a third of the gaps (3 + 9 m),
+# 1.7 broken 1:1 at junctions. Lithuanian practice paints 1.3 on two-way roads of four lanes or more (Geležinio
+# Vilko g., Ukmergės g., Kalvarijų g.): double_from=4. Narrow lines 0.10 m, the wide edge line 0.20 m.
+_LT = Style(centre="line_white", w=0.10, w_motorway=0.15, edge=0.10, edge_motorway=0.20,
+            centre_rural=(3.0, 9.0), centre_urban=(3.0, 9.0), lane_rural=(3.0, 9.0), lane_urban=(3.0, 9.0),
+            lane_motorway=(3.0, 9.0), left_edge=None, double_centre_urban=False, double_gap=0.10, min_centre_m=5.5,
+            double_from=4)
+LT_BUS_W = 0.20             # KET 1.2, the wide solid line beside a bus lane
 _NL = _DE._replace(centre_rural=(3.0, 9.0), lane_rural=(3.0, 9.0), lane_motorway=(3.0, 9.0), edge_motorway=0.20)
 _JP = Style(centre="line_white", w=0.15, w_motorway=0.15, edge=0.15, edge_motorway=0.20,
             centre_rural=(5.0, 5.0), centre_urban=(5.0, 5.0), lane_rural=(6.0, 9.0), lane_urban=(5.0, 5.0),
@@ -93,7 +104,7 @@ _NO = _YELLOW._replace(left_edge="line_yellow")
 
 STYLES = {"US": _US, "CA": _CA, "GB": _GB, "IE": _GB, "IM": _GB, "JE": _GB, "GG": _GB, "DE": _DE, "AT": _DE,
           "CH": _DE, "LI": _DE, "LU": _DE, "FR": _FR, "MC": _FR, "BE": _FR, "NL": _NL, "JP": _JP, "AU": _AU, "NZ": _AU,
-          "SE": _SE, "NO": _NO, "HK": _HK, "PL": _PL}
+          "SE": _SE, "NO": _NO, "HK": _HK, "PL": _PL, "LT": _LT}
 # where centre lines are yellow (outside the US and Canada): the Americas, Norway, Finland, South Korea, China, Taiwan,
 # Thailand (research table 4.4)
 YELLOW_CENTRE = {"MX", "GT", "BZ", "HN", "SV", "NI", "CR", "PA", "CU", "DO", "HT", "PR", "JM", "BS", "TT", "CO", "VE",
@@ -153,6 +164,15 @@ def _bus_flags(osm, n, *keys):
     return None
 
 
+def _city_bus(osm, n, side):
+    """vilniuscity.py's bus lane ("vilnius:bus": "forward" / "backward" / "both") on side ("forward" / "backward"; a
+    one-way road's "forward"): the rightmost of its n lanes, as _bus_flags gives them, or None."""
+    v = osm.get("vilnius:bus")
+    if v is None or n < 2 or v not in (side, "both"):
+        return None
+    return [False] * (n - 1) + [True]
+
+
 def _bus_boundary(flags, a, b):
     """"bus" (a solid line, but Sweden's M6) where a bus lane meets a general lane (the two flags differ), else False."""
     return "bus" if flags is not None and bool(flags[a]) != bool(flags[b]) else False
@@ -171,7 +191,7 @@ def lane_plan(osm, two_way, drive, lanes, left_hand=False):
     if not two_way:
         n = lanes
         ch = _vals(osm.get("change:lanes"))
-        bus = _bus_flags(osm, n, "bus:lanes", "psv:lanes")
+        bus = _bus_flags(osm, n, "bus:lanes", "psv:lanes") or _city_bus(osm, n, "forward")    # (drawn as it runs)
         lw = drive / max(n, 1)
         out = []
         for k in range(1, n):
@@ -200,8 +220,10 @@ def lane_plan(osm, two_way, drive, lanes, left_hand=False):
     back, fore = ("backward", "forward") if not left_hand else ("forward", "backward")
     ch_l = _vals(osm.get("change:lanes:" + back))
     ch_r = _vals(osm.get("change:lanes:" + fore))
-    bus_l = _bus_flags(osm, left_n, "bus:lanes:" + back, "psv:lanes:" + back, "bus:lanes", "psv:lanes")
-    bus_r = _bus_flags(osm, right_n, "bus:lanes:" + fore, "psv:lanes:" + fore, "bus:lanes", "psv:lanes")
+    bus_l = _bus_flags(osm, left_n, "bus:lanes:" + back, "psv:lanes:" + back, "bus:lanes", "psv:lanes") \
+        or _city_bus(osm, left_n, back)
+    bus_r = _bus_flags(osm, right_n, "bus:lanes:" + fore, "psv:lanes:" + fore, "bus:lanes", "psv:lanes") \
+        or _city_bus(osm, right_n, fore)
     # the left-side lanes (travel against the way in right-hand traffic: their left to right is the way's right to left)
     for k in range(1, left_n):
         off = edge - k * lw

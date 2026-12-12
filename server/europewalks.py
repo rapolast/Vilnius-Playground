@@ -25,6 +25,8 @@ PALETTES = {
     "IT": ("asphalt", "light_asphalt", "slabs", "pavers", "stone"),
     "NL": ("slabs", "slabs", "slabs", "brick", "pavers"),
     "PL": ("pavers", "slabs", "pavers_mixed", "pavers_mixed"),
+    # Lithuania (round 47, Rapolas 2026-12-11): grey concrete pavers (trinkelės) and slabs, not bright light asphalt
+    "LT": ("pavers", "pavers", "pavers_mixed", "slabs"),
     "PT": ("stone", "stone", "slabs", "pavers", "light_asphalt"),
     "RO": ("pavers", "pavers", "pavers", "concrete", "light_asphalt", "asphalt"),
 }

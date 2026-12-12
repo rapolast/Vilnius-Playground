@@ -20,6 +20,8 @@ cell's map data and VERSION; its random choices (species, yaw, size, thinning ra
 - Farmland: shrubs in a line down the gap between the dirt crop rows.
 """
 import functools
+import hashlib
+import json
 import logging
 import math
 import os
@@ -38,11 +40,12 @@ import dnp
 
 import mapcells
 import pacer
+import revisit
 import staging
 
 log = logging.getLogger("earthd.vegetation")
 
-VERSION = 30          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
+VERSION = 33          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
                       # drawn widths and sidewalks kept clear; 17: BC's lidar canopy heights, mapdata's canopy layer 2;
                       # 18: the rounded junction corners kept clear, roadcorners.py; 19: one tree per flat crown,
                       # thin_tops; 20: none on or beside a bridge deck, _mask_decks; 21: orchard rows, canopy trees
@@ -54,7 +57,10 @@ VERSION = 30          #(the cached cells hold their groups: 14 for the regional 
                       # 29: the far clumps kept off the carriageways, CLUMP_ROAD_MARGIN_M; 30: the vineyards' rows
                       # down the slope, _row_axis, carried on to the field's edge and roads by single rows,
                       # _row_fill, a group's outer rows inside the field and off the roads too, the groups end to
-                      # end on a slope, _row_cos)
+                      # end on a slope, _row_cos; 31: the cells keyed by every input that changes them,
+                      # Vegetation._folder, and not kept when built short of one, Vegetation._short; 32: the aerial's road
+                      # surface verdicts of their roads' home cells held in the file and checked on read, rs_cells;
+                      # 33: roadside spacing (ROADSIDE_*) and the forest-edge wall (FOREST_EDGE_*), roadside_rules)
 TREE_MIN_M = 3.0
 # The canopy raster, the scatter grids and the crown radii are in Web Mercator units (EPSG:3857: a metre there is
 # cos(lat) metres on the ground) and were tuned by eye at mid latitudes. Past them the same pixel counts covered less
@@ -150,11 +156,49 @@ ROCK_SLOPE_ZOOM = 12
 # Forest edges along roads in humid country (Columbia's photos: a wall of shrubs, saplings and vines from the
 # ground up, where ours showed bare trunks over grass): a denser band of bigger bushes within EDGE_M of a road.
 EDGE_M = 7.0
+# Roadside rules (the user, 2026-12-10: "a line of trees ridiculously near each other in the middle of the road grass
+# islands"; "if a place has dense forests around a road, there can be less trees but more low bushes ... the wall of
+# trees effect"). Ground metres; roadside_rules. The canopy model's tops along a planted median or verge came out every
+# 1.1-1.7 m (CROWN_SPACING x a small crown radius on a continuous strip of canopy), beside the mapped trees standing
+# there; street trees are planted 6-10 m apart.
+ROADSIDE_BAND_M = 10.0          # a top this near a road corridor (outside a forest) is a street / median tree ...
+ROADSIDE_TREE_SPACING_M = 6.0   # ... kept this far from every other one and from the mapped trees
+# A dense forest beside a road: its canopy trees within FOREST_EDGE_BAND_M of the corridor kept FOREST_EDGE_SPACING_M
+# apart (tallest first), the others become low bushes under them: from the road the same closed wall at a fraction of
+# the full trees. Dense: WorldCover tree land and FOREST_EDGE_COVER of the canopy within FOREST_EDGE_COVER_R_M at least
+# FOREST_EDGE_COVER_H_M tall.
+FOREST_EDGE_BAND_M = 25.0
+FOREST_EDGE_SPACING_M = 7.0
+FOREST_EDGE_COVER = 0.6
+FOREST_EDGE_COVER_R_M = 12.0
+FOREST_EDGE_COVER_H_M = 3.0
+FOREST_EDGE_BUSH_M = (1.3, 3.0)  # the bushes' heights (hashed between)
 EDGE_CELL_M = 3.0
 EDGE_P = 0.4
 MEM_CELLS = 16
+SHORT_RETRY_S = 60.0         # a cell built short of an input (Vegetation._short) is built again after this
 BUILD_SOON_MAX = 64          # cells build_soon keeps queued (the generated ground's blocks outside the warm-up)
 WARM_M = 1200.0              # cells within this of the player are built ahead (warm_around)
+WARM_BOX_PAUSE_S = 2.0       # warm_box: s between two cells (BNE_VEG_WARM_BOX)
+WARM_BOX_IDLE_WAIT_S = 2.0   # ... and between two looks at whether the live world is idle
+WARM_BOX_MAX_CELLS = 2000
+# (Vilnius, 2026-12-09) The tree cells' key takes only the switches trees depend on, not every BNE_* switch: a road
+# or bridge switch added to run_vilnius.bat (BNE_FAST_DECK_ENDS, BNE_WINTER...) re-keyed all 484 warm-box cells, ~25 min
+# rebuilt at the next start. Map data, road widths, DEM, canopy and the natural features' version stay in the key.
+TREE_SWITCH_PREFIXES = ("BNE_NATURAL_", "BNE_CITY_TREES", "BNE_BC_CANOPY", "BNE_RACEWAY_DIG", "BNE_MT_ENDPOINT",
+                        "BNE_LOCAL_DEM_DIR", "BNE_LEAF", "BNE_TREE", "BNE_ROADSURF", "BNE_GEN_GROUND")
+_tree_sw = []
+
+
+def _tree_switches_key():
+    """A hash of the BNE_* build switches the tree cells depend on (TREE_SWITCH_PREFIXES), once per process."""
+    if not _tree_sw:
+        h = hashlib.sha1()
+        for k in sorted(os.environ):
+            if k.startswith(TREE_SWITCH_PREFIXES) and revisit.keyed_env(k):
+                h.update(revisit.keyed_value(k, os.environ[k]).encode())
+        _tree_sw.append(h.hexdigest()[:16])
+    return _tree_sw[0]
 WC = {"tree": 10, "shrub": 20, "grass": 30, "crop": 40, "built": 50, "bare": 60, "snow": 70,
       "water": 80, "wetland": 90, "mangrove": 95, "moss": 100}
 
@@ -210,6 +254,36 @@ def _shift_max(a, r):
     array -inf; float32). earthfast disc_max (2026-10-23: the numpy version's full-array pass per disc offset)."""
     fast.require(64, "disc_max")
     return fast._ef.disc_max(np.ascontiguousarray(a, np.float32), int(r))
+
+
+def _box_mean(m, r):
+    """Mean of m over the (2r + 1)^2 window around each pixel (cut at the edges: the window's part inside)."""
+    a = np.pad(np.asarray(m, np.float64), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    n_r, n_c = m.shape
+    r0 = np.clip(np.arange(n_r) - r, 0, n_r)
+    r1 = np.clip(np.arange(n_r) + r + 1, 0, n_r)
+    c0 = np.clip(np.arange(n_c) - r, 0, n_c)
+    c1 = np.clip(np.arange(n_c) + r + 1, 0, n_c)
+    tot = a[r1][:, c1] - a[r0][:, c1] - a[r1][:, c0] + a[r0][:, c0]
+    cnt = (r1 - r0)[:, None] * (c1 - c0)[None, :]
+    return tot / np.maximum(cnt, 1)
+
+
+def roadside_rules(x, y, h, is_tree, near_road, forest_edge, fixed_x=None, fixed_y=None, sec=1.0):
+    """(keep, bush) masks over the canopy tops (x, y Web Mercator, h their heights, is_tree): near_road, the tops within
+    ROADSIDE_BAND_M of a road corridor outside a dense forest, kept ROADSIDE_TREE_SPACING_M apart and off the mapped
+    trees (fixed_x, fixed_y), the others dropped; forest_edge, the trees within FOREST_EDGE_BAND_M of one in a dense
+    forest, kept FOREST_EDGE_SPACING_M apart, the others bushes (bush). sec: Web Mercator m per ground m. Pure."""
+    n = len(x)
+    keep = np.ones(n, bool)
+    bush = np.zeros(n, bool)
+    street = np.flatnonzero(is_tree & near_road & ~forest_edge)
+    if len(street):
+        keep[street] = natural.spaced(x[street], y[street], h[street], ROADSIDE_TREE_SPACING_M * sec, fixed_x, fixed_y)
+    edge = np.flatnonzero(is_tree & forest_edge)
+    if len(edge):
+        bush[edge] = ~natural.spaced(x[edge], y[edge], h[edge], FOREST_EDGE_SPACING_M * sec, fixed_x, fixed_y)
+    return keep, bush
 
 
 def _dilate(m, r):
@@ -318,39 +392,106 @@ def _conifer_share(lat, lon):
     return np.where(_north_america(lat, lon), share, other)
 
 
+def _plain(o):
+    """json.dumps's default for the cell key (Vegetation._folder): a set as its sorted list; anything else not plain
+    raises (no key rather than one that differs from run to run, such as an object's repr)."""
+    if isinstance(o, (set, frozenset)):
+        return sorted(o)
+    raise TypeError(f"not a plain value in the cell key: {type(o).__name__}")
+
+
+def rs_cells(road_layers):
+    """The home cells (roads._home_cells: a road's first point's cell, any distance away: a segment is kept whole in
+    every cell it touches) of the roads of road_layers the aerial may judge (roadsurf.candidates), sorted: whose
+    verdicts (roadsurf) can change their widths and sidewalks, so the masks (Codex r384-vegkey r2 P1)."""
+    import roadsurf
+    if not roadsurf.ON:
+        return []
+    import roads as roadsmod
+    out = set()
+    for f in road_layers:
+        if f is None or not len(f.kind):
+            continue
+        cand = np.flatnonzero(roadsurf.candidates(f))
+        if len(cand):
+            homes = roadsmod._home_cells(f)
+            out.update(str(homes[i]) for i in cand.tolist())
+    return sorted(out)
+
+
+def rs_tag(cells):
+    """"" or the digest of the verdicts the cells hold now (roadsurf.cells_tags)."""
+    import roadsurf
+    if not cells or not roadsurf.ON:
+        return ""
+    t = roadsurf.cells_tags(cells)
+    return t[0] if t else ""
+
+
 class Vegetation:
+    _AUTO = object()                    # (a folder argument not given: _folder's now)
+
     def __init__(self, md, cache_dir=None):
         self.md = md
         self.dem = None                 # (set by the server: rocks on bare ground by slope, ROCK_SLOPE)
         self.surface = self.widths = None   # (set by the server: the roads' drawn widths, roads.road_specs)
         self.dir = os.path.join(cache_dir, "vegetation", f"v{VERSION}") if cache_dir else None
-        self._mem = OrderedDict()
+        self._mem = OrderedDict()       # (folder, x, y) -> Items (_folder: the inputs' key)
+        self._short_at = {}             # the _mem keys built short (_short): time.monotonic() when built
         self._lock = threading.Lock()
         self._cell_locks = {}
-        self._tl = threading.local()    # per build thread: .dem_failed (the DEM could not answer: _load keeps no cell)
+        self._tl = threading.local()    # per build thread: .short (a read the build made failed: _load keeps no cell)
+        self._key_warned = False
         self._warm_at, self._warm_thread = None, None   # warm_around's latest (lat, lon, radius_m), for the warm thread
         self._warm_cv = threading.Condition()
-        self._on_disk = set()           # cells whose file ready() found (the warm thread's: each file checked once)
+        self._on_disk = set()           # the cell files ready() found (the warm thread's: each file checked once)
         self._soon = OrderedDict()      # build_soon's cells (x, y), oldest first, at most BUILD_SOON_MAX
 
     def cell(self, key):
-        """The Items of map-data cell key ((z, x, y) or CellKey)."""
+        """The Items of map-data cell key ((z, x, y) or CellKey). A cell built short of an input (_short) serves this
+        session, not kept, and whatever takes it is not kept either (revisit.fault); it is built again after
+        SHORT_RETRY_S."""
         k = (int(key[1]), int(key[2]))
+        folder = self._folder()
+        mk = (folder,) + k
         with self._lock:
-            if k in self._mem:
-                self._mem.move_to_end(k)
-                return self._mem[k]
+            got = self._mem_hit(mk)
+            if got is not None:
+                return got
             lock = self._cell_locks.setdefault(k, threading.Lock())
         with lock:
             with self._lock:
-                if k in self._mem:
-                    return self._mem[k]
-            items = self._load(*k)
+                got = self._mem_hit(mk)
+                if got is not None:
+                    return got
+            self._tl.short = False
+            items = self._load(*k, folder=folder)
+            short = bool(getattr(self._tl, "short", False))
             with self._lock:
-                self._mem[k] = items
+                self._mem[mk] = items
+                self._mem.move_to_end(mk)
+                if short:
+                    self._short_at[mk] = time.monotonic()
+                else:
+                    self._short_at.pop(mk, None)
                 while len(self._mem) > MEM_CELLS:
-                    self._mem.popitem(last=False)
+                    self._short_at.pop(self._mem.popitem(last=False)[0], None)
             return items
+
+    def _mem_hit(self, mk):
+        """(self._lock held) The cell kept in memory under mk, or None. A short one faults the taker's build (it is not
+        kept either); past SHORT_RETRY_S it is dropped, to be built again."""
+        if mk not in self._mem:
+            return None
+        at = self._short_at.get(mk)
+        if at is not None:
+            if time.monotonic() - at > SHORT_RETRY_S:
+                del self._mem[mk]
+                del self._short_at[mk]
+                return None
+            revisit.fault(here=True)
+        self._mem.move_to_end(mk)
+        return self._mem[mk]
 
     def warm_around(self, lat, lon, radius_m=WARM_M):
         """Build the cells within radius_m of (lat, lon) in the background (nearest first): the tiles
@@ -383,6 +524,111 @@ class Vegetation:
             self._warm_cv.notify()
         return True
 
+    def warm_box(self, box, busy=None, driving=None, pause_s=WARM_BOX_PAUSE_S):
+        """Every cell of the lat / lon box (south, west, north, east) built to disk once, in the background: the city's
+        tree cells ready before the player gets there (Vilnius, BNE_VEG_WARM_BOX, 2026-12-08: a cold cell took seconds
+        inside a road process, and the trees geotile job holding it (VEG_GEO_BATCH tiles) waited for all of them:
+        "trees 0/198" long after the roads). Only while busy() and driving() say the live world is idle and parked (the
+        saved areas' gates, Server.live_busy / driving), one cell at a time, pause_s between; the cells are the same
+        files the road processes build and read (_path), not kept in this process's memory. Nearest the box's middle
+        first. Returns the thread (None: no cells)."""
+        s, w, n, e = (float(v) for v in box)
+        try:
+            keys = mapcells.cells_for_bbox(s, w, n, e, max_cells=WARM_BOX_MAX_CELLS)
+        except ValueError as ex:
+            log.warning("vegetation: warm box %s: %s", box, ex)
+            return None
+        if not keys or not self.dir:
+            return None
+        clat, clon = (s + n) / 2.0, (w + e) / 2.0
+        ck = max(dmath.cos(math.radians(clat)), 0.01)
+        keys = sorted(keys, key=lambda k: (k.center()[0] - clat) ** 2 + ((k.center()[1] - clon) * ck) ** 2)
+        cells = [(int(k.x), int(k.y)) for k in keys]
+
+        def idle():
+            try:
+                return not ((busy is not None and busy()) or (driving is not None and driving()))
+            except Exception:
+                return False
+
+        def run():
+            try:
+                self._seed_from_sibling(cells)
+            except Exception as ex:
+                log.info("vegetation: warm box: no seeding: %s: %s", type(ex).__name__, ex)
+            todo = [c for c in cells if not self.ready((mapcells.ZOOM, *c))]
+            log.info("vegetation: warm box: %d of %d tree cells to build (idle time only)", len(todo), len(cells))
+            built, t_all = 0, time.monotonic()
+            for x, y in todo:
+                while True:
+                    pacer.hold()
+                    if idle():
+                        break
+                    time.sleep(WARM_BOX_IDLE_WAIT_S)
+                if self.ready((mapcells.ZOOM, x, y)):
+                    continue            # (a road process built it meanwhile)
+                lock = None
+                with self._lock:
+                    lock = self._cell_locks.setdefault((x, y), threading.Lock())
+                t0 = time.monotonic()
+                try:
+                    with lock:
+                        if not self.ready((mapcells.ZOOM, x, y)):
+                            self._load(x, y)        # (built and written; not kept in _mem)
+                    built += 1
+                    log.info("vegetation: warm box: cell %d_%d in %.1f s (%d/%d)", x, y, time.monotonic() - t0,
+                             built, len(todo))
+                except Exception as ex:
+                    log.info("vegetation: warm box: cell %d_%d skipped: %s: %s", x, y, type(ex).__name__, ex)
+                time.sleep(pause_s)
+            log.info("vegetation: warm box done: %d cells built in %.0f s", built, time.monotonic() - t_all)
+
+        t = threading.Thread(target=run, daemon=True, name="veg-warm-box")
+        t.start()
+        return t
+
+    def _seed_from_sibling(self, cells):
+        """(Vilnius, 2026-12-09) A new key's folder with almost none of the box's cells: copies the missing ones from the
+        fullest older folder of the same endpoint session (a key changed by an unrelated edit, not by the trees),
+        once; writes ident.json (the key's inputs) beside the cells, for the next "why did they rebuild"."""
+        import shutil
+        folder = self._folder()
+        if not self.dir or folder is None:
+            return
+        here = os.path.join(self.dir, folder)
+        os.makedirs(here, exist_ok=True)
+        try:
+            with open(os.path.join(here, "ident.json"), "w", encoding="utf-8") as fh:
+                json.dump(self._ident(), fh, sort_keys=True, indent=1, default=_plain)
+        except Exception:
+            pass
+        have = sum(1 for x, y in cells if os.path.exists(os.path.join(here, str(x), f"{y}.npz")))
+        if have >= max(1, len(cells) // 10):
+            return
+        ep = folder[24:]                # ("-ep-<token>" or "")
+        best, best_n = None, 0
+        for name in os.listdir(self.dir):
+            src = os.path.join(self.dir, name)
+            if name == folder or name[24:] != ep or not os.path.isdir(src):
+                continue
+            n = sum(1 for x, y in cells if os.path.exists(os.path.join(src, str(x), f"{y}.npz")))
+            if n > best_n or (n == best_n and best and os.path.getmtime(src) > os.path.getmtime(best)):
+                best, best_n = src, n
+        if best is None or best_n <= have:
+            return
+        copied = 0
+        for x, y in cells:
+            dst = os.path.join(here, str(x), f"{y}.npz")
+            sp = os.path.join(best, str(x), f"{y}.npz")
+            if os.path.exists(dst) or not os.path.exists(sp):
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            tmp = f"{dst}.{os.getpid()}.seed.tmp"
+            shutil.copyfile(sp, tmp)
+            staging.replace_cached(tmp, dst)
+            copied += 1
+        log.info("vegetation: warm box: %d tree cells copied from the older key %s", copied, os.path.basename(best))
+
     def _warm_cells(self, lat, lon, radius_m):
         """The cells within radius_m of (lat, lon) not built yet, nearest first (the warm thread's: file checks)."""
         d = radius_m / 111320.0
@@ -392,7 +638,8 @@ class Vegetation:
         except ValueError:
             return []
         keys = sorted(keys, key=lambda k: dnp.sq(k.center()[0] - lat) + dnp.sq((k.center()[1] - lon) * dmath.cos(math.radians(lat))))
-        return [(int(k.x), int(k.y)) for k in keys if not self.ready(k)]
+        folder = self._folder()         # (the inputs' key once for the place's cells)
+        return [(int(k.x), int(k.y)) for k in keys if not self.ready(k, folder)]
 
     def _warm_loop(self):
         cells = []
@@ -424,41 +671,150 @@ class Vegetation:
                 else:
                     log.exception("vegetation: building cell %s", (x, y))
 
-    def ready(self, key):
+    def ready(self, key, folder=_AUTO):
+        """Is cell key built (in memory, or its file for the inputs now: _folder)?"""
         k = (int(key[1]), int(key[2]))
+        if folder is Vegetation._AUTO:
+            folder = self._folder()
         with self._lock:
-            if k in self._mem:
-                return True
-        if k in self._on_disk:
+            mk = (folder,) + k
+            if mk in self._mem:
+                # (a cell built short is not ready past SHORT_RETRY_S: the warm thread and genground's build_soon then
+                # build it again, which cell() alone did; Codex r384-vegkey P2)
+                at = self._short_at.get(mk)
+                return at is None or time.monotonic() - at <= SHORT_RETRY_S
+        p = self._path(*k, folder=folder)
+        if p is None:
+            return False
+        if p in self._on_disk:
             return True
-        p = self._path(*k)
-        if p and os.path.exists(p):
-            self._on_disk.add(k)        # (the warm thread asks at every new place: each cell's file checked once)
+        if os.path.exists(p):
+            self._on_disk.add(p)        # (the warm thread asks at every new place: each cell's file checked once)
             return True
         return False
 
-    def _path(self, x, y):
-        rel = f'{getattr(self.md, "release", "x")}{natural.veg_key()}'     # (a switch's cells their own folder)
-        return os.path.join(self.dir, str(rel), str(x), f"{y}.npz") if self.dir else None
+    def _ident(self):
+        """Every input a cell's items depend on beyond its map data's bytes and the code (VERSION), as plain values
+        (the same on Linux and Windows, from run to run): the map data's identity (MapData.versions: the Overture
+        release, the map source, the weekly OSM tag build the roads' lanes and widths come from, the land cover's and
+        canopy's releases, the elevation, the road switches), the build switches (revisit.switches_key: every BNE_*, the
+        natural features' and the raceway digs' too), the natural features' version (natural.veg_key), the roads'
+        facts format (roads.road_specs' widths and sidewalks: the masks), and the server's settings: the measured
+        widths (and their walls' version), the land cover's built-up rule, the DEM (slope rocks, cliffs, vineyard
+        rows) and its provenance, the canopy's source (LidarBC's indexes). None: no key (no MapData.versions, or the
+        aerial's verdicts live, BNE_ROADSURF_NOW): built, never kept."""
+        versions = getattr(self.md, "versions", None)
+        if versions is None:
+            return None
+        import roadsurf
+        if roadsurf.ON and roadsurf.NOW:
+            return None                 # (BNE_ROADSURF_NOW, a test switch: verdicts live, not fixed for the run)
+        import roads as roadsmod
+        widths = None
+        if self.widths is not None:
+            import roadwidth
+            widths = roadwidth.walls_folder()
+        dem_id = None
+        if self.dem is not None:
+            import dem as demmod
+            dem_id = demmod.provenance_id().split("-ep")[0]     # (the session's token: the folder's suffix, _folder)
+        import mapdata
+        # ("layers": the map data's own layer versions, MapData.path's roads file: not in MapData.versions; Codex
+        # r384-vegkey P1)
+        return {"md": versions(), "layers": dict(mapdata.LAYER_VERSIONS), "switches": _tree_switches_key(),
+                "natural": natural.veg_key(), "facts": [roadsmod.FACTS_FORMAT, roadsmod.MEASURED_SPECS], "widths": widths,
+                "urban": self.surface is not None, "dem": dem_id,
+                "canopy": mapdata._source("canopy", "")[1]}       # (BNE_BC_CANOPY's indexes: Codex r384-vegkey r3 P1)
 
-    def _load(self, x, y):
-        p = self._path(x, y)
+    def _folder(self):
+        """The cells' folder name for the inputs now (_ident: a hash of them; "-ep-<token>" in an elevation endpoint
+        session, each start's own, cache.prune_endpoint_namespaces), or None: no disk cache, or no key."""
+        try:
+            ident = self._ident()
+            if ident is None:
+                return None
+            text = json.dumps(ident, sort_keys=True, separators=(",", ":"), default=_plain)
+        except Exception as e:          # (a cell then serves this session only)
+            if not self._key_warned:
+                self._key_warned = True
+                log.warning("vegetation: no cell key (%s: %s): the cells are not kept", type(e).__name__, e)
+            return None
+        ep = ""
+        if revisit.endpoint_session():
+            tok = revisit.endpoint_token()
+            ep = "-ep" + (f"-{tok}" if tok else "")
+        return hashlib.sha256(text.encode()).hexdigest()[:24] + ep
+
+    def _path(self, x, y, folder=_AUTO):
+        """The cell's file under folder (_folder, now by default), or None (not kept)."""
+        if folder is Vegetation._AUTO:
+            folder = self._folder()
+        if not self.dir or folder is None:
+            return None
+        return os.path.join(self.dir, folder, str(x), f"{y}.npz")
+
+    def cell_ident(self):
+        """The folder the cells are kept under now (the trees geotiles' key, blockworker.veg_geo), or None: not kept."""
+        return self._folder()
+
+    def peek(self, key):
+        """The Items of cell key kept in memory under the inputs now, or None (nothing built, no fault)."""
+        mk = (self._folder(), int(key[1]), int(key[2]))
+        with self._lock:
+            return self._mem.get(mk)
+
+    def is_short(self, key):
+        """Is cell key's in memory one built short of an input (_short: served, not kept, built again after
+        SHORT_RETRY_S)?"""
+        mk = (self._folder(), int(key[1]), int(key[2]))
+        with self._lock:
+            return mk in self._short_at
+
+    @staticmethod
+    def rs_of(items):
+        """(home cells, verdicts' tag) items were built with (rs_cells, rs_tag): the trees geotiles keep them and check
+        them as the cells do (blockworker.veg_geo)."""
+        return getattr(items, "rs", None) or ([], "")
+
+    def _short(self):
+        """The cell being built read something short (a failed read, a layer not at hand, the DEM offline): it serves
+        this session but is not kept (_load), nor is what is built from it (revisit.fault: the scopes this thread is
+        in)."""
+        self._tl.short = True
+        revisit.fault(here=True)
+
+    def _load(self, x, y, folder=_AUTO):
+        if folder is Vegetation._AUTO:
+            folder = self._folder()
+        p = self._path(x, y, folder=folder)
         fields = ("lon", "lat", "height", "radius", "kind", "group", "rank", "yaw", "scale")
         if p and os.path.exists(p):
             # (a damaged file, empty or cut short after a crash: removed and built again, staging.read_npz)
-            got = staging.read_npz(p, lambda f: _with_sources(Items(*(f[n] for n in fields)), f), "trees cell")
-            if got is not None:
+            got = staging.read_npz(p, lambda f: _with_rs(_with_sources(Items(*(f[n] for n in fields)), f), f),
+                                   "trees cell")
+            # (the aerial's verdicts on its roads now, rs_tag of the home cells it was built with: another, a verdict
+            # learned since, and it is built again)
+            if got is not None and rs_tag(got.rs[0]) == got.rs[1]:
                 return got
-        self._tl.dem_failed = False
-        items = self._build(x, y)
-        # (a cell built while the DEM could not answer, offline or no tile, lacks its slope rocks: it serves this
-        # session but is not kept, so the next one builds it whole. From cristivasile's PR #295. No DEM at all,
-        # self.dem None, is a setting, not a failure)
-        if p and not self._tl.dem_failed:
+        self._tl.short = False
+        self._tl.rs = []
+        with revisit.scope() as b:
+            items = self._build(x, y)
+        cells = list(getattr(self._tl, "rs", []))
+        items.rs = (cells, rs_tag(cells))
+        # (a cell built short of an input: offline, a layer or the DEM not at hand, a failed read (_short, or any fault
+        # of its scope) serves this session but is not kept, so the next one builds it whole (cristivasile's PR #295
+        # for the DEM). No DEM at all, self.dem None, is a setting: in the key, _ident. Inputs that changed while it
+        # was built: not kept under the old key)
+        if not b.complete:
+            self._tl.short = True
+        if p and not self._tl.short and self._folder() == folder:
             os.makedirs(os.path.dirname(p), exist_ok=True)
             tmp = f"{p}.{os.getpid()}.{threading.get_ident()}.tmp"
             with open(tmp, "wb") as fh:
                 extra = {n: getattr(items, n) for n in SOURCE_FIELDS} if items.source is not None else {}
+                extra["rs_cells"] = np.array(items.rs[0], dtype=str)
+                extra["rs_tag"] = np.array(items.rs[1])
                 np.savez_compressed(fh, **{n: getattr(items, n) for n in fields}, **extra)
             staging.replace_cached(tmp, p)
         return items
@@ -468,9 +824,12 @@ class Vegetation:
         """roads.road_specs of features f as the roads are drawn (the server's land cover and measured widths)."""
         import roads as roadsmod
         try:
-            return roadsmod.road_specs(f, getattr(self.surface, "urban", None), self.widths)
-        except Exception as e:          # (the class widths alone)
+            # (passages False: a bus station's drive lanes as the map has them; widened by what this process's road
+            # jobs found so far, the trees would follow job order under one key: Codex r384-vegkey r2 P1)
+            return roadsmod.road_specs(f, getattr(self.surface, "urban", None), self.widths, passages=False)
+        except Exception as e:          # (the class widths alone; the cell not kept)
             log.debug("vegetation: road specs: %s: %s", type(e).__name__, e)
+            self._short()
             return [None] * len(f.kind)
 
     def _build(self, x, y):
@@ -509,9 +868,14 @@ class Vegetation:
             for dx in (-1, 0, 1):
                 kk = (mapcells.ZOOM, x + dx, y + dy)
                 try:
+                    mapcells.check(kk)
+                except ValueError:              # (off the grid: no neighbour there, every time)
+                    continue
+                try:
                     c2 = cd if (dx, dy) == (0, 0) else self.md.cell(kk, layers=("buildings", "roads", "water"))
-                except Exception as e:          # a neighbour not at hand: its features unmasked
+                except Exception as e:          # a neighbour not at hand: its features unmasked (the cell not kept)
                     log.debug("vegetation: neighbour %s: %s", kk, e)
+                    self._short()
                     continue
                 _mask_polys(c2.layers.get("buildings"), blocked, chm, 1.0)
                 _mask_polys(c2.layers.get("water"), blocked, chm, 0.0, kind=3)
@@ -527,6 +891,11 @@ class Vegetation:
                 road_cells.append(c2.layers.get("roads"))
                 if natural.VEG_ON and (natural.TREES or (dx, dy) == (0, 0)):
                     lands[(dx, dy)] = self._land(kk)
+        try:                                # (the verdicts' home cells: the file's check, _load)
+            self._tl.rs = rs_cells(road_cells)
+        except Exception as e:              # (unknown: the cell not kept)
+            log.debug("vegetation: road surface verdicts' cells: %s: %s", type(e).__name__, e)
+            self._short()
         # the rounded corners of curbless junctions (roadcorners.py): no tree, bush or rock on their asphalt
         _mask_corners(road_cells, (road, curb), chm, cd.bounds, getattr(self.surface, "urban", None), self.widths)
         # smoothed heights (3 x 3 mean), then the local maxima by height band
@@ -600,6 +969,27 @@ class Vegetation:
             if not keep.all():
                 jj, ii, th, tlon, tlat, lcls, is_tree = jj[keep], ii[keep], th[keep], tlon[keep], tlat[keep], \
                     lcls[keep], is_tree[keep]
+        if len(jj):                         # roadside spacing and the forest-edge wall (roadside_rules)
+            sec = 1.0 / max(0.05, dmath.cos(dmath.radians(min(abs((lat0 + lat1) / 2), 85.0))))
+            px_m = chm.dx / sec             # ground m per pixel
+            near = _dilate(road, max(1, int(round(ROADSIDE_BAND_M / px_m))))[jj, ii]
+            fband = _dilate(road, max(1, int(round(FOREST_EDGE_BAND_M / px_m))))[jj, ii]
+            cover = _box_mean(hs >= FOREST_EDGE_COVER_H_M, max(1, int(round(FOREST_EDGE_COVER_R_M / px_m))))[jj, ii]
+            dense = fband & (lcls == WC["tree"]) & (cover >= FOREST_EDGE_COVER)
+            fx = fy = None
+            if mapped is not None and len(mapped[0]):
+                fx, fy = np.asarray(mapped[0], np.float64), np.asarray(mapped[1], np.float64)
+            rk, rb = roadside_rules(mx[ii], my[jj], th, is_tree, near, dense, fx, fy, sec)
+            if rb.any():
+                gx_ = np.floor((mx[ii[rb]] + 20037508.342789244) / chm.dx).astype(np.int64)
+                gy_ = np.floor((20037508.342789244 - my[jj[rb]]) / chm.dy).astype(np.int64)
+                lo_b, hi_b = FOREST_EDGE_BUSH_M
+                th = th.copy()
+                th[rb] = (lo_b + (hi_b - lo_b) * _hash01(gx_, gy_, 31)).astype(th.dtype)
+                is_tree = is_tree & ~rb
+            if not rk.all():
+                jj, ii, th, tlon, tlat, lcls, is_tree = jj[rk], ii[rk], th[rk], tlon[rk], tlat[rk], lcls[rk], \
+                    is_tree[rk]
         leaf = None
         if natural.LEAF:                    # the forests' leaf type / cycle on the canopy grid
             leaf = self._leaf_raster(x, y, own_land, chm, h.shape)
@@ -641,8 +1031,9 @@ class Vegetation:
                 lclass = lu.attrs["class"].astype(str)
                 _mask_polys(lu, orchard, chm, 0.0, select=lclass == "orchard")
                 _mask_polys(lu, vines, chm, 0.0, select=lclass == "vineyard")
-        except Exception as e:                  # not at hand: scattered as before
+        except Exception as e:                  # not at hand: scattered as before (the cell not kept)
             log.debug("vegetation: land use of %s: %s", (x, y), e)
+            self._short()
         if orchard.any():
             keep = _keep_off_mask(tree, orchard, chm)
             tree, lcls = tree.take(keep), lcls[keep]
@@ -693,14 +1084,18 @@ class Vegetation:
             return self.md.cell(key, layers=("land",)).layers.get("land")
         except Exception as e:          # (the cell serves this session, not kept: built whole next time)
             log.debug("vegetation: land of %s: %s: %s", key, type(e).__name__, e)
-            self._tl.dem_failed = True
+            self._short()
             return None
 
     def _mapped_trees(self, lands, tx, ty, hs, solid, road, curb, push, chm, bounds, lat):
         """(the cell's mapped trees placed: natural_trees' arrays, the canopy tops (tx, ty) to keep)."""
         ef = natural.require()
+        import citytrees
+        bx0, by0, bx1, by1 = (float(b) for b in bounds)
+        pad = 60.0      # Web Mercator m (~35 ground m at Vilnius): the trees just past the cell, as the neighbours' are
+        extra = citytrees.in_box_3857(bx0 - pad, by0 - pad, bx1 + pad, by1 + pad)
         (pts, slot, hh, cr, circ, tleaf, rows, roff, rslot, rh, rcr, rleaf) = natural.tree_inputs(
-            [lands[k] for k in sorted(lands)], _to3857)
+            [lands[k] for k in sorted(lands)], _to3857, extra=extra)
         sec = 1.0 / max(0.05, dmath.cos(dmath.radians(min(abs(float(lat)), 85.0))))
         u8 = lambda a: np.ascontiguousarray(a, np.uint8)        # noqa: E731
         f32 = lambda a: np.ascontiguousarray(a, np.float32)     # noqa: E731
@@ -721,8 +1116,9 @@ class Vegetation:
         feats = [own_land]
         try:
             feats.append(self.md.cell((mapcells.ZOOM, x, y), layers=("land_use",)).layers.get("land_use"))
-        except Exception as e:
+        except Exception as e:          # (the cell not kept)
             log.debug("vegetation: land use of %s: %s", (x, y), e)
+            self._short()
         got = natural.forest_codes(feats)
         if not got:
             return None
@@ -802,7 +1198,7 @@ class Vegetation:
             z = np.asarray(self.dem.sample(lat, lon, natural.CLIFF_DEM_ZOOM), np.float64).reshape(2, len(st))
         except Exception as e:          # (offline, no tile): no cliffs, the cell not kept
             log.debug("vegetation: cliffs' ground: %s", e)
-            self._tl.dem_failed = True
+            self._short()
             return _empty()
         import roads as roadsmod
         shapes = [float(v) for sh in roadsmod.CLIFF_SHAPES for v in sh]
@@ -878,7 +1274,7 @@ class Vegetation:
             z = np.asarray(self.dem.sample(lat, lon, ROCK_SLOPE_ZOOM), np.float64).reshape(4, len(px))
         except Exception as e:          # (offline, no tile): rocks as without a DEM
             log.debug("vegetation: no slope: %s", e)
-            self._tl.dem_failed = True
+            self._short()
             return None
         return dnp.hypot(z[0] - z[1], z[2] - z[3]) / (2 * ROCK_SLOPE_D)
 
@@ -889,7 +1285,7 @@ class Vegetation:
             return np.asarray(self.dem.sample(lat, lon, ROCK_SLOPE_ZOOM), np.float64)
         except Exception as e:          # (offline, no tile): the rows along the field's edge
             log.debug("vegetation: no heights: %s", e)
-            self._tl.dem_failed = True
+            self._short()
             return None
 
     def _scatter(self, cd, lc, blocked, chm, hs, nat=None):
@@ -998,6 +1394,13 @@ def _with_sources(items, f):
     """items with the sources a cell file holds (natural.py's switches on), else as it is."""
     if all(n in f for n in SOURCE_FIELDS):
         items.source, items.gsource, items.hsource = (np.asarray(f[n], np.uint8) for n in SOURCE_FIELDS)
+    return items
+
+
+def _with_rs(items, f):
+    """items with the verdicts' home cells and tag its file holds (rs_cells, rs_tag)."""
+    items.rs = ([str(c) for c in f["rs_cells"].tolist()] if "rs_cells" in f else [],
+                str(f["rs_tag"]) if "rs_tag" in f else "")
     return items
 
 
@@ -1797,9 +2200,10 @@ def _mask_corners(road_cells, masks, chm, bounds, urban=None, widths=None, grow=
     if not cells:
         return
     try:
-        pads = roadcorners.pads(cells, urban, widths, lonlat_bounds=tuple(bounds), grow=grow)
-    except Exception as e:      # (the roads' masks alone)
+        pads = roadcorners.pads(cells, urban, widths, lonlat_bounds=tuple(bounds), grow=grow, passages=False)
+    except Exception as e:      # (the roads' masks alone; the cell not kept: the build's scope, Vegetation._load)
         log.debug("vegetation: road corners: %s: %s", type(e).__name__, e)
+        revisit.fault(here=True)
         return
     if not pads:
         return
@@ -1822,12 +2226,13 @@ def _mask_decks(f, mask, chm, specs):
     import roads as roadsmod
     try:
         bspecs = roadsmod.bridge_specs(f)
-    except Exception as e:              # (no bridge to keep clear: as _specs)
+    except Exception as e:              # (no bridge to keep clear: as _specs, the cell not kept)
         log.debug("vegetation: bridge specs: %s: %s", type(e).__name__, e)
+        revisit.fault(here=True)
         return
     if not any(b is not None for b in bspecs):
         return
-    ground = specs(f) if specs is not None else roadsmod.road_specs(f)
+    ground = specs(f) if specs is not None else roadsmod.road_specs(f, passages=False)
     n_r, n_c = mask.shape
     segs, hws = [], []
     for i, b in enumerate(bspecs):

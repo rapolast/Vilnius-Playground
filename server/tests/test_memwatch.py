@@ -141,6 +141,12 @@ class WatchTest(unittest.TestCase):
         p = mock.patch.object(budget, "shed_ask", side_effect=lambda mb: self.asks.append(mb) or True)
         p.start()
         self.addCleanup(p.stop)
+        # (the replaced-process overlap cap has its own test below: these ones use pid 1 as a process in no pool; and a
+        # sandbox's own pid can be as low as the test pids, so this process is given one none of them uses)
+        for q in (mock.patch.object(memwatch, "OVERLAP_CAP", False),
+                  mock.patch.object(memwatch.os, "getpid", return_value=4_000_000)):
+            q.start()
+            self.addCleanup(q.stop)
 
     def tearDown(self):
         memwatch._state.clear()
@@ -178,6 +184,25 @@ class WatchTest(unittest.TestCase):
         self.w.step(mbs, 3200, 8000, [far, road])
         self.assertIsNone(budget.ROOM_MB)
         self.assertTrue(pools.burst_fits("far tile", 7), "no limit: no check")
+
+    def test_no_second_replacement_while_replaced_processes_finish(self):
+        """round50_ram_opt: over the limit, a replacement waits while an earlier one's processes (in no pool) are alive,
+        OVERLAP_HOLD_S at most; with none left it goes ahead."""
+        a, b = _Pool([11]), _Pool([12, 13], workers=2)
+        mbs = {4_000_000: 1500, 11: 800, 12: 900, 13: 1200, 77: 1100}     # (77: a replaced process still finishing)
+        total = sum(mbs.values())
+        memwatch._state["setting"] = 4.0
+        with mock.patch.object(memwatch, "OVERLAP_CAP", True):
+            self.w.last_shed = self.w.last_rotate = -1e9
+            self.assertEqual(self.w._overlap("rotate", mbs, {11, 12, 13}, [], self.t[0]), "wait")
+            self.t[0] += memwatch.OVERLAP_HOLD_S - 1
+            self.assertEqual(self.w._overlap("rotate", mbs, {11, 12, 13}, [], self.t[0]), "wait")
+            self.t[0] += 2
+            self.assertEqual(self.w._overlap("rotate", mbs, {11, 12, 13}, [], self.t[0]), "rotate", "held long enough")
+            del mbs[77]
+            self.assertEqual(self.w._overlap("rotate", mbs, {11, 12, 13}, [], self.t[0]), "rotate", "none left")
+            self.assertIsNone(self.w.overlap_since)
+        self.assertGreater(total, 0)
 
     def test_under_soft_nothing(self):
         a, b = _Pool([11]), _Pool([12])

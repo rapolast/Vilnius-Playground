@@ -35,6 +35,7 @@ import time
 
 import budget
 import fast
+import gamemem
 
 log = logging.getLogger("earthd.memwatch")
 
@@ -57,6 +58,13 @@ TOO_LOW_S = 180.0
 # Over the limit this long (s): a far-tile burst running is stopped (pools.ElasticPool.stop_burst) before any pool's
 # processes are replaced. The same hold as the native step's before a replacement (membudget.rs HARD_HOLD_S)
 HARD_HOLD_S = 20.0
+# No second replacement while the processes of an earlier one still finish their jobs beside their replacements and the
+# server is over its limit (round50_ram_opt, 2026-12-12: the 6.4 / 7.0 GB peaks of a 5.3 GB limit on a 16 GB PC were the
+# runs with 11-13 replacements, replaced processes "other 2 x 1.2 GB" alive beside the new ones). Held at most
+# OVERLAP_HOLD_S each time (an unregistered long-lived process must not stop replacements for good); sheds still run.
+# BNGE_ROTATE_OVERLAP=off: as before.
+OVERLAP_CAP = os.environ.get("BNGE_ROTATE_OVERLAP", "on").strip().lower() not in ("off", "0", "false", "no")
+OVERLAP_HOLD_S = float(os.environ.get("BNGE_ROTATE_OVERLAP_HOLD_S", "") or 90.0)
 # budget.OVER_LIMIT (the background pools' one job at a time): on once the server is at or over its limit for
 # GATE_ENTER_N checks running, off only once it is under GATE_LEAVE_FRAC of it (checks every CHECK_S flipped it either
 # way at the limit: one check under it let the whole backlog go). On for GATE_RELAX_S all the same (the server's own
@@ -296,6 +304,10 @@ def status():
            "restart": bool(s["setting"] != s["startSetting"]), "tooLow": bool(s.get("tooLow"))}
     if s["avail"] is not None and s["avail"] >= 0:
         out["availMB"] = round(s["avail"])
+    try:
+        out.update(gamemem.status())
+    except Exception:
+        pass
     return out
 
 
@@ -307,6 +319,7 @@ class _Watch:
         self.last_log = clock()
         self.too_low_said = False
         self.gate = _Gate()
+        self.overlap_since = None
 
     def step(self, mbs, total, avail, pools, bursts=()):
         """One check: the native step's action carried out. pools: [RespawningPool]; bursts: the ElasticPools (their
@@ -317,8 +330,10 @@ class _Watch:
             limit, auto = floored(_state["limit"]), not _state["setting"]
         reserve = budget.LOW_FREE_GB * 1e9 / 2 ** 20
         cands, cells, sizes = [], [], {}
+        pool_pids = set()
         for p in pools:             # (one sample a pool: its rotation asked for on the executor sampled, rotate(cell=))
             cell, pids = _sample(p)
+            pool_pids.update(pids)
             big = max([mbs.get(pid, 0.0) for pid in pids] or [0.0])
             cands.append((big, p.inflight > p.workers))     # (advisory: re-read under pools._L, rotate(no_backlog=))
             cells.append(cell)
@@ -354,6 +369,8 @@ class _Watch:
                 # (a stopped burst's processes still finish their jobs: new processes beside them would add to the
                 # memory they are about to give back. Not counted as a replacement: asked again at the next check)
                 action, idx = "wait", -1
+        if action == "rotate" and OVERLAP_CAP:
+            action = self._overlap(action, mbs, pool_pids, bursts, now)
         if over_s >= TOO_LOW_S and not self.too_low_said:
             self.too_low_said = True
             log.warning("memory: the server over its limit of %.0f MB for %.0f s in spite of its sheds and "
@@ -403,6 +420,31 @@ class _Watch:
                      "replacements so far): %s", total, eff, len(mbs), _state["peak"],
                      f"{avail:.0f} MB" if avail >= 0 else "unknown", _state["sheds"], _state["rotations"],
                      by_pool(mbs, pools, bursts))
+            g = gamemem.line()
+            if g:
+                log.info("%s", g)
+        return action
+
+    def _overlap(self, action, mbs, pool_pids, bursts, now):
+        """"wait" in place of a replacement while an earlier replacement's processes (the server's processes in no pool
+        and no stopped burst: by_pool's "other") are still alive, for at most OVERLAP_HOLD_S; action otherwise."""
+        seen = set(pool_pids) | {os.getpid()}
+        for b in bursts:
+            try:
+                seen.update(b.draining_pids())
+            except Exception:
+                pass
+        old = [mb for pid, mb in mbs.items() if pid not in seen]
+        if not old:
+            self.overlap_since = None
+            return action
+        if self.overlap_since is None:
+            self.overlap_since = now
+            log.info("memory: replacement held: %d replaced processes (%.0f MB) still finish their jobs (at most %.0f s)",
+                     len(old), sum(old), OVERLAP_HOLD_S)
+        if now - self.overlap_since < OVERLAP_HOLD_S:
+            return "wait"
+        self.overlap_since = None
         return action
 
 
@@ -410,6 +452,10 @@ def _loop():
     w = _Watch()
     while True:
         time.sleep(CHECK_S)
+        try:                        # (the game's memory beside the server's: gamemem, every gamemem.SAMPLE_S)
+            gamemem.sample()
+        except Exception as e:
+            log.debug("gamemem: %s: %s", type(e).__name__, e)
         try:
             with _lock:
                 pools = [rp for p in _pools for rp in _respawning(p)]

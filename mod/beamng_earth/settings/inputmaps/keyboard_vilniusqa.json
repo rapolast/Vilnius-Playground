@@ -1,0 +1,6 @@
+{
+  "displayName": "Keyboard",
+  "bindings":[
+    {"control":"ctrl shift f9", "action":"vilniusQa_snapshot"}
+  ]
+}

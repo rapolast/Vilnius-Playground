@@ -21,7 +21,9 @@ if SCRIPT_DIR not in sys.path:
 
 import vilnius_classifier as vc
 
-ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+import vilnius_paths as vp  # noqa: E402
+
+ROOT_DIR = vp.ROOT
 DEFAULT_DTM_DIR = os.path.join(ROOT_DIR, "data", "lithuania", "terrarium")
 DEFAULT_OUT_DIR = os.path.join(ROOT_DIR, "data", "lithuania", "vilnius_lod2_dae")
 FLOOR_HEIGHT_M = 2.9
@@ -84,7 +86,10 @@ class TerrariumDTMSampler:
             r = px[idx] * 255.0
             g = px[idx + 1] * 255.0
             b = px[idx + 2] * 255.0
-            return (r * 256.0 + g + b / 256.0) - 32768.0
+            z = (r * 256.0 + g + b / 256.0) - 32768.0
+            if z < -1000.0:     # 2026-12-08: a black no-data pixel (LiDAR sheet gap) reads -32768 m: try the next zoom
+                continue
+            return z
         return fallback_z
 
 

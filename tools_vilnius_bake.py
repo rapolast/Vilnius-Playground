@@ -17,16 +17,20 @@ from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
 
-ROOT = r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth"
-SERVER_DIR = os.path.join(ROOT, "BeamNG.Earth", "server")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+import vilnius_paths as vp  # noqa: E402  (where the install folder is: scripts/vilnius_paths.py)
+
+ROOT = vp.ROOT
+SERVER_DIR = vp.SERVER_DIR
+TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 I3S_DIR = os.path.join(ROOT, "data", "lithuania", "i3s_vilnius")
 DEM_DIR = os.path.join(ROOT, "data", "lithuania", "terrarium")
 LOD2_DIR = os.path.join(ROOT, "data", "lithuania", "lod2")
 CACHE_DIR = os.path.join(ROOT, "cache")
 PREVIEW_DIR = os.path.join(ROOT, "data", "lithuania", "facades_preview")
 
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
 if SERVER_DIR not in sys.path:
     sys.path.insert(0, SERVER_DIR)
 

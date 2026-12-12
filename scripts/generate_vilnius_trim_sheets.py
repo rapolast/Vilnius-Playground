@@ -8,18 +8,17 @@ import numpy as np
 from scipy import ndimage
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT_DIR = os.path.dirname(SCRIPT_DIR)
-SERVER_DIR = os.path.join(ROOT_DIR, "BeamNG.Earth", "server")
 sys.path.insert(0, SCRIPT_DIR)
+import vilnius_paths as vp  # noqa: E402
+
+ROOT_DIR = vp.ROOT
+SERVER_DIR = vp.SERVER_DIR
 sys.path.insert(0, SERVER_DIR)
 
 import imagery
 import vilnius_classifier as vc
 
-OUT_TEX_DIR = (
-    r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked"
-    r"\beamng_earth\levels\beamng_earth\art\shapes\vilnius_lod2\textures"
-)
+OUT_TEX_DIR = os.path.join(vp.LOD2_OUT, "textures")
 SIZE = 1024
 
 

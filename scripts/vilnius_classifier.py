@@ -170,6 +170,17 @@ def latlon_to_local_m(lat, lon, origin_lat=ORIGIN_LAT, origin_lon=ORIGIN_LON):
     return x, y
 
 
+def local_m_to_latlon(x, y, origin_lat=ORIGIN_LAT, origin_lon=ORIGIN_LON):
+    """latlon_to_local_m's inverse (numpy arrays too): the Pastatai_3D meshes' vertices (ingest_vilnius_pastatai.py
+    writes them with latlon_to_local_m) back to degrees. Not an ENU frame's: read as east / north metres of a tangent
+    plane at the origin they land 2 m per km off to the east-west (17 m at 8 km, 36 m at 12 km)."""
+    import numpy as _np
+    r_earth = 6378137.0
+    lat = origin_lat + _np.degrees(_np.asarray(y, dtype=_np.float64) / r_earth)
+    lon = origin_lon + _np.degrees(_np.asarray(x, dtype=_np.float64) / (r_earth * math.cos(math.radians(origin_lat))))
+    return lat, lon
+
+
 def classify_district(lat, lon):
     for name in ("senamiestis", "business_core", "uzupis", "zverynas", "naujamiestis"):
         if _point_in_poly(lat, lon, DISTRICT_POLYGONS[name]):

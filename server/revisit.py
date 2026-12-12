@@ -439,6 +439,7 @@ NOT_SWITCHES = ("BNE_CW_BUDGET_S",  # retired wall-clock solver budget
                 "BNE_REVISIT", "BNE_REVISIT_MB", "BNE_REVISIT_SKIP", "BNE_ROADS_SEND_M", "BNE_ROADS_DROP_M",
                 "BNE_ROADS_LEAD_S", "BNE_ROADS_LEAD_M", "BNE_NETSTATS_PROC", "BNE_LIDAR_GAPS_WAIT",
                 "BNE_TELEMETRY",
+                "BNE_VEG_WARM_BOX",         # (which tree cells are built ahead in idle time: the same cells)
                 "BNE_PHOTO_SURFACE",        # (retired 2026-11-26: a player's old setting is ignored, the default's keys)
                 "BNE_ROADSYS_TUNNELS",      # (retired 2026-12-03, tq259 round 14: the record-built tunnels are removed;
                                             # nothing reads it, a leftover value keys as unset: the default's items)
@@ -790,7 +791,9 @@ ROADSYS_STRUCTURES_VERSION = 2
 # Surface 17 scopes the terrain ceiling and the drawn deck inputs to their contributing geometry.
 # Surface 18 uses canonical end-cell skews and discovers wide decks across cell boundaries.
 # 24: the deck seat rounds (15-18 on their branch) merged with the tunnel rounds (dev's 23).
-ROADSYS_SURFACE_VERSION = 24
+# 25 (tq335): a legacy deck hidden only for a feature with a surviving clipped top face (not the kernel's whole output);
+# a provisional (_bnge_fallback) layer is a short deck read; ramp-merge paint hidden only where the road system draws it.
+ROADSYS_SURFACE_VERSION = 25
 SWITCH_VERSIONS = {"BNE_LEVEL_SPACING": 5, "BNE_FAST_DECK_GROUND": 2, "BNE_UNDER_SPEED": 2, "BNE_FAST_GAP": 5,
                    "BNE_RACEWAY_DIG": 2, "BNE_DIRT_BUMP": 2, "BNE_DIRT_BANK": 2, "BNE_DECK_STRUCT": 5,
                    "BNE_ROADSHAPE": 11, "BNE_DECK_SKEW": 1, "BNE_ROADSYS": 17, "BNE_ROADSYS_XSEC": 1}
@@ -844,6 +847,62 @@ def code_key():
             import heightmap        # (the lighter ground's 2 m squares: road tiles drape on its lattice; 1 m keys as before)
             if heightmap.SQUARE != 1.0:
                 h.update(f"square={heightmap.SQUARE:g}".encode())
+            vp = os.environ.get("BNE_VILNIUS_PASSAGES", "").strip()
+            if vp:                  # (the Vilnius buildings' road passages, scripts/vilnius_passages.py: its content
+                try:                # cuts the streamed buildings, so a new scan builds their tiles again)
+                    with open(vp, "rb") as f:
+                        h.update(b"vpass" + hashlib.sha1(f.read()).digest())
+                except OSError:
+                    pass
+            try:                    # (the Vilnius city street data, vilniuscity.py: its content changes the roads)
+                import vilniuscity
+                vc = vilniuscity.key()
+                if vc:
+                    h.update(b"vcity" + vc.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius landmark models' replaced roads, vilniuslandmarks.py)
+                import vilniuslandmarks
+                vl = vilniuslandmarks.key()
+                if vl:
+                    h.update(b"vland" + vl.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius advertising register, vilniusads.py: the road tiles' props)
+                import vilniusads
+                va = vilniusads.key()
+                if va:
+                    h.update(b"vads" + va.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius street furniture kit, vilniusprops.py: the road tiles' props)
+                import vilniusprops
+                vp_ = vilniusprops.key()
+                if vp_:
+                    h.update(b"vprops" + vp_.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius KET street signs, vilniussigns.py: the road tiles' props)
+                import vilniussigns
+                vs_ = vilniussigns.key()
+                if vs_:
+                    h.update(b"vsigns" + vs_.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius trolleybus streets, vilniustrolley.py: the road tiles' poles and wires)
+                import vilniustrolley
+                vt = vilniustrolley.key()
+                if vt:
+                    h.update(b"vtrol" + vt.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius generated-look buildings, pastataibld.gen_key: the static tiles draw them)
+                import pastataibld
+                vg = pastataibld.gen_key()
+                if vg:
+                    h.update(b"vgen" + vg.encode())
+            except Exception:
+                pass
             if SIM_BUMP:            # (tests, measurements: an update's new code without one)
                 h.update(f"sim={SIM_BUMP}".encode())
             _code.append(h.hexdigest()[:16])
@@ -1660,7 +1719,8 @@ def swap(text, tokens):
     return text
 
 
-SHAPE_RE = re.compile(r'"(?:shape|texture)":"([^"]+)"')   # (texture: a town sign's face, townsigns.write_face)
+SHAPE_RE = re.compile(r'"(?:shape|texture|normal|spec)":"([^"]+)"')   # (texture: a town sign's face, townsigns.write_face;
+# normal / spec: a Vilnius photomesh atlas' derived maps, pastataibld._faces_entry)
 
 
 def shapes_in(text, vfs_dir):
