@@ -16,7 +16,7 @@ Streams real Vilnius LoD2/LoD3 buildings (`Pastatai_3D`) and street-level `Vilni
 - Tile hook: `server/buildings.py` (`road_tile`, `_exclude_vilnius_custom`)
 - Lua material & trim loader: `mod/beamng_earth/lua/ge/extensions/beamngEarth/bldfaces.lua` (synced to unpacked mod)
 - Static chunk overlap guard: `mod/beamng_earth/lua/ge/extensions/beamngEarth/vilniuslod2.lua` (`stream_mode`)
-- Launcher: `run_vilnius.bat` (`BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=0`, `BNGE_BUDGET=lean`, `--cache-cap 50`, `BNE_REVISIT_MB=20000`, `--deshadow off`)
+- Launcher: `run_vilnius.bat` (`BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=1`, `BNGE_MAX_RAM_GB=16`, `BNGE_SERVER_CORES=3`, `--workers 3`, `--road-processes 3`, `--cache-cap 50`, `BNE_REVISIT_MB=20000`, `--deshadow off`)
 - Persistent tile atlas cache: `cache/facades_stream/` (via `BNGE_CACHE_DIR`)
 
 ## Non-Blocking 2-Tier Architecture
@@ -33,7 +33,8 @@ Streams real Vilnius LoD2/LoD3 buildings (`Pastatai_3D`) and street-level `Vilni
 - **`revisit.SHAPE_RE` packing:** `bld_faces` MUST return `{mat_name: {"texture": f"{vfs_dir}/{dds_name}"}}`.
 - **No `[NO MATERIAL]` on cold Tier-1:** `roads.lua` calls `bldfaces.ensureTrimMaterials()` unconditionally before `queueGeoParts` so trim materials exist before any Tier-1 tile spawns.
 - **All-or-nothing Tier-2 per-building commitment:** Buildings in Tier-2 tiles commit 100% to `3d.vilnius` photomesh textures (no mixed default + photomesh faces on the same building), using lazy `.obj.npz` binary geometry sidecars for fast reloads.
-- **No double-drawing / Hybrid mode:** Keep `"stream_mode": true` in `chunks_manifest.json` for `live` mode. In `hybrid` mode (`BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=1`, `stream_mode: false`), `pastataibld.is_static_tile(frame, tx, ty)` + `buildings.py` (`meshes = []`) suppress both live streaming and OSM fallback on active static chunk tiles.
+- **No double-drawing / Hybrid mode:** Keep `"stream_mode": true` in `chunks_manifest.json` for `live` mode. In `hybrid` mode (`BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=1`, `stream_mode: false`), `pastataibld.is_static_tile(frame, tx, ty)` + `buildings.py` (`meshes = []` and passing filtered `draw_items` after `_exclude_vilnius_static` into `pastataibld.uncovered_items`) suppress both live streaming and OSM fallback on active static chunk tiles and landmark plateaus (e.g., Gediminas Hill).
+- **Fast `vilniuslod2.lua` anchor load:** `loadManifest()` and `loadSkyline()` use single-shot `listFileSet()` (`FS:findFiles`) and a `500 m` spatial hash grid (never per-chunk `FS:fileExists` or `O(sky × chunks)` loops).
 
 ## Verification
 Run `pastataibld.build_tile(...)` on Cathedral Square (`geobox(74741, 41655)`) or Gediminas' Tower (`geotiles.tile_of(54.68671, 25.29130, 17)`) with `sync_bake=True` and `sync_bake=False`:

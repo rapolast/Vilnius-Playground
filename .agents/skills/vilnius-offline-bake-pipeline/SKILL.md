@@ -36,3 +36,8 @@ Builds static 250 m (Old Town) and 500 m (outer city) `.dae` + `.color.dds` chun
 - Dry-run coverage check: `venv\Scripts\python.exe scripts/vilnius_batch_pipeline.py --dry-run`
 - Activate zones for static mode: `venv\Scripts\python.exe scripts/vilnius_batch_pipeline.py --activate-zones old_town,snipiskes`
 - Switch building mode (`live`, `static`, `hybrid`): `venv\Scripts\python.exe scripts/vilnius_batch_pipeline.py --set-mode hybrid` (or `[M]` in `vilnius_builder.bat`). Note: `.bat` files must use Windows CRLF (`\r\n`) line endings so `cmd.exe` labels work.
+
+## Binary `.cdae` Compilation & Single-Chunk Recompile
+- **Batch `.dae → .cdae` compiler:** `scripts/compile_vilnius_lod2_cdae.py` (`--canary` or `--all --workers 6`) compiles active `chunks_manifest.json` + `skyline/skyline_manifest.json` `.dae` meshes to native BeamNG TSShape v31 `.cdae` via `server/cdae.py` (`cdae.encode`, auto `v_cdae = 1 - v_dae` and `CCW → CW` winding), verifies exact bbox/tri-count/winding/material/UV parity, clears stale `temp/` `.cdae` caches, and moves source `.dae`s non-destructively to `_archive_vilnius_lod2_dae\`.
+- **Single-chunk recompile (`< 1 s`):** `venv\Scripts\python.exe tools/recompile_vilnius_chunk.py <chunk_name>` recompiles any `.dae` from `_archive_vilnius_lod2_dae\` (or `vilnius_lod2\`) back to `vilnius_lod2/<chunk_name>.cdae`, clears its `temp/` cache, and runs full parity checks.
+- **No orphaned PNGs:** Keep `0` `.png` files in `vilnius_lod2/textures/baked/` (all baked atlases ship as mipmapped `.dds`).

@@ -6,6 +6,14 @@ real curvature of the Earth.
 
 **TLDR:** a streamed, 1:1 scale Earth for BeamNG.drive (beta).
 
+## Vilnius-Playground Fork (`rapolast/Vilnius-Playground`)
+This fork (`vilnius-playground` branch, synced to upstream **BeamNG.Earth v1.11.3-beta**) extends BeamNG.Earth with a high-detail Vilnius, Lithuania build:
+- **Launch & management:** `vilnius_manager.bat` (all-in-one menu) and `run_vilnius.bat` (32 GB desktop profile: `BNGE_MAX_RAM_GB=16`, `BNGE_SERVER_CORES=3`, `--workers 3`, `--road-processes 3`, `50 GB` disk cache, `--sea on` for Neris/Vilnia river carving).
+- **Terrain & buildings:** Geoportal.lt 1 m LiDAR DTM, `ORT10LT` / `vilnius_2024` orthophoto, `Pastatai_3D` + `Vilnius_mesh_2022` buildings (`1,087` pre-compiled binary `.cdae` LoD2/skyline chunks + live 2-tier streamer), and hand-built `.cdae` landmarks (`cathedral_belltower`, `gediminas_hilltop`, `cup_*`, `baltasis_*`).
+- **Streets & traffic:** Vilnius district PBR road surfaces, KET road markings (`1.11`, `1.13.3`, `1.16`, `1.32`), modular traffic lights, Mapillary KET signs, trolleybus overhead wires, `CarriagewayMask` roadside clearance, and VVT bus/trolleybus traffic (`LTBUS*`).
+- **Whole-city pre-cache & tooling:** Headless fast pre-cache (`vilnius_manager.bat` `[W] -> [H]`, warm 10-worker pool via `server/vilniusprecache.py`), single-chunk `.cdae` recompiler (`tools/recompile_vilnius_chunk.py`), and offline junction/corridor verifiers (`tools/debug_junction_plot.py`, `tools/verify_vilnius_junction.py`).
+- **Technical runbooks:** See [skill.md](skill.md) and `.agents/skills/vilnius-*/SKILL.md`.
+
 **Download (BeamNG.Earth 1.11.3 beta; all releases: [latest release](https://github.com/TecnaGamer/BeamNG.Earth/releases/latest)):**
 
 | Your system | Download (direct) | Then |

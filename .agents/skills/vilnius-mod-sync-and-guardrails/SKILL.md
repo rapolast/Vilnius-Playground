@@ -20,11 +20,14 @@ description: >-
 - Note for `cmd.exe`: keep `for /f` backtick commands free of nested quotes (`venv\Scripts\python.exe scripts\select_lidar.py --resolve %PICK%`).
 
 ## 50 GB Vilnius Cache & Launcher (`run_vilnius.bat`)
-- Sets `BNGE_BUDGET=lean` (single recycled road worker + smaller per-process DEM/mapdata caches to keep server RAM ~1–1.5 GB on 16 GB PCs), `--cache-cap 50` (50 GB total disk cache including `blockcache`, `imagery`, `dem`, `mapdata`, `revisit`) and `BNE_REVISIT_MB=20000` (20 GB revisit packs).
-- Uses `--deshadow off` for fast streaming and `BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=0`.
+- **32 GB desktop profile:** Sets `BNGE_MAX_RAM_GB=16`, `BNGE_SERVER_CORES=3` (`6` far-tile burst processes), `--workers 3`, `--road-processes 3`, `BNGE_TASKS_PER_CHILD=60`, `--cache-cap 50`, `BNE_REVISIT_MB=20000`, `--deshadow off`, `BNE_VILNIUS_STREAM=1`, `BNE_VILNIUS_LOD2_STATIC=1`.
+- **Keep `--sea on`:** `seacarve.SeaCarver` carves Neris/Vilnia river beds (`earthd.py`) and is hashed into `blockcache.ground_rules` — never disable it.
+- **Headless fast pre-cache (`vilnius_manager.bat` `[W] -> [H]`):** Driven by `server/vilniusprecache.py` (outside `revisit.source_closure`, zero cache invalidation) with `VILNIUS_PRECACHE_POOL=10` and `BNGE_MAX_RAM_GB=24`. Keeps the warm 10-worker pool alive across all 38 bands and absorbs `dem.Unpinned` on Lithuania's unpinned Mapterhorn archive.
+- **Landmark `.cdae` convention (`vilniuslod2.lua`):** Every landmark `.cdae` MUST store vertices in **absolute Vilnius grid metres `(X, Y, Z)`** (zero `(cx, cy)` subtraction) via `vilnius_landmark_models.encode_shape(vis, col)` and register `origin_m`/`size_m` in `vilnius_lod2/landmarks_manifest.json`.
+- **Zero destructive `.dae` deletes:** Compiled `.dae` sources are archived outside `levels/` in `_archive_vilnius_lod2_dae\` and can be recompiled individually with `tools/recompile_vilnius_chunk.py <chunk_name>`.
 
 ## Environment & Shell Notes
-- Python interpreter: `K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\venv\Scripts\python.exe` (`numpy`, `Pillow`, `scipy`, `pyproj`, `cv2`, `laspy`; no `shapely`, `matplotlib`, or `psutil`).
+- Python interpreter: `K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\venv\Scripts\python.exe` (`numpy`, `Pillow`, `scipy`, `pyproj`, `cv2`, `laspy`, `shapely`, `matplotlib`).
 - Texture encoder: `K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\tools\texconv.exe`.
 - Windows PowerShell 5.1: use `;` instead of `&&`/`||`, and pipe multi-line Python scripts via `@' ... '@ | & "...python.exe" -`.
 
