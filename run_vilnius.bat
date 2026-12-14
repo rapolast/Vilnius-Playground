@@ -56,7 +56,7 @@ set "BNE_FAST_DECK_ENDS=on"
 set "BNE_FAST_GAP=on"
 set "BNE_FAST_DECK_GROUND=on"
 set "BNGE_CACHE_DIR=%ROOT%\cache"
-set "BNE_REVISIT_MB=20000"
+set "BNE_REVISIT_MB=50000"
 rem Built roads, road plans and tree cells kept from one start to the next (2026-12-09). Lithuania's Mapterhorn elevation
 rem archive (6-36-20) is not in BeamNG.Earth's bindings, so each start picked a new random key and built everything again.
 rem This fixes the key. Remove the line once upstream binds 6-36-20 (log: "an endpoint session") or if far hills show seams.
@@ -71,11 +71,10 @@ rem (2026-12-12 round50_ram_opt: 200 let a road process grow to 1.6-2.5 GB; 60 k
 set "BNGE_TASKS_PER_CHILD=60"
 rem No second replacement while replaced road processes still finish (server over its limit): off = as before
 set "BNGE_ROTATE_OVERLAP=on"
-rem Server RAM limit fixed at 12 GB (2026-12-12, 32 GB PC): Auto gave 19.2 GB, caches were sized for it, then the
-rem watchdog cut the limit to ~12 GB as the PC ran short (187 cache drops, 11 cold restarts in 30 min). "rem" this line = Auto
+rem Server RAM & core balance (32 GB desktop): 16 GB cap + 3 server cores (6 server threads CPUs 6-11;
+rem change BNGE_SERVER_CORES to 4 for 8 server threads / 4 game threads on 6c/12t CPUs).
 rem (not for manager [H]: the headless pre-build runs with the game closed and may use the whole PC)
 if not defined VILNIUS_PRECACHE_FAST set "BNGE_MAX_RAM_GB=16"
-rem Lift far-tile burst to 3 (3 base + 3 burst = 6 max via FAR_PER_CORE * 2 = 6) so distant land stops starving
 if not defined VILNIUS_PRECACHE_FAST set "BNGE_SERVER_CORES=3"
 set "PYTHON=%ROOT%\venv\Scripts\python.exe"
 rem (vilnius_earthd.py runs earthd.py with the local trees fix, server\slotaging.py; set "VILNIUS_TREES_FIX=off" for earthd.py as it is)
@@ -129,7 +128,7 @@ rem (the server's log is also kept in logs\server_<date-time>.log, the newest 12
 "%PYTHON%" "%REPO%\scripts\vilnius_run_logged.py" "%ROOT%\logs" "%PYTHON%" "%EARTHD%" ^
   --user-dir "%USER_DIR%" ^
   --cache-dir "%BNGE_CACHE_DIR%" ^
-  --cache-cap 50 ^
+  --cache-cap 80 ^
   --deshadow off ^
   --near-visual detail ^
   --airports on ^

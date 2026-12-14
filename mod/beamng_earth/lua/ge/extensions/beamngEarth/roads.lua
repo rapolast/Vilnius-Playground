@@ -94,7 +94,7 @@ M.SIGN_WHATS = { 'exits', 'mileposts', 'merges', 'speeds', 'dirs', 'rsigns', 'au
 -- 2026-10-14: a rebuild had grown to ~56 ms (1.1 M collision vertices with the buildings) and ran every 3 s
 -- while driving, most of the hitches of a 34 mph drive: new colliders now wait up to 6 s (still 11 s of margin
 -- at 130 mph), and colliders deleted far behind the car (their stale collision harms nobody) up to 30 s.
-M.RELOAD_EVERY_S = 6
+M.RELOAD_EVERY_S = 10
 -- Collision only near the car (2026-10-15: the rebuild cost scales with every colliding triangle loaded, ~40 ms in
 -- Fells Point with all 36 tiles' buildings and sidewalks): a tile's colliders (sidewalks, decks, the buildings'
 -- lean collision mesh "bldcol") are made once its centre is within COLLIDE_LEAD_S of driving (COLLIDE_M min / max)
@@ -202,7 +202,7 @@ M.SWAP_QUIET_MS = 150
 -- 94 kN hit it drove out of; parked, rebuilds did nothing). Off-road the trees' 6 s rebuilds hit almost every
 -- pull-away. Urgent rebuilds (a collider reached within URGENT_S, the hold) still run at once.
 M.ROLL_MIN_MS = 0.1
-M.ROLL_DEFER_S = 30
+M.ROLL_DEFER_S = 45
 -- No colliders behind a moving car (BEHIND, 2026-11-14; Steam Deck 45 mph Fells Point drive, a census at each of 29
 -- rebuilds: 85 % of the tiles' colliders (28 of 33 sidewalk, 33 of 38 building meshes) and ~65 % of the solid trees
 -- and props were of tiles behind the car, kept until ~670 m behind by the all-round COLLIDE_M + UNCOLLIDE_M rule. A

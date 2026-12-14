@@ -18,7 +18,7 @@ local clifftalus = require('beamngEarth/clifftalus')
 M.geoMoved, M.geoFlushed = 0, 0
 local townsigns = require('beamngEarth/townsigns')      -- the town signs' faces (their groups come with the tiles)
 
-M.PER_FRAME = 250       -- items made or removed per frame at most
+M.PER_FRAME = 70        -- items made or removed per frame at most (round_fps_batch1: was 250; spreads cap churn across frames)
 M.ROWS_PER_FRAME = 12000 -- rows of changing tiles looked at per frame at most (Lua time: 30000 averaged 2.5 ms)
 -- 2026-10-14: was { 300, 1 }, { 550, 0.5 }, { 900, 0.25 }, { 1e9, 0.12 }; the engine already draws far trees as
 -- billboards (their LODs), so our extra thinning made far forest sparse. Columbia: 48k -> 78k items, no frame cost seen.

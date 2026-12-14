@@ -38,14 +38,14 @@ M.LOOKAHEAD_S_1024 = 4
 M.RECHECK_S_1024 = 0                         -- off
 M.FAST_V_1024 = 1e9                          -- no fast mode
 -- 512² (M4)
-M.GRID_512 = 128
+M.GRID_512 = 256
 M.PREPARE_DIST_512 = 128
-M.COMMIT_DIST_512 = 192
+M.COMMIT_DIST_512 = 256
 -- The next block's centre at least MIN_LEAD ahead of a moving player (M.target): at town speeds LOOKAHEAD_S put it one
 -- grid step ahead, a move every 128 m, each a ~50 ms frame and a redraw of the sun's shadow map on a Steam Deck
 -- (2026-10-23, 17 of 21 such redraws on a Baltimore drive); 256 m halves the moves at 16-67 mph, the player still
 -- >= 229 m inside the edge in the offline model (the user: "you can try letting it get closer to the edge")
-M.MIN_LEAD_512 = 256        -- the next block's centre at least this far ahead of a moving player (M.target)
+M.MIN_LEAD_512 = 320        -- the next block's centre at least this far ahead of a moving player (M.target)
 M.MIN_LEAD_1024 = 0
 M.MIN_LEAD_V = 2            -- (moving: faster than this, m/s)
 M.HARD_COMMIT_DIST_512 = 320

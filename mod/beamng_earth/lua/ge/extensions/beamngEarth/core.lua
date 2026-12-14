@@ -1249,7 +1249,7 @@ function M.photoGateOpen(msg, shown, mode)
 end
 -- A block's refreshed base photo (block_base) waits while the car is faster than BASE_LATER_MS, and is applied once it
 -- is slower than BASE_NOW_MS, if that block is still the one in use (a later block brings its own photo)
-M.BASE_LATER_MS, M.BASE_NOW_MS = 35, 30         -- m/s (78 / 67 mph; the server skips a block's photo wait over 89 mph)
+M.BASE_LATER_MS, M.BASE_NOW_MS = 5, 2           -- m/s (11 / 4.5 mph; round_fps_batch1: defer base-photo refreshes while moving; initial 0 m/s spawn still applies immediately)
 M._baseLater = nil
 function M.applyBaseLater()
   local bl, pl = M._baseLater, st.player

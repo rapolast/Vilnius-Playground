@@ -31,7 +31,7 @@ M.VALID_W = (M.N - 1) * M.SQUARE   -- collidable width (P1)
 M.COVER_W = 2 * M.HALF             -- the L0 tiles the block sits on
 M.L0 = 256                         -- far-field L0 tile size (= the 2 km block's centre grid)
 M.GRID_1024 = 256                  -- block centre grid by the block's width: 2 km (named for 1024² at 2 m) ...
-M.GRID_512 = 128                   -- ... and 1 km (512² at 2 m, 1024² at 1 m) (flat: modsim reads these)
+M.GRID_512 = 256                   -- ... and 1 km (512² at 2 m, 1024² at 1 m) (flat: modsim reads these)
 M.GRID = M.GRID_512
 M.WIDTH = M.N * M.SQUARE           -- m: the block's width (1 km or 2 km: follow / rebase tables)
 M.Q_LADDER = { 1 / 1024, 1 / 512, 1 / 256, 1 / 128, 1 / 64, 1 / 32, 1 / 16 } -- height quanta, m (design 1.3; server heightmap.Q_LADDER)

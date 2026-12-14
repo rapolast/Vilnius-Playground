@@ -143,7 +143,7 @@ end
 
 function M.check()
   local inLevel = getCurrentLevelIdentifier and getCurrentLevelIdentifier() == M.LEVEL_ID
-  local tod = inLevel and findOne('TimeOfDay')
+  local tod = (inLevel and findOne('TimeOfDay')) or nil
   local want = M.ENABLED and tod ~= nil and M.inBox(tod.latitude, tod.longitude)
   if want then
     apply()

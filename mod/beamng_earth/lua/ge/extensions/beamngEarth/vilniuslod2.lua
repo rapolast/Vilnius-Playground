@@ -19,8 +19,7 @@ M.LOAD_RADIUS_M = 1300       -- always loaded around the camera (1200 before 202
                              -- LOD research found ~64 chunks at 2000 m, ~30 at 1300 m; the skyline shows the tall ones beyond)
 M.UNLOAD_EXTRA_M = 300       -- hysteresis: a loaded chunk goes only this far past the radius
 M.AHEAD_S = 40               -- look-ahead: where the vehicle will be in this many seconds ...
-M.AHEAD_MAX_M = 2600         -- ... capped at this far ahead (2026-12-09: 10 s / 1200 m stayed inside the 2000 m
-                             -- radius at any speed, so it never loaded anything early; now ~2 km ahead at 186 km/h)
+M.AHEAD_MAX_M = 3400         -- ... capped at this far ahead (round80: ~38 s ahead at 200 mph / 89 m/s)
 M.AHEAD_MIN_M = 250          -- a slow / parked car still looks this far along its heading
 M.AHEAD_RADIUS_M = 500       -- chunks within this of the look-ahead corridor are loaded too
 M.CHECK_S = 0.1              -- how often the wanted set is recomputed (one spawn per check: 0.25 s / 3 before)
@@ -43,9 +42,20 @@ M.MAX_SPAWNS_PER_CHECK = 1   -- one TSStatic (shape + 2 atlases) a check: three 
 -- Frame-aware spawning (2026-12-09): no chunk is spawned in a frame that is already a spike (over SPIKE_FACTOR times the
 -- smoothed frame time and over SPIKE_MIN_S), unless the nearest wanted chunk is within SPIKE_NEAR_M (needed now).
 -- Manifest: "spike_factor" (0 = off). The skyline waits the same way.
-M.SPIKE_FACTOR = 1.8
-M.SPIKE_MIN_S = 0.033
+M.SPIKE_FACTOR = 1.4
+M.SPIKE_MIN_S = 0.025
+M.SPAWN_MAX_DT_S = 0.025
+M.SPIKE_COOLDOWN_S = 0.20
+M.MAX_DT_SKIP_STREAK = 4
 M.SPIKE_NEAR_M = 600
+-- Speed-adaptive catch-up (round80/round81): above FAST_SPEED_MS (~126 km/h), check twice as often (0.05 s)
+-- at 1 chunk per check (= 20 chunks/s without ever stacking two .cdae spawns in the same frame),
+-- and keep spawning chunks within FAST_SPIKE_NEAR_M ahead even right after a terrain-block hitch.
+M.FAST_SPEED_MS = 35
+M.FAST_CHECK_S = 0.05
+M.FAST_MAX_SPAWNS = 1
+M.FAST_MAX_DT_S = 0.022
+M.FAST_SPIKE_NEAR_M = 1200
 
 local loadedMats = false
 local chunks = nil           -- manifest chunks: { file, zone, x0, y0, x1, y1 } (local m from the origin)
@@ -61,13 +71,9 @@ local cfg = {}
 local slowLogged = 0
 local budgetSet = false
 local avgDt = nil            -- smoothed frame time (s), for the frame-aware spawning
--- Hand-built landmark models (scripts/vilnius_landmark_models.py, 2026-12-10: Baltasis tiltas): landmarks_manifest.json
--- beside the chunks lists .cdae shapes in the chunks' grid frame. Placed like a chunk, in every mode (static, hybrid,
--- stream), within the manifest's load_radius_m; 'collide' ones use their Colmesh objects (collisionType
--- 'Collision Mesh') and ask the roads' next collision rebuild for them.
-M.LM_RADIUS_M = 1500
-local lm = { list = nil, loaded = {} }
-
+local lastSpeed = 0          -- last measured vehicle speed (m/s), for speed-adaptive catch-up
+local spikeCooldown = 0      -- hold-off timer (s) after a slow spawn or spike frame
+local dtSkipStreak = 0       -- consecutive dt > SPAWN_MAX_DT_S skips (prevents starvation at ~35 fps)
 -- Hand-built landmark models (scripts/vilnius_landmark_models.py, 2026-12-10: Baltasis tiltas): landmarks_manifest.json
 -- beside the chunks lists .cdae shapes in the chunks' grid frame. Placed like a chunk, in every mode (static, hybrid,
 -- stream), within the manifest's load_radius_m; 'collide' ones use their Colmesh objects (collisionType
@@ -120,6 +126,19 @@ local function readManifest()
   return man
 end
 
+local function readVilniusSettings()
+  local paths = { '/settings/vilnius_settings.json', M.BASE_VFS .. '/vilnius_settings.json' }
+  for _, p in ipairs(paths) do
+    if FS:fileExists(p) then
+      local ok, raw = pcall(jsonDecode, readFile(p) or '')
+      if ok and type(raw) == 'table' then
+        return type(raw.settings) == 'table' and raw.settings or raw
+      end
+    end
+  end
+  return {}
+end
+
 local function listFileSet(dir)
   if not FS or not FS.findFiles then return nil end
   local ok, files = pcall(FS.findFiles, FS, dir, '*', 0, true, false)
@@ -134,24 +153,25 @@ end
 
 local function loadManifest()
   local man = readManifest() or {}
+  local vs = readVilniusSettings()
   chunks = {}
   cfg = { radius = M.LOAD_RADIUS_M, aheadS = M.AHEAD_S, aheadMax = M.AHEAD_MAX_M, aheadR = M.AHEAD_RADIUS_M,
           skyMin = M.LOAD_RADIUS_M, skyFar = M.SKY_FAR_M }
   if type(man.chunks) ~= 'table' then return end
   streamMode = man.stream_mode and true or false
   cfg = {
-    radius = num(man.load_radius_m, M.LOAD_RADIUS_M),
+    radius = num(vs.load_radius_m or vs.view_distance_m, num(man.load_radius_m, M.LOAD_RADIUS_M)),
     aheadS = num(man.ahead_s, M.AHEAD_S),
     aheadMax = num(man.ahead_max_m, M.AHEAD_MAX_M),
     aheadR = num(man.ahead_radius_m, M.AHEAD_RADIUS_M),
   }
-  cfg.behindR = num(man.behind_radius_m, M.BEHIND_RADIUS_M)
+  cfg.behindR = num(vs.behind_radius_m, num(man.behind_radius_m, M.BEHIND_RADIUS_M))
   cfg.maxSpawns = math.max(1, math.floor(num(man.max_spawns_per_check, M.MAX_SPAWNS_PER_CHECK)))
   cfg.checkS = num(man.check_s, M.CHECK_S)
   cfg.farBudget = num(man.far_budget_ms, M.FAR_BUDGET_MS)
   cfg.spikeFactor = num(man.spike_factor, M.SPIKE_FACTOR)
-  cfg.skyMin = num(man.skyline_min_m, cfg.radius)
-  cfg.skyFar = num(man.skyline_far_m, M.SKY_FAR_M)
+  cfg.skyMin = num(vs.skyline_min_m, num(man.skyline_min_m, cfg.radius))
+  cfg.skyFar = num(vs.skyline_far_m, num(man.skyline_far_m, M.SKY_FAR_M))
   if streamMode then return end
   local defSize = num(man.chunk_size_m, 500)
   local avail = listFileSet(M.BASE_VFS)
@@ -285,9 +305,12 @@ local function spawnChunk(i)
   getGroup(c.zone):addObject(o)
   loaded[i] = o:getID()
   local ms = ((os.clockhp and os.clockhp() or os.clock()) - t0) * 1000
-  if ms > M.SLOW_SPAWN_MS and slowLogged < M.SLOW_LOG_MAX then
-    slowLogged = slowLogged + 1
-    log('W', 'beamngEarth', string.format('vilniuslod2: slow chunk spawn %.0f ms (%s)', ms, tostring(c.file):match('[^/]+$') or '?'))
+  if ms > M.SLOW_SPAWN_MS then
+    spikeCooldown = math.max(spikeCooldown, M.SPIKE_COOLDOWN_S)
+    if slowLogged < M.SLOW_LOG_MAX then
+      slowLogged = slowLogged + 1
+      log('W', 'beamngEarth', string.format('vilniuslod2: slow chunk spawn %.0f ms (%s)', ms, tostring(c.file):match('[^/]+$') or '?'))
+    end
   end
 end
 
@@ -395,7 +418,7 @@ local function updateLandmarks(x, y, spike)
     local d = boxDist(c, x, y)
     if lm.loaded[i] then
       if d > lm.radius + M.UNLOAD_EXTRA_M then despawnLandmark(i) end
-    elseif d <= lm.radius and (not spike or d < (M.SPIKE_NEAR_M or lm.radius)) then
+    elseif d <= lm.radius and (not spike or d < M.SPIKE_NEAR_M) then
       spawnLandmark(i)
       return              -- (one spawn a check, as the chunks)
     end
@@ -423,9 +446,10 @@ local function viewer()
     local vp = veh:getPosition()
     local vx0, vy0 = vp.x - origin.x, vp.y - origin.y
     local v = veh.getVelocity and veh:getVelocity() or nil
-    local dirx, diry, dist = 0, 0, 0
+    local dirx, diry, dist, speed = 0, 0, 0, 0
     if v then
       local sp = math.sqrt(v.x * v.x + v.y * v.y)
+      speed = sp
       if sp > 2 then dirx, diry, dist = v.x / sp, v.y / sp, sp * cfg.aheadS end
     end
     if dist == 0 then
@@ -438,9 +462,9 @@ local function viewer()
     local moving = dist >= M.BEHIND_MIN_SPEED * cfg.aheadS
     dist = math.min(cfg.aheadMax, math.max(M.AHEAD_MIN_M, dist))
     ax, ay = vx0 + dirx * dist, vy0 + diry * dist
-    return x, y, vx0, vy0, ax, ay, moving and dirx or nil, moving and diry or nil
+    return x, y, vx0, vy0, ax, ay, moving and dirx or nil, moving and diry or nil, speed
   end
-  return x, y, x, y, x, y
+  return x, y, x, y, x, y, nil, nil, 0
 end
 
 -- Is chunk c behind a moving car at (vx, vy) heading (hx, hy), farther than the behind radius? (nil heading: no)
@@ -455,18 +479,23 @@ end
 function M.update(dt)
   if not origin or not chunks then return end
   local fdt = dt or 0
+  if spikeCooldown > 0 then spikeCooldown = math.max(0, spikeCooldown - fdt) end
   local spike = false
   if fdt > 0 then
     local f = cfg.spikeFactor == nil and M.SPIKE_FACTOR or cfg.spikeFactor
     spike = f > 0 and avgDt ~= nil and fdt > M.SPIKE_MIN_S and fdt > f * avgDt
+    if spike then spikeCooldown = math.max(spikeCooldown, M.SPIKE_COOLDOWN_S) end
     avgDt = avgDt and (avgDt * 0.9 + math.min(fdt, 0.25) * 0.1) or fdt
   end
+  local baseCheckS = cfg.checkS or M.CHECK_S
+  local checkInterval = (lastSpeed >= M.FAST_SPEED_MS) and math.min(baseCheckS, M.FAST_CHECK_S) or baseCheckS
   sinceCheck = sinceCheck + fdt
-  if sinceCheck < (cfg.checkS or M.CHECK_S) then return end
+  if sinceCheck < checkInterval then return end
   sinceCheck = 0
-  local x, y, vx, vy, ax, ay, hx, hy = viewer()
+  local x, y, vx, vy, ax, ay, hx, hy, sp = viewer()
   if not x then return end
-  updateLandmarks(x, y)
+  lastSpeed = sp or 0
+  updateLandmarks(x, y, spike)
   if streamMode or #chunks == 0 then
     updateSky(x, y, spike)
     return
@@ -492,12 +521,21 @@ function M.update(dt)
     end
   end
   table.sort(want, function(a, b) return a.d < b.d end)
-  if spike and #want > 0 and want[1].d > M.SPIKE_NEAR_M then
+  local nearThresh = (lastSpeed >= M.FAST_SPEED_MS) and M.FAST_SPIKE_NEAR_M or M.SPIKE_NEAR_M
+  local dtHot = fdt > M.SPAWN_MAX_DT_S
+  local skipForDt = dtHot and (fdt > 1.15 * (avgDt or 0.016) or dtSkipStreak < M.MAX_DT_SKIP_STREAK)
+  if (spike or spikeCooldown > 0 or skipForDt) and #want > 0 and want[1].d > nearThresh then
+    if skipForDt then dtSkipStreak = dtSkipStreak + 1 end
     updateSky(x, y, true)
     return
   end
-  for k = 1, math.min(#want, cfg.maxSpawns or M.MAX_SPAWNS_PER_CHECK) do spawnChunk(want[k].i) end
-  updateSky(x, y, spike)
+  dtSkipStreak = 0
+  local maxSpawns = cfg.maxSpawns or M.MAX_SPAWNS_PER_CHECK
+  if lastSpeed >= M.FAST_SPEED_MS and not spike and not dtHot and (not avgDt or avgDt <= M.FAST_MAX_DT_S) then
+    maxSpawns = math.max(maxSpawns, M.FAST_MAX_SPAWNS)
+  end
+  for k = 1, math.min(#want, maxSpawns) do spawnChunk(want[k].i) end
+  updateSky(x, y, spike or spikeCooldown > 0 or dtHot)
 end
 
 function M.ensureAnchor(anchorObj)
@@ -574,6 +612,9 @@ function M.clear()
   anchor = nil
   origin = nil
   lastAnchorKey = nil
+  lastSpeed = 0
+  spikeCooldown = 0
+  dtSkipStreak = 0
   streamMode = false
 end
 
