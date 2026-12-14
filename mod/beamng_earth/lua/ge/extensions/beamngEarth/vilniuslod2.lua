@@ -68,6 +68,13 @@ local avgDt = nil            -- smoothed frame time (s), for the frame-aware spa
 M.LM_RADIUS_M = 1500
 local lm = { list = nil, loaded = {} }
 
+-- Hand-built landmark models (scripts/vilnius_landmark_models.py, 2026-12-10: Baltasis tiltas): landmarks_manifest.json
+-- beside the chunks lists .cdae shapes in the chunks' grid frame. Placed like a chunk, in every mode (static, hybrid,
+-- stream), within the manifest's load_radius_m; 'collide' ones use their Colmesh objects (collisionType
+-- 'Collision Mesh') and ask the roads' next collision rebuild for them.
+M.LM_RADIUS_M = 1500
+local lm = { list = nil, loaded = {} }
+
 local function getGroup(zoneName)
   local g = scenetree.findObject('BNE_VilniusLoD2')
   if not g then
@@ -388,7 +395,7 @@ local function updateLandmarks(x, y, spike)
     local d = boxDist(c, x, y)
     if lm.loaded[i] then
       if d > lm.radius + M.UNLOAD_EXTRA_M then despawnLandmark(i) end
-    elseif d <= lm.radius and (not spike or d < M.SPIKE_NEAR_M) then
+    elseif d <= lm.radius and (not spike or d < (M.SPIKE_NEAR_M or lm.radius)) then
       spawnLandmark(i)
       return              -- (one spawn a check, as the chunks)
     end
@@ -459,7 +466,7 @@ function M.update(dt)
   sinceCheck = 0
   local x, y, vx, vy, ax, ay, hx, hy = viewer()
   if not x then return end
-  updateLandmarks(x, y, spike)
+  updateLandmarks(x, y)
   if streamMode or #chunks == 0 then
     updateSky(x, y, spike)
     return
