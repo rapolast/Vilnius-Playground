@@ -1,0 +1,118 @@
+================================================================================
+BEAMNG.EARTH — VILNIUS IN-GAME INSPECTION CHECKLIST (ROUNDS 52–58)
+================================================================================
+Note: Restart the server once so tiles regenerate under the new revisit.code_key
+(dfc085946ee90db8) and vegetation.VERSION (34).
+
+--------------------------------------------------------------------------------
+STOP 1: VILNIUS CATHEDRAL & BELL TOWER (OLD TOWN)
+Coords: 54.68588, 25.28610
+--------------------------------------------------------------------------------
+[P2-A Landmark Mesh Gaps — Round 54]
+- Check the Bell Tower shaft: zero horizontal sky slices / missing bands.
+- Check the Cathedral front portico/pediment & upper-left roof/vault: solid
+  geometry with zero backface-culled slivers or holes.
+
+--------------------------------------------------------------------------------
+STOP 2: OLD TOWN — PILIES G. / DIDZIOJI G.
+Coords: 54.68350, 25.28750
+--------------------------------------------------------------------------------
+[P1-B District PBR Surfaces — Round 56]
+- Check worn Baltic granite cobbles (grindinys), granite curbs, and granite
+  header transition strips where cobbles meet asphalt.
+[P1-A Roadside Asset Clearance — Round 57]
+- Check narrow carriageways are 100% clear of ad pylons, sign posts, and trees
+  while roadside street furniture stays intact on sidewalks.
+
+--------------------------------------------------------------------------------
+STOP 3: J. BASANAVICIAUS G. & MINDAUGO G. (NAUJAMIESTIS)
+Coords: 54.67989, 25.27770  (and Mindaugo junction: 54.67990, 25.27200)
+--------------------------------------------------------------------------------
+[P3-B Surface-Priority Clipping — Round 53]
+- Verify sidewalks/plazas no longer overlap or poke through driveable lanes.
+[P1-B Surface Transitions — Round 56]
+- Check smooth asphalt-to-cobble / paver seam transitions (no harsh cuts).
+[P1-A Roadside Asset Clearance — Round 57]
+- Verify relocated signal cabinets, benches, and lamps sit cleanly at
+  edge + 0.55 m with zero floating bases on the sloped grade.
+
+--------------------------------------------------------------------------------
+STOP 4: KAUNO G. GRASSY MEDIAN
+Coords: 54.67206, 25.27079
+--------------------------------------------------------------------------------
+[Terrain Micro-Detail — Round 52]
+- Check close-up (0-30 m) grass/verge sharpness, normal relief, and roughness
+  contrast; confirm zero repeating 2 m grid pattern at 15-25 m distance.
+
+--------------------------------------------------------------------------------
+STOP 5: SAVANORIU ZIEDAS, TUKSTANTMECIO G. & LAZDYNU TILTAS
+Coords: 54.67250, 25.24950  (Lazdynu Bridge: 54.67520, 25.22680)
+--------------------------------------------------------------------------------
+[P3-B High-Speed Road Driveability & Bridges — Round 53]
+- Drive at 80-110 km/h across Savanoriu ziedas, Tukstantmecio g., and Lazdynu
+  tiltas: verify zero LiDAR spikes/potholes, zero tile-seam steps, and smooth
+  C1 bridge approach ramps (no end-of-bridge bumps or deck-lip snags).
+
+--------------------------------------------------------------------------------
+STOP 6: J. JASINSKIO G. INTERCHANGE
+Coords: 54.68821, 25.26179
+--------------------------------------------------------------------------------
+[P3-B Driveability — Round 53]
+- Verify smooth ramp transitions and >= 4.5 m vertical clearance under decks.
+[P1-B Transition Strips — Round 56]
+- Check bitumen cold-joint strips between arterial SMA and side-street asphalt.
+
+--------------------------------------------------------------------------------
+STOP 7: GELEZINIO VILKO TUNNEL, BRIDGE & UKMERGES G. INTERCHANGE
+Coords: 54.69227, 25.26334  (Interchange: 54.69150, 25.26300)
+--------------------------------------------------------------------------------
+[P1-A Gelezino Vilko Tunnel — Round 55]
+- Drive through both tunnel directions: verify clean portals (zero overhanging
+  buildings or terrain skirts), crisp metric-tiled concrete walls (no stretched
+  UVs), and >= 4.5 m unobstructed headroom.
+[P1-A Zero On-Road Trees & Props — Round 57]
+- Check the GV / Ukmerges multi-lane junction & slip lanes: zero municipal tree
+  trunks (half_width + 0.80 m) or bollards intruding into lanes.
+
+--------------------------------------------------------------------------------
+STOP 8: CUP PARKING LOT, CURVED GARAGE & UNDERPASS (UPES G.)
+Coords: 54.69316, 25.27670
+--------------------------------------------------------------------------------
+[P1-A CUP Hero Infrastructure — Round 55]
+- Curved garage facade: zero grey/black glass Z-fighting flicker.
+- Underpass: completely unobstructed drive-through (blocker removed).
+- Entrance from Upes g.: flush apron (0 bumper-snagging lip), weathered asphalt,
+  precast concrete curbs, and white parking-bay markings.
+[Terrain Micro-Detail — Round 52]
+- Check Upes g. unpaved verge sharpness up close (0-30 m) and mid-range blend.
+
+--------------------------------------------------------------------------------
+STOP 9: SNIPISKES HIGH-RISES & KALVARIJU G. / KONSTITUCIJOS PR.
+Coords: 54.69600, 25.27880  (High-rise cluster: 54.69550, 25.27650)
+--------------------------------------------------------------------------------
+[P2-A High-Rise Facades — Round 54]
+- Check Europa / Konstitucijos pr. / Lvovo g. towers: zero hollow upper facade
+  frames or missing horizontal bands; crisp BC7 DDS textures.
+[P1-B KET Intersection Markings — Round 56]
+- Verify worn thermoplastic zebra crosswalks (1.14.1), stop lines (1.12), curved
+  intersection guide lines (1.7), lane arrows, and 'A' bus-lane markings.
+[3D Traffic Islands & KET 1.32 Yellow Box — Round 58]
+- Check 3D beveled granite-curb traffic islands (tires deflect cleanly, zero
+  90-deg sharp walls), KET 1.15 tapered white gore noses, and the KET 1.32
+  yellow crisscross box junction.
+
+--------------------------------------------------------------------------------
+STOP 10: SESKINE SOVIET COURTYARD (KIEMAS)
+Coords: 54.72090, 25.22520
+--------------------------------------------------------------------------------
+[P1-B Soviet Microdistrict Surfaces — Round 56]
+- Check sun-faded oxidized courtyard asphalt, 50x50 cm Soviet concrete sidewalk
+  slabs (plyteles), precast concrete curbs, and dropped driveway aprons.
+[Terrain Micro-Detail — Round 52]
+- Check courtyard grass/soil micro-detail sharpness and macro breakup.
+================================================================================
+
+11. CUP Shopping Center & Garage (54.6939, 25.2785)
+    - Verify restored CUP main building (cup_building), site apron/terraces (cup_site), and P1-A Z-fighting-free garage facade (cup_garage).
+12. Baltasis tiltas / White Bridge & Park (54.69322, 25.27330)
+    - Verify restored White Bridge deck/arch (baltasis_tiltas), skatepark (baltasis_park_skate), and courts (baltasis_park_courts).

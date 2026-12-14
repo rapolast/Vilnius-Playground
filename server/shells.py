@@ -13,10 +13,14 @@ A loop the plan / plane ear clipping cannot take whole (not simple there) is fan
 opening is left whatever its shape. New vertices are copies (their uv / colour the loop vertex's; a cap's normals
 the cap's own when the mesh came with normals). mouths=False (the tunnels' tubes): plane loops left open, the
 tubes' mouths being the way in. Pure, deterministic."""
+import inspect
+import logging
 import os
 
 import numpy as np
 import dnp
+
+log = logging.getLogger("earthd.shells")
 
 # Off by default (merged from PR #987 behind a switch: 1.1-1.37x the triangles of every road / building tile in the
 # PR's own counts, and a Python pass over every mesh at its write): BNE_WATERTIGHT=on closes the meshes (cdae.write),
@@ -34,10 +38,43 @@ SLIT_M2 = 1e-4          # m2: a loop enclosing less is a T-junction's slit, not 
 stats = {"meshes": 0, "loops": 0, "tris_in": 0, "tris_added": 0, "fanned": 0}
 
 
-def _weld(P):
-    q = np.round(np.asarray(P, np.float64) / WELD_M).astype(np.int64)
-    _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
-    return first, inv.ravel()
+def _caller_ctx():
+    f = inspect.currentframe()
+    try:
+        while f is not None:
+            fn = os.path.basename(f.f_code.co_filename)
+            if fn != "shells.py":
+                return f"{fn}:{f.f_lineno} {f.f_code.co_name}"
+            f = f.f_back
+        return "unknown"
+    finally:
+        del f
+
+
+def _weld(P, _warn=True):
+    P_arr = np.asarray(P, np.float64).reshape(-1, 3)
+    if not len(P_arr):
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    finite = np.isfinite(P_arr)
+    valid = finite.all(axis=1)
+    if valid.all():
+        q = np.round(P_arr / WELD_M).astype(np.int64)
+        _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
+        return first, inv.ravel()
+    if _warn:
+        axes = ",".join(ax for ax, j in zip(("x", "y", "z"), range(3)) if not finite[:, j].all())
+        n_bad = int((~valid).sum())
+        log.warning("shells._weld: filtered %d/%d non-finite vertices (axes=%s, caller=%s)",
+                    n_bad, len(P_arr), axes, _caller_ctx())
+    if not valid.any():
+        return np.zeros(0, np.int64), np.full(len(P_arr), -1, np.int64)
+    valid_idx = np.flatnonzero(valid)
+    q = np.round(P_arr[valid_idx] / WELD_M).astype(np.int64)
+    _, u_first, u_inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
+    first = valid_idx[u_first]
+    inv = np.full(len(P_arr), -1, np.int64)
+    inv[valid_idx] = u_inv.ravel()
+    return first, inv
 
 
 def loops(P, T):
@@ -47,8 +84,11 @@ def loops(P, T):
         return []
     first, inv = _weld(P)
     Tw = inv[T]
-    ok = (Tw[:, 0] != Tw[:, 1]) & (Tw[:, 1] != Tw[:, 2]) & (Tw[:, 0] != Tw[:, 2])
+    ok = ((Tw[:, 0] >= 0) & (Tw[:, 1] >= 0) & (Tw[:, 2] >= 0) &
+          (Tw[:, 0] != Tw[:, 1]) & (Tw[:, 1] != Tw[:, 2]) & (Tw[:, 0] != Tw[:, 2]))
     T, Tw = T[ok], Tw[ok]
+    if not len(T):
+        return []
     H = np.concatenate([Tw[:, [0, 1]], Tw[:, [1, 2]], Tw[:, [2, 0]]])
     Ho = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
     # the open half-edges: per edge, its uses one way less the other way's (a manifold edge's one use; an edge three
@@ -96,10 +136,13 @@ def open_loops(P, T):
     ls = loops(P, T)
     if not ls:
         return []
-    _first, inv = _weld(P)
+    _first, inv = _weld(P, _warn=False)
     # a loop with no edge used by a single face is faces sharing edges the wrong way round (an edge three or four
     # faces meet at, a flipped face): no gap, nothing to see through
     Tw = inv[np.asarray(T, np.int64).reshape(-1, 3)]
+    Tw = Tw[(Tw[:, 0] >= 0) & (Tw[:, 1] >= 0) & (Tw[:, 2] >= 0)]
+    if not len(Tw):
+        return []
     key = np.sort(np.concatenate([Tw[:, [0, 1]], Tw[:, [1, 2]], Tw[:, [2, 0]]]), 1)
     u, cnt = np.unique(key, axis=0, return_counts=True)
     single = {tuple(x) for x in u[cnt == 1].tolist()}

@@ -30,7 +30,7 @@ echo   [5] Choose active zones for BeamNG (FPS / RAM control)
 echo   [6] Re-bake a single chunk
 echo   [7] Start Vilnius Server (run_vilnius.bat)
 echo   [U] Give the plain grey chunks real 2022 photo facades (overnight, resumable, game closed)
-echo   [W] Set parallel workers (1=safe 16GB, 2=fast default, 3-4=max)
+echo   [W] Set parallel workers (2 = right for 32 GB, default; 1 = 16 GB; 3+ can run out of RAM)
 echo   [M] Choose building mode (Live / Static / Hybrid)
 echo   [0] Exit
 echo.
@@ -111,7 +111,7 @@ if "%ULIM%"=="" set "ULIM=0"
 if /i "%ULIM%"=="all" set "ULIM=0"
 set /a ULIM=ULIM+0 2>nul
 set "UWORK="
-set /p UWORK="Blenders side by side (Enter = 2, 1 if RAM runs short): "
+set /p UWORK="Blenders side by side (Enter = 2, right for 32 GB; 3+ can run out of RAM): "
 if "%UWORK%"=="" set "UWORK=2"
 set /a UWORK=UWORK+0 2>nul
 if %UWORK% LSS 1 set "UWORK=2"

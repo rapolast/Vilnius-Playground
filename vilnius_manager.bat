@@ -156,14 +156,19 @@ goto menu
 
 :city_areas_fast
 echo.
-echo Headless FAST whole-city pre-cache. Close BeamNG first. Uses most CPU cores and RAM (16 GB: ~4-6 builders).
+echo Headless FAST whole-city pre-cache. Close BeamNG first. Uses most CPU cores and RAM (32 GB: 10 builders, ~15-20 GB).
 echo Press Ctrl+C ONCE to stop (never close the window with X). Run again to resume; built tiles are kept.
 echo The server quits by itself when every area is complete. Needs internet.
 echo.
 "%PYTHON%" "%REPO%\scripts\vilnius_city_areas.py" queue --if-missing
 set "VILNIUS_PRECACHE_FAST=1"
+rem 32 GB PC (2026-12-12): 10 road builders (full speed); delete the line = its own rule
+set "VILNIUS_PRECACHE_POOL=10"
+set "BNGE_MAX_RAM_GB=24"
 call "%ROOT%\run_vilnius.bat"
 set "VILNIUS_PRECACHE_FAST="
+set "VILNIUS_PRECACHE_POOL="
+set "BNGE_MAX_RAM_GB="
 goto menu
 
 :prewarm_cache

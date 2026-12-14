@@ -181,12 +181,68 @@ def ring_approaches(roads_list, ring=None):
     return out
 
 
+ISLAND_MIN_SOLIDITY = 0.72      # area / convex_hull_area: rejects concave junction "star" voids
+ISLAND_MIN_INSCRIBED_M = 1.0    # 2 * area / perimeter: rejects thin slivers
+ISLAND_JUNCTION_BAN_M = 12.0    # reject non-elongated islands within 12 m of >= 3-leg junction centers
+ISLAND_MEDIAN_ASPECT = 2.2      # elongated median exception inside 12 m if parallel to approach
+SPLITTER_MIN_AREA_M2 = 2.0      # roundabout approach splitter sliver floor (exempt from aspect/junction-ban)
+SPLITTER_MIN_INSCRIBED_M = 0.5  # roundabout approach splitter minimum inscribed width
+
+
+def _is_valid_splitter_geom(poly_xy) -> bool:
+    """Sliver floor for roundabout approach splitter islands (exempt from linear-median aspect & junction-ban)."""
+    from shapely.geometry import Polygon
+    p = poly_xy if isinstance(poly_xy, Polygon) else Polygon(np.asarray(poly_xy, dtype=np.float64)[:, :2]).buffer(0.0)
+    if p.is_empty or not isinstance(p, Polygon):
+        return False
+    area = float(p.area)
+    if area < SPLITTER_MIN_AREA_M2:
+        return False
+    perim = float(p.length)
+    if perim <= 1e-6 or (2.0 * area / perim) < SPLITTER_MIN_INSCRIBED_M:
+        return False
+    return True
+
+
+def _is_valid_island_geom(poly_xy, roads_list=None, nodes_deg3=None) -> bool:
+    """Reject concave star voids (solidity < 0.72), thin slivers (2*area/perim < 1.0 m),
+    and non-elongated islands within 12 m of >= 3-leg intersection centers."""
+    from shapely.geometry import Polygon
+    p = poly_xy if isinstance(poly_xy, Polygon) else Polygon(np.asarray(poly_xy, dtype=np.float64)[:, :2]).buffer(0.0)
+    if p.is_empty or not isinstance(p, Polygon):
+        return False
+    area = float(p.area)
+    if area < ISLAND_MIN_AREA_M2:
+        return False
+    hull_area = float(p.convex_hull.area)
+    if hull_area <= 1e-6 or (area / hull_area) < ISLAND_MIN_SOLIDITY:
+        return False
+    perim = float(p.length)
+    if perim <= 1e-6 or (2.0 * area / perim) < ISLAND_MIN_INSCRIBED_M:
+        return False
+    if nodes_deg3:
+        cx, cy = float(p.centroid.x), float(p.centroid.y)
+        near_j = any(math.hypot(cx - jx, cy - jy) < ISLAND_JUNCTION_BAN_M for jx, jy in nodes_deg3)
+        if near_j:
+            mrr = p.minimum_rotated_rectangle
+            mc = np.asarray(mrr.exterior.coords, dtype=np.float64)[:4]
+            l0 = math.hypot(float(mc[1, 0] - mc[0, 0]), float(mc[1, 1] - mc[0, 1]))
+            l1 = math.hypot(float(mc[2, 0] - mc[1, 0]), float(mc[2, 1] - mc[1, 1]))
+            w_m = max(min(l0, l1), 1e-6)
+            len_m = max(l0, l1)
+            if (len_m / w_m) < ISLAND_MEDIAN_ASPECT:
+                return False
+    return True
+
+
 def find(roads_list, is_oneway=lambda spec: bool(getattr(spec, "oneway", False)), structures=()):
     """[{"poly": (k, 2) loop centreline (counter-clockwise), "inner": {fid: side (+1 left / -1 right of its
     geometry)}, "ring": (k, 3) curb line counter-clockwise or None}] of roads_list [(fid, spec, pts (k, 3), lon)].
     structures: building centres (x, y); a loop round one is a block, not an island."""
     edges, adj = _graph(roads_list)
     boxes = _edge_boxes(edges)
+    rb_ring_fids = ring_fids(roads_list)
+    rb_approach_fids = ring_approaches(roads_list, rb_ring_fids) if rb_ring_fids else set()
     found = []
     for cyc in _cycles(edges, adj, MAX_EDGES, MAX_LOOP_M):
         key = {k for k, _ in cyc}
@@ -227,6 +283,16 @@ def find(roads_list, is_oneway=lambda spec: bool(getattr(spec, "oneway", False))
         sides = [(edges[k][2][:, :2], edges[k][1].width / 2.0) for k, _ in cyc]
         slip_triangle = len(cyc) == 3 and any(getattr(edges[k][1], "link", False) for k, _ in cyc)
         ring = _island_ring(poly, sides, z, plain=not is_roundabout, slip_triangle=slip_triangle)
+        if ring is not None and not is_roundabout:
+            if set(inner.keys()) & rb_approach_fids:
+                # Roundabout approach splitter triangle: exempt from linear-median aspect & junction-ban, keep sliver floor
+                if not _is_valid_splitter_geom(ring[:, :2]):
+                    ring = None
+            else:
+                deg3 = [edges[adj[nd][0]][2][0, :2] if edges[adj[nd][0]][3] == nd else edges[adj[nd][0]][2][-1, :2]
+                        for nd, es in adj.items() if len(es) >= 3]
+                if not _is_valid_island_geom(ring[:, :2], nodes_deg3=deg3):
+                    ring = None
         found.append({"poly": poly, "inner": inner, "ring": ring, "round": is_roundabout})
     # A roundabout's island wins over entry teardrops that reuse its ring edges (those left four short curb
     # scraps and no central island at Chavagnes-en-Paillers).
@@ -437,3 +503,195 @@ def splitter_heads(found, runs, roads_list, box):
         if not _road_overlap(np.array([[point - across, point + across]]), bounds)[0]:
             placed.append((point, into))
     return placed
+
+
+# ---------------------------------------------------------------------------
+# 3D Traffic & Crosswalk Refuge Islands (Priority 1 OSM + Priority 2 Geometric)
+# ---------------------------------------------------------------------------
+ISLAND_MIN_WIDTH_M = 1.2
+ISLAND_MAX_WIDTH_M = 4.5
+ISLAND_MIN_AREA_M2 = 6.0
+ISLAND_MAX_AREA_M2 = 250.0
+ISLAND_CLEARANCE_M = 0.25
+ISLAND_ENDCAP_R_M = 0.50
+CROSSWALK_CUT_MIN_M = 2.0
+CROSSWALK_CUT_MAX_M = 3.5
+GORE_NOSE_MIN_M = 4.0
+GORE_NOSE_MAX_M = 8.0
+
+
+def _round_endcaps(poly, radius_m: float = ISLAND_ENDCAP_R_M):
+    """Apply rounded semicircular end-caps (R >= 0.5 m) via morphological erode+dilate."""
+    try:
+        from shapely.geometry import Polygon
+        eroded = poly.buffer(-radius_m, join_style="round")
+        if eroded.is_empty:
+            return poly
+        rounded = eroded.buffer(radius_m, join_style="round", quad_segs=8)
+        if isinstance(rounded, Polygon) and not rounded.is_empty:
+            return rounded
+    except Exception:
+        pass
+    return poly
+
+
+def extract_traffic_islands(roads_out, mask, osm_islands=None, crossings=None):
+    """Extract 3D traffic & crosswalk refuge island footprints in priority order:
+      1. Explicit OSM polygons (area:highway=traffic_island) & tagged segments/nodes
+         (crossing:island=yes, footway/cycleway=traffic_island, traffic_calming=island).
+      2. Geometric median/gore extraction: narrow enclosed gaps (1.2-4.5 m wide, 4-250 m^2)
+         between parallel opposing one-way carriageways and main+slip lanes at wide junctions
+         (>= 4 total lanes), clipped strictly against CarriagewayMask(margin_m=0.0) + 0.25 m.
+
+    Returns list of dicts:
+      {'source': 'osm'|'geometric', 'poly': Polygon, 'cut_throughs': [Polygon], 'noses': [(xy, dir_xy, width_m)]}
+    """
+    from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+    from shapely.ops import unary_union
+
+    # Build strict carriageway exclusion union (margin_m = 0.0 + 0.25 m lateral clearance)
+    drive_polys = [f.poly.buffer(ISLAND_CLEARANCE_M) for f in mask.features if f.priority >= 50]
+    excl_union = unary_union(drive_polys) if drive_polys else None
+
+    raw_candidates = []  # (source, Polygon)
+
+    # Priority 1: Explicit OSM polygons / segments / nodes
+    for item in osm_islands or ():
+        kind = str(item.get("kind", "polygon"))
+        if kind == "polygon":
+            pts = np.asarray(item.get("xy", ()), dtype=np.float64)
+            if len(pts) >= 3:
+                p = Polygon(pts[:, :2]).buffer(0.0)
+                if not p.is_empty:
+                    raw_candidates.append(("osm", p))
+        elif kind == "segment":
+            pts = np.asarray(item.get("xy", ()), dtype=np.float64)
+            hw = float(item.get("half_width", 0.85))
+            if len(pts) >= 2:
+                p = LineString(pts[:, :2]).buffer(max(ISLAND_ENDCAP_R_M, hw), cap_style="round")
+                raw_candidates.append(("osm", p))
+        elif kind == "node":
+            xy = item.get("xy")
+            if xy is not None and len(xy) >= 2:
+                p = Point(float(xy[0]), float(xy[1])).buffer(max(ISLAND_ENDCAP_R_M, float(item.get("radius", 1.1))))
+                raw_candidates.append(("osm", p))
+
+    # Priority 2: Geometric median/gore extraction between parallel opposing one-way carriageways / slip lanes
+    oneways = [f for f in mask.features if f.priority >= 50]
+    for i in range(len(oneways)):
+        fa = oneways[i]
+        if len(fa.centerline_xy) < 2:
+            continue
+        la = LineString(fa.centerline_xy)
+        if la.length < 6.0:
+            continue
+        ta = fa.centerline_xy[-1] - fa.centerline_xy[0]
+        la_n = max(math.hypot(float(ta[0]), float(ta[1])), 1e-6)
+        ta = ta / la_n
+        for j in range(i + 1, len(oneways)):
+            fb = oneways[j]
+            if len(fb.centerline_xy) < 2:
+                continue
+            # Total width check (~4 lanes >= 11 m combined, or opposing oneways)
+            if (fa.half_width + fb.half_width) * 2.0 < 10.5:
+                continue
+            lb = LineString(fb.centerline_xy)
+            if lb.length < 6.0:
+                continue
+            d_edge = float(fa.poly.distance(fb.poly))
+            if not (ISLAND_MIN_WIDTH_M <= d_edge <= ISLAND_MAX_WIDTH_M):
+                continue
+            tb = fb.centerline_xy[-1] - fb.centerline_xy[0]
+            lb_n = max(math.hypot(float(tb[0]), float(tb[1])), 1e-6)
+            tb = tb / lb_n
+            # Parallel or slight gore angle (|cos| >= 0.70)
+            if abs(float(ta[0] * tb[0] + ta[1] * tb[1])) < 0.70:
+                continue
+            hull = unary_union([fa.poly, fb.poly]).convex_hull
+            gap = hull.difference(fa.poly.buffer(ISLAND_CLEARANCE_M)).difference(fb.poly.buffer(ISLAND_CLEARANCE_M))
+            if gap.is_empty:
+                continue
+            parts = list(gap.geoms) if isinstance(gap, MultiPolygon) else ([gap] if isinstance(gap, Polygon) else [])
+            for g in parts:
+                if ISLAND_MIN_AREA_M2 <= float(g.area) <= ISLAND_MAX_AREA_M2:
+                    raw_candidates.append(("geometric", g))
+
+    # Detect roundabout central islands so approach splitter triangles are exempted from junction-ban & aspect rules
+    rb_centers = []
+    try:
+        roads4 = [(fid, sp, pts, 0.0) for fid, sp, pts, *_ in roads_out or ()]
+        for f in find(roads4):
+            if f.get("round") and f.get("ring") is not None:
+                rxy = np.asarray(f["ring"], dtype=np.float64)[:, :2]
+                rb_centers.append((float(np.mean(rxy[:, 0])), float(np.mean(rxy[:, 1]))))
+    except Exception:
+        rb_centers = []
+
+    # Clip strictly against CarriagewayMask(margin_m=0.0) + 0.25 m lateral clearance & round end-caps
+    results = []
+    for src, cand in raw_candidates:
+        clipped = cand.difference(excl_union) if excl_union is not None else cand
+        if clipped.is_empty:
+            continue
+        parts = list(clipped.geoms) if isinstance(clipped, MultiPolygon) else ([clipped] if isinstance(clipped, Polygon) else [])
+        for p in parts:
+            if not p.is_valid:
+                p = p.buffer(0.0)
+            if not isinstance(p, Polygon) or p.is_empty:
+                continue
+            p = _round_endcaps(p, ISLAND_ENDCAP_R_M)
+            # Final strict clip against margin_m=0.0 so ZERO vertices intrude inside any driveable lane
+            if excl_union is not None:
+                p = p.difference(excl_union)
+            if not isinstance(p, Polygon) or p.is_empty:
+                continue
+            if float(p.area) > ISLAND_MAX_AREA_M2:
+                continue
+            cx, cy = float(p.centroid.x), float(p.centroid.y)
+            is_rb_splitter = any(math.hypot(cx - rx, cy - ry) <= 45.0 for rx, ry in rb_centers)
+            if is_rb_splitter:
+                if not _is_valid_splitter_geom(p):
+                    continue
+            else:
+                if float(p.area) < ISLAND_MIN_AREA_M2:
+                    continue
+                # Reject any non-roundabout island whose centroid sits inside an active intersection conflict box
+                if hasattr(mask, "is_in_junction") and mask.is_in_junction(cx, cy):
+                    continue
+                if not _is_valid_island_geom(p):
+                    continue
+
+            # Crosswalk refuge cut-throughs (2.0-3.5 m wide flush pedestrian channel)
+            cuts = []
+            for cr in crossings or ():
+                cxy = np.asarray(cr, dtype=np.float64)
+                if len(cxy) >= 2:
+                    cl = LineString(cxy[:, :2]).buffer(1.4, cap_style="flat")
+                    inter = p.intersection(cl)
+                    if not inter.is_empty and float(inter.area) >= 1.0:
+                        cuts.append(inter)
+
+            # Island noses along principal axis for KET 1.15 painted gore aprons (4-8 m)
+            mrr = p.minimum_rotated_rectangle
+            mc = np.asarray(mrr.exterior.coords, dtype=np.float64)[:4]
+            e0 = mc[1] - mc[0]
+            e1 = mc[2] - mc[1]
+            l0, l1 = math.hypot(float(e0[0]), float(e0[1])), math.hypot(float(e1[0]), float(e1[1]))
+            if l0 >= l1:
+                axis = e0 / max(l0, 1e-6)
+                width_m = l1
+                length_m = l0
+            else:
+                axis = e1 / max(l1, 1e-6)
+                width_m = l0
+                length_m = l1
+            ctr = np.array([float(p.centroid.x), float(p.centroid.y)], dtype=np.float64)
+            nose_a = ctr + axis * (length_m * 0.5)
+            nose_b = ctr - axis * (length_m * 0.5)
+            noses = [
+                (nose_a, axis, max(1.0, min(width_m, 4.0))),
+                (nose_b, -axis, max(1.0, min(width_m, 4.0))),
+            ]
+            results.append({"source": src, "poly": p, "cut_throughs": cuts, "noses": noses})
+
+    return results

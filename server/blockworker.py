@@ -2114,6 +2114,13 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
         props.extend(buildingsmod.toll_booth_rows(items, x0, y0))
         drives.extend(buildingsmod.garage_drives(items, lines, x0, y0))
         chunks += drives
+        try:                # (round72: river-corridor embankment paths & street/bridge stair connectors)
+            import nerisembankment
+            _emb_chunks = nerisembankment.tile_chunks(frame, tx, ty, cells, box, elev, near_roads)
+            if _emb_chunks:
+                chunks += _emb_chunks
+        except Exception as ex:
+            log.warning("neris embankment: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
         if drives and roadsmod._sw_v2():    # (sidewalks v2: a lowered kerb and apron where a house's drive crosses)
             roadsmod.walk_drive_ranges(walks, drives)
             if walks_raw is not None:
@@ -2408,6 +2415,19 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
                               rings_fn=lambda: buildingsmod_vp.near_rings(frame, tx, ty, _s.md, margin=14.0))
         except Exception as ex:
             log.warning("vilnius props: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+        try:                # (P1-A: unified CarriagewayMask 0.40 m clearance + outward curb relocation + Z re-sample)
+            if props and near_roads:
+                import carriagewaymask as _cm
+                _cm_mask = _cm.CarriagewayMask.from_roads(near_roads, margin_m=_cm.PROP_MARGIN_M)
+                props[:] = _cm_mask.enforce_props_clearance(props, elev_fn=elev, frame=frame)
+        except Exception as ex:
+            log.warning("carriagewaymask props clearance: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+        try:                # (round72: strict river/water polygon exclusion on all riverside props)
+            if props:
+                import nerisembankment
+                props[:] = nerisembankment.filter_water_props(props, frame, cells, box)
+        except Exception as ex:
+            log.warning("neris water props filter: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
         import industry
         garage_sound = (garage_sound + industry.refinery_sound_rows(frame, tx, ty, _s.md, elev)
                         + industry.power_plant_sound_rows(frame, tx, ty, _s.md, elev))

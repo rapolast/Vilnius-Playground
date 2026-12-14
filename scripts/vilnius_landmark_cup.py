@@ -91,11 +91,41 @@ DARK_OK = {"cup_burgundy", "cup_glass_dark", "cup_glass_green", "cup_glass_shop"
 DARK_MIN = 0.045            # designed dark colours (burgundy, glass, frames): not shadow-sampled, floor at this lum.
 
 MATERIAL_EXTRA = {
-    "cup_mesh": {"root": {"alphaTest": True, "alphaRef": 120, "doubleSided": True}, "map": "cup_perf.png"},
+    "cup_mesh": {"root": {"alphaTest": True, "alphaRef": 120, "doubleSided": True}, "map": "cup_perf.dds"},
+    "cup_asphalt": {"root": {"groundmodelName": "ASPHALT"}, "map": "cup_asphalt.dds"},
+    "cup_concrete": {"root": {"groundmodelName": "CONCRETE"}, "map": "cup_concrete.dds"},
+    "cup_concrete_old": {"root": {"groundmodelName": "CONCRETE"}, "map": "cup_concrete.dds"},
+    "cup_line_white": {"root": {"zBias": 2}, "map": "white.dds"},
     "cup_vault": {"root": {"translucent": True, "translucentBlendOp": "LerpAlpha", "doubleSided": True},
                   "stage": {"baseColorFactor": [0.95, 0.96, 0.97, 0.5]}},
     "cup_light": {"stage": {"emissiveFactor": [1.0, 0.93, 0.75]}},
 }
+
+
+def write_asphalt_png(path):
+    """Seamless 256x256 weathered Vilnius asphalt albedo (encoded to mipmapped BC1 DDS by builder)."""
+    from PIL import Image
+    rng = np.random.default_rng(202604)
+    n = 256
+    base = np.full((n, n, 3), [114.0, 115.0, 118.0], dtype=np.float32)
+    fine = rng.normal(0.0, 9.5, (n, n, 1)).astype(np.float32)
+    coarse = rng.normal(0.0, 6.0, (n // 8, n // 8, 1)).astype(np.float32)
+    coarse = np.repeat(np.repeat(coarse, 8, axis=0), 8, axis=1)
+    img = np.clip(base + fine + coarse, 55, 175).astype(np.uint8)
+    Image.fromarray(img, "RGB").save(path)
+
+
+def write_concrete_png(path):
+    """Seamless 256x256 precast concrete albedo with subtle panel seams (encoded to mipmapped BC1 DDS)."""
+    from PIL import Image
+    rng = np.random.default_rng(202605)
+    n = 256
+    base = np.full((n, n, 3), [168.0, 166.0, 160.0], dtype=np.float32)
+    grain = rng.normal(0.0, 5.5, (n, n, 1)).astype(np.float32)
+    img = np.clip(base + grain, 115, 215).astype(np.uint8)
+    img[0:2, :, :] = (img[0:2, :, :] * 0.82).astype(np.uint8)
+    img[:, 0:2, :] = (img[:, 0:2, :] * 0.82).astype(np.uint8)
+    Image.fromarray(img, "RGB").save(path)
 
 
 def write_perf_png(path):
@@ -117,7 +147,11 @@ def write_perf_png(path):
                 + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-TEXTURES = {"cup_perf.png": write_perf_png}
+TEXTURES = {
+    "cup_perf.png": write_perf_png,
+    "cup_asphalt.png": write_asphalt_png,
+    "cup_concrete.png": write_concrete_png,
+}
 
 
 def register():
@@ -529,17 +563,19 @@ def build_cup_building(ground=None):
 
 
 # ================================================================= garage
-def _screens(vis, F, z0, z1, poly, skip=None):
-    """The perforated-mesh screen round the CCW polygon: one tall strip per edge (smooth shared normals not needed)."""
+def _screens(vis, F, z0, z1, poly, skip=None, offset_m=0.04):
+    """The perforated-mesh screen round the CCW polygon: single double-sided strip offset +0.04 m outward (0 Z-fighting)."""
     for i in range(len(poly)):
         p, q = poly[i], poly[(i + 1) % len(poly)]
         if skip is not None and skip(p, q):
             continue
         dA, dB = q[0] - p[0], q[1] - p[1]
-        vis.quad(F.p(p[0], p[1], z0), F.p(q[0], q[1], z0), F.p(q[0], q[1], z1), F.p(p[0], p[1], z1), "cup_mesh",
+        L = max(math.hypot(dA, dB), 1e-9)
+        na, nb = dB / L, -dA / L
+        p0 = (p[0] + na * offset_m, p[1] + nb * offset_m)
+        q0 = (q[0] + na * offset_m, q[1] + nb * offset_m)
+        vis.quad(F.p(p0[0], p0[1], z0), F.p(q0[0], q0[1], z0), F.p(q0[0], q0[1], z1), F.p(p0[0], p0[1], z1), "cup_mesh",
                  out=out3(F, dB, -dA))
-        vis.quad(F.p(p[0], p[1], z0), F.p(q[0], q[1], z0), F.p(q[0], q[1], z1), F.p(p[0], p[1], z1), "cup_mesh",
-                 out=out3(F, -dB, dA))
 
 
 def _slab(vis, F, poly, z_top, mat_top="cup_concrete"):
@@ -653,6 +689,8 @@ def build_cup_garage(ground=None):
                     continue
                 if TUNNEL_B[0] - 0.8 < b_ < TUNNEL_B[1] + 0.8 and nm in ("L1", "L2"):
                     continue
+                if well[0] - 0.5 < a_ < well[1] + 0.5 and well[2] - 0.5 < b_ < well[3] + 0.5 and nm in ("L1", "L2"):
+                    continue
                 if nm in ("L1",) and (a_ > 24):
                     continue
                 if nm == "L4" and ramp_a[0] - 0.5 < a_ < ramp_a[1] + 0.5 and b_ < 55:
@@ -732,7 +770,7 @@ def build_cup_garage(ground=None):
 
     # ---- split entry ramp from the front lot (Upes g.) into the garage at L2 level: in b 10.4..14, out 15.4..19
     ra0, ra1 = -24.0, 16.0
-    zs = gz(ra0, 14.7) + 0.05
+    zs = gz(ra0, 14.7)  # P1-A: flush with Upes g. (|dZ| <= 0.005 m, zero bumper lip)
     az = np.arange(ra0, ra1 + 1e-6, 2.0)
     lanes = ((10.4, 14.0, "in"), (15.4, 19.0, "out"))
     for (lb0, lb1, nm) in lanes:
@@ -746,25 +784,26 @@ def build_cup_garage(ground=None):
                 cb = 0.5 * (lb0 + lb1)
                 vis.poly([F.p(x0, cb - 0.06, z0_ + 0.012), F.p(x1, cb - 0.06, z1_ + 0.012), F.p(x1, cb + 0.06, z1_ + 0.012),
                           F.p(x0, cb + 0.06, z0_ + 0.012)], "cup_line_white", out=[0, 0, 1])
-    # island between the lanes + yellow kerbs along the ramp edges, ramp side walls
+    # island between the lanes + precast concrete kerbs along the ramp edges (P1-A: no bright-yellow LEGO blocks)
     for x0, x1 in zip(az[:-1], az[1:]):
         z0_, z1_ = float(_prof(x0, ra0, ra1, zs, LEVELS["L2"])), float(_prof(x1, ra0, ra1, zs, LEVELS["L2"]))
         for (kb0, kb1) in ((14.0, 15.4), (10.1, 10.4), (19.0, 19.3)):
             q = [F.p(x0, kb0, z0_ + 0.14), F.p(x1, kb0, z1_ + 0.14), F.p(x1, kb1, z1_ + 0.14), F.p(x0, kb1, z0_ + 0.14)]
-            vis.poly(q, "cup_line_yellow" if kb1 - kb0 < 0.5 else "cup_concrete", out=[0, 0, 1])
+            vis.poly(q, "cup_concrete", out=[0, 0, 1])
             for (bb, o) in ((kb0, -1), (kb1, 1)):
                 vis.poly([F.p(x0, bb, z0_), F.p(x1, bb, z1_), F.p(x1, bb, z1_ + 0.14), F.p(x0, bb, z0_ + 0.14)],
-                         "cup_line_yellow", out=out3(F, 0, o))
+                         "cup_concrete_old", out=out3(F, 0, o))
     info["entry_ramp"] = dict(a=(ra0, ra1), z0=zs, z1=LEVELS["L2"], lanes=lanes,
                               grade=(LEVELS["L2"] - zs) / (ra1 - ra0 - 3.0))
     # barrier arms (visual only, raised 80 deg: pass-through) + housings, red-white bollards on the island
+    z_bar = float(_prof(-4.0, ra0, ra1, zs, LEVELS["L2"]))
     for lb in (12.2, 17.2):
-        bx(vis, F, -4.4, -3.6, lb + 1.9, lb + 2.5 + 0.1, zs, zs + 1.2, "cup_hvac")
+        bx(vis, F, -4.4, -3.6, lb + 1.9, lb + 2.5 + 0.1, z_bar, z_bar + 1.2, "cup_hvac")
         ang = math.radians(80)
         for k in range(6):
             t0, t1 = k * 0.6, (k + 1) * 0.6
-            p0 = [*F.xy(-4.0, lb + 1.9 - t0 * math.cos(ang)), zs + 1.0 + t0 * math.sin(ang)]
-            p1 = [*F.xy(-4.0, lb + 1.9 - t1 * math.cos(ang)), zs + 1.0 + t1 * math.sin(ang)]
+            p0 = [*F.xy(-4.0, lb + 1.9 - t0 * math.cos(ang)), z_bar + 1.0 + t0 * math.sin(ang)]
+            p1 = [*F.xy(-4.0, lb + 1.9 - t1 * math.cos(ang)), z_bar + 1.0 + t1 * math.sin(ang)]
             vis.tube(p0, p1, 0.04, 0.04, "cup_red" if k % 2 == 0 else "cup_white", n=4)
     for x in np.arange(ra0 + 3, ra1 - 6, 4.0):
         z_ = float(_prof(x, ra0, ra1, zs, LEVELS["L2"]))
@@ -786,14 +825,16 @@ def build_cup_garage(ground=None):
     for k, dgt in enumerate("5432"):
         z = 111.6 - k * 3.5 if False else 110.0 - k * 3.35
         text(vis, F, (face_a - 0.3, sb2 + 0.4), (0, -1), (-1, 0), z + 0.5, 1.5, dgt, 0.08, "cup_white")
-    # 2,1 m height-limit sign on posts at the entry (red ring + white disc + digits)
+    # 2,1 m height-limit sign mounted OVERHEAD on portal gantry posts OUTSIDE the in-lane (b 10.4..14.0)
     hb, ha = 12.2, -2.0
-    for bb in (hb - 0.45, hb + 0.45):
-        _tube(vis, F, ha, bb, zs, ha, bb, zs + 2.6, 0.04, "cup_galv", n=4)
-    bx(vis, F, ha - 0.04, ha + 0.02, hb - 0.5, hb + 0.5, zs + 1.9, zs + 2.9, "cup_white")
-    bx(vis, F, ha - 0.07, ha - 0.04, hb - 0.5, hb + 0.5, zs + 1.9, zs + 2.0, "cup_red")
-    bx(vis, F, ha - 0.07, ha - 0.04, hb - 0.5, hb + 0.5, zs + 2.8, zs + 2.9, "cup_red")
-    text(vis, F, (ha - 0.07, hb + 0.4), (0, -1), (-1, 0), zs + 2.1, 0.5, "2,1", 0.03, "cup_frame")
+    z_ha = float(_prof(ha, ra0, ra1, zs, LEVELS["L2"]))
+    for bb in (10.05, 14.35):
+        _tube(vis, F, ha, bb, z_ha, ha, bb, z_ha + 3.45, 0.05, "cup_galv", n=4)
+    _tube(vis, F, ha, 10.05, z_ha + 3.35, ha, 14.35, z_ha + 3.35, 0.05, "cup_galv", n=4)
+    bx(vis, F, ha - 0.04, ha + 0.02, hb - 0.5, hb + 0.5, z_ha + 2.75, z_ha + 3.45, "cup_white")
+    bx(vis, F, ha - 0.07, ha - 0.04, hb - 0.5, hb + 0.5, z_ha + 2.75, z_ha + 2.85, "cup_red")
+    bx(vis, F, ha - 0.07, ha - 0.04, hb - 0.5, hb + 0.5, z_ha + 3.35, z_ha + 3.45, "cup_red")
+    text(vis, F, (ha - 0.07, hb + 0.4), (0, -1), (-1, 0), z_ha + 2.90, 0.42, "2,1", 0.03, "cup_frame")
     # parking bay lines on L4 / L5 along two rows (visual)
     for nm in ("L4", "L5"):
         z = LEVELS[nm] + 0.012
@@ -839,9 +880,9 @@ def build_cup_site(ground=None):
     F, gz = _setup(ground)
     vis, col = Mesh(), Mesh()
     info = dict(frame=F, kind="cup")
-    # ---- front surface lot
+    # ---- front surface lot (P1-A: flush apron to Upes g., |dZ| <= 0.005 m, zero bumper lip)
     la0, la1, lb0, lb1 = LOT
-    _patch(vis, col, F, gz, LOT, "cup_asphalt", off=0.05, step=3.0, collide=True)
+    _patch(vis, col, F, gz, LOT, "cup_asphalt", off=0.005, step=3.0, edge_drop=0.0, collide=True)
     rows = [(-38.7, -33.5), (-26.5, -21.3), (-21.3, -16.1), (-9.9, -4.7)]          # bay rows (a0, a1) either side of the aisles
     bay = 2.5
     for (r0, r1) in rows:

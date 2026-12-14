@@ -1,0 +1,50 @@
+{
+  "bne_lt_pole_concrete": {
+    "name": "bne_lt_pole_concrete",
+    "mapTo": "bne_lt_pole_concrete",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "4f1d0f2a-7c11-5a8e-9b3e-1d2c3e4f5a61",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.47,
+          0.46,
+          0.43,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.92,
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/regional_poles/concrete_grain.dds"
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "bne_lt_pole_galv": {
+    "name": "bne_lt_pole_galv",
+    "mapTo": "bne_lt_pole_galv",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "4f1d0f2a-7c11-5a8e-9b3e-1d2c3e4f5a62",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.58,
+          0.6,
+          0.61,
+          1.0
+        ],
+        "metallicFactor": 0.75,
+        "roughnessFactor": 0.6,
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/bne_cat_galv_v3_b.color.dds"
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  }
+}

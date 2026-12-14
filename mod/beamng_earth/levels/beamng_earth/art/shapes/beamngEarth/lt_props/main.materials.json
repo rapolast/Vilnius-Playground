@@ -1,0 +1,54 @@
+{
+  "bne_ltp_trim": {
+    "name": "bne_ltp_trim",
+    "mapTo": "bne_ltp_trim",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "630a6299-869a-57ff-ae31-910c4b6ad0aa",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_props/lt_props_albedo.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_props/lt_props_normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_props/lt_props_roughness.dds",
+        "metallicMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_props/lt_props_metallic.dds",
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "roughnessFactor": 1.0,
+        "metallicFactor": 1.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "bne_ltp_glass": {
+    "name": "bne_ltp_glass",
+    "mapTo": "bne_ltp_glass",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "b7eb0963-3343-5100-9324-812046d7feb0",
+    "translucent": true,
+    "doubleSided": true,
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.55,
+          0.7,
+          0.76,
+          1.0
+        ],
+        "opacityFactor": 0.22,
+        "roughnessFactor": 0.06,
+        "metallicFactor": 0.0
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}

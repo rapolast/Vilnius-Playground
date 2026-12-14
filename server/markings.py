@@ -515,8 +515,8 @@ def m20(tip, t):
 # row 0 left, right and straight arrows; cell rows from the top: arrow_quad turns them into the shape's V)
 ARROW_MATERIAL = "roadmarkings1"
 ARROW_CELLS = {"left": (0.0, 0.0), "right": (0.25, 0.0), "through": (0.5, 0.0)}
-ARROW_CELL_M = (4.0, 3.0)           # the cell's quad: m along, across (the arrow ~2.8 m by 0.8 m in it)
-ARROW_AT_M = (12.0, 45.0)           # m before the lane's end (the stop line, then one further back)
+ARROW_CELL_M = (4.0, 1.5)           # real KET 1.16 scale: length = 4.0 m, arrow max_width <= 1.1 m
+ARROW_AT_M = (5.0, 26.0)            # 3-6 m behind the 1.11 stop bar, then one further back
 
 
 def _arrow_kind(token):
@@ -607,3 +607,124 @@ def arrow_quad(centre, t, kind_):
     top, bottom = 1.0 - v0, 1.0 - v0 - 0.25
     uv = np.array([[u0, top], [u0 + 0.25, top], [u0 + 0.25, bottom], [u0, bottom]])
     return corners, uv
+
+
+def ket_115_gore_nose(nose_xy, dir_xy, width_m: float, length_m: float = 6.0, z: float = 0.0) -> dict:
+    """KET 1.15 tapered white hatched gore nose apron (4-8 m) ahead of a traffic island nose."""
+    import math
+    nx, ny = float(nose_xy[0]), float(nose_xy[1])
+    dx, dy = float(dir_xy[0]), float(dir_xy[1])
+    L = max(math.hypot(dx, dy), 1e-6)
+    ux, uy = dx / L, dy / L
+    px, py = -uy, ux
+    apron_len = max(4.0, min(8.0, float(length_m)))
+    hw = max(0.5, float(width_m) * 0.5)
+    p0 = (nx + px * hw, ny + py * hw)
+    p1 = (nx - px * hw, ny - py * hw)
+    tip = (nx + ux * apron_len, ny + uy * apron_len)
+    return {
+        "ket": "1.15",
+        "kind": "gore_nose_hatched",
+        "material": "vilnius_ket_markings",
+        "z": float(z) + 0.012,
+        "zBias": 2,
+        "collide": False,
+        "polygon": [p0, p1, tip],
+        "length_m": apron_len,
+        "width_m": float(width_m),
+    }
+
+
+def ket_132_yellow_box(junction_xy, approaches, z: float = 0.0, conflict_poly=None) -> dict | None:
+    """KET 1.32 yellow crisscross box junction for major signalized multi-lane arterial junctions
+    (>= 4 lanes intersecting >= 4 lanes, e.g. Kalvariju g. / Konstitucijos pr. / Seimyniskiu g.).
+    Sizes the grid to fill the actual intersection conflict polygon (inset ~1.0 m inside crosswalks/stop bars).
+    """
+    import math
+    if not approaches or len(approaches) < 4:
+        return None
+    jx, jy = float(junction_xy[0]), float(junction_xy[1])
+    # Group approaches into two roughly orthogonal axes and check >= 4 lanes on each axis
+    axes = []
+    for ap in approaches:
+        lanes = int(ap.get("lanes", 2) or 2)
+        ux, uy = float(ap.get("dir", (1.0, 0.0))[0]), float(ap.get("dir", (1.0, 0.0))[1])
+        L = max(math.hypot(ux, uy), 1e-6)
+        ux, uy = ux / L, uy / L
+        hw = float(ap.get("half_width", lanes * 1.65))
+        # Account for divided dual-carriageway lateral offset from (jx, jy)
+        nx, ny = -uy, ux
+        lat_span = abs((float(ap.get("cx", jx)) - jx) * nx + (float(ap.get("cy", jy)) - jy) * ny) + hw
+        placed = False
+        for grp in axes:
+            gx, gy = grp["dir"]
+            if abs(ux * gx + uy * gy) >= 0.75:
+                # Divided dual-carriageway: two opposing one-way approaches on the same axis sum their lanes (e.g. 3+3=6)
+                if ux * gx + uy * gy < -0.5 and grp.get("opp_added") is not True:
+                    grp["lanes"] = grp["lanes"] + lanes
+                    grp["opp_added"] = True
+                else:
+                    grp["lanes"] = max(grp["lanes"], lanes)
+                grp["half_w"] = max(grp["half_w"], lat_span)
+                placed = True
+                break
+        if not placed:
+            axes.append({"dir": (ux, uy), "lanes": lanes, "half_w": lat_span})
+
+    major_axes = [a for a in axes if a["lanes"] >= 4]
+    if len(major_axes) < 2:
+        return None
+
+    u0x, u0y = major_axes[0]["dir"]
+    u1x, u1y = -u0y, u0x
+    cx_box, cy_box = jx, jy
+    hw0 = max(5.5, min(18.0, major_axes[1]["half_w"] - 0.8))
+    hw1 = max(5.5, min(18.0, major_axes[0]["half_w"] - 0.8))
+
+    if conflict_poly is not None and not getattr(conflict_poly, "is_empty", True):
+        try:
+            coords = list(conflict_poly.exterior.coords)
+            if len(coords) >= 4:
+                us = [(x - jx) * u0x + (y - jy) * u0y for x, y in coords]
+                vs = [(x - jx) * u1x + (y - jy) * u1y for x, y in coords]
+                u_lo, u_hi = min(us) + 1.0, max(us) - 1.0
+                v_lo, v_hi = min(vs) + 1.0, max(vs) - 1.0
+                if (u_hi - u_lo) >= 8.0 and (v_hi - v_lo) >= 8.0:
+                    u_mid, v_mid = 0.5 * (u_lo + u_hi), 0.5 * (v_lo + v_hi)
+                    cx_box = jx + u0x * u_mid + u1x * v_mid
+                    cy_box = jy + u0y * u_mid + u1y * v_mid
+                    hw0 = max(5.5, min(18.0, 0.5 * (u_hi - u_lo)))
+                    hw1 = max(5.5, min(18.0, 0.5 * (v_hi - v_lo)))
+        except Exception:
+            pass
+
+    corners = [
+        (cx_box - u0x * hw0 - u1x * hw1, cy_box - u0y * hw0 - u1y * hw1),
+        (cx_box + u0x * hw0 - u1x * hw1, cy_box + u0y * hw0 - u1y * hw1),
+        (cx_box + u0x * hw0 + u1x * hw1, cy_box + u0y * hw0 + u1y * hw1),
+        (cx_box - u0x * hw0 + u1x * hw1, cy_box - u0y * hw0 + u1y * hw1),
+    ]
+    return {
+        "ket": "1.32",
+        "kind": "yellow_box_junction",
+        "material": "vilnius_ket_markings",
+        "color": "yellow_worn",
+        "z": float(z) + 0.011,
+        "zBias": 2,
+        "collide": False,
+        "polygon": corners,
+        "grid_spacing_m": 2.0,
+    }
+
+
+def vilnius_intersection_markings(junction_xy, approaches, z=0.0):
+    """P1-B Lithuanian KET intersection markings (1.7 guide lines, 1.12/1.13, 1.14.1/1.14.3, arrows, A/STOP, 1.32 yellow box)."""
+    import vilniussurfaces
+    out = vilniussurfaces.intersection_ket_markings(junction_xy, approaches, z=z)
+    box_132 = ket_132_yellow_box(junction_xy, approaches, z=z)
+    if box_132 is not None:
+        if isinstance(out, dict):
+            out["ket_132_yellow_box"] = box_132
+        elif isinstance(out, list):
+            out.append(box_132)
+    return out

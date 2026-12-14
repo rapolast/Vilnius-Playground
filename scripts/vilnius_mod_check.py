@@ -72,7 +72,8 @@ SERVER_MARKERS = [
     ("vegetation.py", "warm_box", "tree cells prepared ahead"),
     ("navgraph.py", "KMH_COUNTRY", "Lithuanian default speed limits"),
     ("vilnius_earthd.py", "vilniusdriven", "driven-tile recorder"),
-    ("blockworker.py", "vilniustrolley", "trolleybus poles and wires"),
+    ("blockworker.py", "vilniussigns", "streetscape (trolleybus poles/wires, signs, traffic lights)"),
+    ("vilniussigns.py", "vilniustrolley", "trolleybus poles and wires"),
     ("revisit.py", "vilniustrolley", "trolleybus data not in the cache key"),
     ("vilnius_earthd.py", "BNE_LT_SPEED_SEASON", "Lithuanian summer/winter motorway limits"),
 ]

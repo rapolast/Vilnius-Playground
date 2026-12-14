@@ -279,6 +279,15 @@ M.CATALOG = {
   },
   signal = { { '/art/shapes/objects/s_trafficlight_boom_sn', 9.4 } },      -- (setup: M.STATIC_SIGNAL)
   signal_left = { { '/temp/beamngEarth/shapes/s_trafficlight_boom_left_v1', 9.4 } },
+  lt_tl_pole_straight = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/bne_lt_tl_pole_straight', 3.20 } },
+  lt_tl_pole_cantilever = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_stock_cantilever_g', 9.36 } },
+  lt_tl_pole_cantilever_r = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_stock_cantilever_r', 9.36 } },
+  lt_tl_backplate_rect = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_backplate_rect', 1.16 } },
+  lt_tl_backplate_l = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_backplate_l', 1.16 } },
+  lt_tl_head_3aspect_bare = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_stock_straight', 2.94 } },
+  lt_tl_head_3aspect_backplate = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_backplate_rect', 1.16 } },
+  lt_tl_head_arrow = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_backplate_l', 1.16 } },
+  lt_tl_head_ped = { { '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/bne_lt_tl_head_ped', 0.65 } },
   stop = { { '/levels/east_coast_usa/art/shapes/signs_usa/sign_stop', 3.0 } },
   giveway = { { '/art/shapes/garage_and_dealership/Clutter/italy_traf_sign_give_way', 3.0 } },
   -- a low wooden yard fence, 5.4 m along its x (server buildings._front_fence)
@@ -841,6 +850,12 @@ for _, a in ipairs({
   M.ONE_SPELLING[grp] = true
 end
 end
+for _, grp in ipairs({ 'lt_tl_pole_straight', 'lt_tl_pole_cantilever', 'lt_tl_pole_cantilever_r',
+                       'lt_tl_backplate_rect', 'lt_tl_backplate_l',
+                       'lt_tl_head_3aspect_bare', 'lt_tl_head_3aspect_backplate', 'lt_tl_head_arrow', 'lt_tl_head_ped' }) do
+  M.GROUP_MAX_M[grp] = 400
+  M.ONE_SPELLING[grp] = true
+end
 M.CATALOG.barn = { { '/levels/hirochi_raceway/art/shapes/buildings/farm_barn', 8.41 } }
 -- New York's rooftop water tanks (server buildings.tank_rows): Small Island's tank on legs (its materials with Small
 -- Island's buildings)
@@ -1008,6 +1023,7 @@ function M.propCap(base, factor)
   return best
 end
 local MATERIALS = {
+  '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights',
   '/levels/beamng_earth/art/shapes/beamngEarth/fr_radars',
   '/levels/beamng_earth/art/shapes/beamngEarth/fr_fences',
   '/levels/beamng_earth/art/shapes/beamngEarth/europe_stops',
@@ -1659,6 +1675,72 @@ local function geoPlacement(frame, a, pivot)
 end
 M.geoPlacement = geoPlacement
 
+-- Compact per-tile carriageway exclusion masks (P1-A: [[x0, y0, x1, y1, half_width_plus_0.80], ...])
+-- Rejects any tree trunk within half_width + 0.80 m of driveable roads.
+local roadMasks = {}
+local TREE_TRUNK_GROUPS = {
+  deciduous = true, conifer = true, pine_west = true, oak_west = true,
+  palm = true, juniper = true, holm_oak = true,
+  deciduous_bare = true, conifer_clump = true, deciduous_clump = true,
+  oak_west_clump = true, mediterranean_clump = true, eucalyptus_clump = true,
+}
+
+function M.setRoadMask(tileKey, segs)
+  if type(tileKey) == 'string' and type(segs) == 'table' and #segs > 0 then
+    roadMasks[tileKey] = segs
+  end
+end
+
+function M.dropRoadMask(tileKey)
+  if type(tileKey) == 'string' then roadMasks[tileKey] = nil end
+end
+
+local function inRoadMask(x, y, extraSegs)
+  local function checkSegs(segs)
+    if type(segs) ~= 'table' then return false end
+    for i = 1, #segs do
+      local s = segs[i]
+      local ax, ay, bx, by, r = s[1], s[2], s[3], s[4], s[5]
+      local dx, dy = bx - ax, by - ay
+      local l2 = dx * dx + dy * dy
+      local t = 0
+      if l2 > 1e-9 then
+        t = ((x - ax) * dx + (y - ay) * dy) / l2
+        if t < 0 then t = 0 elseif t > 1 then t = 1 end
+      end
+      local px, py = ax + t * dx, ay + t * dy
+      local ex, ey = x - px, y - py
+      if ex * ex + ey * ey < r * r then return true end
+    end
+    return false
+  end
+  if extraSegs and checkSegs(extraSegs) then return true end
+  for _, segs in pairs(roadMasks) do
+    if checkSegs(segs) then return true end
+  end
+  return false
+end
+
+local function filterFlatByRoadMask(flat, count, stride, groups, extraSegs)
+  if (not extraSegs or #extraSegs == 0) and next(roadMasks) == nil then return flat, count end
+  local names = groups or GROUPS
+  local out, kept = {}, 0
+  for i = 1, count do
+    local b = (i - 1) * stride
+    local g = names[flat[b + 1] + 1]
+    local drop = false
+    if g and TREE_TRUNK_GROUPS[g] then
+      drop = inRoadMask(flat[b + 2], flat[b + 3], extraSegs)
+    end
+    if not drop then
+      local ob = kept * stride
+      for k = 1, stride do out[ob + k] = flat[b + k] end
+      kept = kept + 1
+    end
+  end
+  return out, kept
+end
+
 -- A 'veg_tile' message: { anchorId, key, path, n }. Returns the tile's data (its ambience: ambience.lua).
 function M.onTile(msg, currentAnchor, anchorObj)
   local isGeo = geotile.isKey(msg.key)
@@ -1677,12 +1759,15 @@ function M.onTile(msg, currentAnchor, anchorObj)
     if not frame then M.errors = M.errors + 1; return end
     geo = { frame = frame, pivot = pivot, pl = geoPlacement(frame, anchorObj, pivot) }
   end
+  local rmask = type(data) == 'table' and data.roadMask or nil
   if ok and type(data) == 'table' and type(data.flat) == 'table' and stride and stride >= M.STRIDE
       and stride == math.floor(stride) then
     local flat, count = M.packFlat(data.flat, stride)
+    flat, count = filterFlatByRoadMask(flat, count, stride, data.groups, rmask)
     addTile(msg.anchorId, msg.key, flat, stride, data.groups, geo, count)
   elseif ok and type(data) == 'table' and type(data.items) == 'table' then
     local flat, count = M.flatten(data.items, M.STRIDE)
+    flat, count = filterFlatByRoadMask(flat, count, M.STRIDE, data.groups, rmask)
     addTile(msg.anchorId, msg.key, flat, M.STRIDE, data.groups, geo, count)
   else
     M.errors = M.errors + 1

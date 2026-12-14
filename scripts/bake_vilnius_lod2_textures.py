@@ -177,6 +177,7 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
     bld_layer = bm.faces.layers.int.new("bld_idx")
     pas_layer = bm.faces.layers.int.new("passage")
     bld_meta = {}
+    bld_min_z = {}
     n_blds = 0
     passages = _chunk_passages(cx, cy, chunk_size_m)
     n_passage_blds = 0
@@ -260,6 +261,8 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
                 if nz <= base_thresh:
                     nz = min(nz - skirt_m, base_floor)
                 bm_verts.append(bm.verts.new((vx, vy, nz)))
+            if bm_verts:
+                bld_min_z[bld_idx] = min(v.co.z for v in bm_verts)
             for t_i, (a, b, c) in enumerate(tris):
                 try:
                     face = bm.faces.new((bm_verts[a], bm_verts[b], bm_verts[c]))
@@ -280,7 +283,14 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
     bm.normal_update()
     if n_passage_blds:
         print(f"[bake] road passages cut through {n_passage_blds} building(s)", flush=True)
-    bottom_faces = [f for f in bm.faces if f.normal.z < -0.5 and not f[pas_layer]]
+    # P2-A: only cull true ground-floor bottom caps per building (normal.z < -0.95 and z <= bld_min_z + 0.5 m)
+    # so upper-story cornices, ledges, and overhanging soffits are never stripped.
+    bottom_faces = [
+        f for f in bm.faces
+        if f.normal.z < -0.95
+        and not f[pas_layer]
+        and f.calc_center_median().z <= bld_min_z.get(f[bld_layer], -1e9) + 0.5
+    ]
     if bottom_faces:
         bmesh.ops.delete(bm, geom=bottom_faces, context="FACES")
 

@@ -113,6 +113,18 @@ local function readManifest()
   return man
 end
 
+local function listFileSet(dir)
+  if not FS or not FS.findFiles then return nil end
+  local ok, files = pcall(FS.findFiles, FS, dir, '*', 0, true, false)
+  if not ok or type(files) ~= 'table' or #files == 0 then return nil end
+  local set = {}
+  for _, p in ipairs(files) do
+    set[p] = true
+    if p:sub(1, 1) ~= '/' then set['/' .. p] = true end
+  end
+  return set
+end
+
 local function loadManifest()
   local man = readManifest() or {}
   chunks = {}
@@ -135,12 +147,13 @@ local function loadManifest()
   cfg.skyFar = num(man.skyline_far_m, M.SKY_FAR_M)
   if streamMode then return end
   local defSize = num(man.chunk_size_m, 500)
+  local avail = listFileSet(M.BASE_VFS)
   for _, ch in ipairs(man.chunks) do
     local o = ch.origin_m
     if type(o) == 'table' and o[1] and o[2] and ch.file then
       local sz = num(ch.chunk_size_m, defSize)
       local shapePath = M.BASE_VFS .. '/' .. tostring(ch.file)
-      if FS:fileExists(shapePath) then
+      if (avail and avail[shapePath]) or (not avail and FS:fileExists(shapePath)) then
         chunks[#chunks + 1] = { file = shapePath, zone = ch.zone, x0 = o[1], y0 = o[2], x1 = o[1] + sz, y1 = o[2] + sz }
       end
     end
@@ -153,14 +166,46 @@ local function loadSkyline()
   if not FS:fileExists(p) then return end
   local ok, man = pcall(jsonDecode, readFile(p) or '')
   if not ok or type(man) ~= 'table' or type(man.cells) ~= 'table' then return end
+  local grid = {}
+  for i, ch in ipairs(chunks or {}) do
+    local gx0, gx1 = math.floor(ch.x0 / 500), math.floor((ch.x1 - 1e-3) / 500)
+    local gy0, gy1 = math.floor(ch.y0 / 500), math.floor((ch.y1 - 1e-3) / 500)
+    for gx = gx0, gx1 do
+      for gy = gy0, gy1 do
+        local key = gx .. '_' .. gy
+        local bucket = grid[key]
+        if not bucket then bucket = {}; grid[key] = bucket end
+        bucket[#bucket + 1] = i
+      end
+    end
+  end
+  local skyAvail = listFileSet(M.BASE_VFS .. '/skyline')
   for _, c in ipairs(man.cells) do
     local o, sz = c.origin_m, num(c.size_m, 500)
     if type(o) == 'table' and o[1] and o[2] and c.file then
       local s = { file = M.BASE_VFS .. '/' .. tostring(c.file), x0 = o[1], y0 = o[2], x1 = o[1] + sz, y1 = o[2] + sz, ov = {} }
-      for i, ch in ipairs(chunks or {}) do
-        if ch.x1 > s.x0 and ch.x0 < s.x1 and ch.y1 > s.y0 and ch.y0 < s.y1 then s.ov[#s.ov + 1] = i end
+      if (skyAvail and skyAvail[s.file]) or (not skyAvail and FS:fileExists(s.file)) then
+        local seen = {}
+        local gx0, gx1 = math.floor(s.x0 / 500), math.floor((s.x1 - 1e-3) / 500)
+        local gy0, gy1 = math.floor(s.y0 / 500), math.floor((s.y1 - 1e-3) / 500)
+        for gx = gx0, gx1 do
+          for gy = gy0, gy1 do
+            local bucket = grid[gx .. '_' .. gy]
+            if bucket then
+              for _, i in ipairs(bucket) do
+                if not seen[i] then
+                  seen[i] = true
+                  local ch = chunks[i]
+                  if ch.x1 > s.x0 and ch.x0 < s.x1 and ch.y1 > s.y0 and ch.y0 < s.y1 then
+                    s.ov[#s.ov + 1] = i
+                  end
+                end
+              end
+            end
+          end
+        end
+        sky[#sky + 1] = s
       end
-      if FS:fileExists(s.file) then sky[#sky + 1] = s end
     end
   end
 end

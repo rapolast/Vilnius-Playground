@@ -305,8 +305,9 @@ def locker_model(tags, fid):
 class Out:
     """Collects placements; a placement is [model, x, y, yaw, lift]."""
 
-    def __init__(self, box):
+    def __init__(self, box, mask=None):
         self.box = box
+        self.mask = mask
         self.items = []
 
     def owns(self, x, y):
@@ -317,7 +318,13 @@ class Out:
         ox, oy = own if own is not None else (x, y)
         if model in NOT_PLACED or not self.owns(ox, oy):
             return False
-        self.items.append([model, float(x), float(y), float(yaw) % 360.0, LIFT.get(model, 0.0)])
+        fx, fy = float(x), float(y)
+        if self.mask is not None:
+            status, rx, ry = self.mask.relocate_to_curb(fx, fy, margin_m=0.40, target_offset_m=0.55, max_shift_m=3.5)
+            if status == "dropped" or rx is None or ry is None:
+                return False
+            fx, fy = rx, ry
+        self.items.append([model, fx, fy, float(yaw) % 360.0, LIFT.get(model, 0.0)])
         return True
 
 
@@ -328,13 +335,13 @@ def _near_any(pts, x, y, d):
     return False
 
 
-def place(pts, cycle, roads, rings, box, stock, dist_of):
+def place(pts, cycle, roads, rings, box, stock, dist_of, mask=None):
     """The kit's placements for one road tile.
     pts: dicts {k, id, x, y, la, lo, t} of the extract's points in (or near) the tile, frame metres;
     cycle: [(id, tags, xy (k, 2))]; roads: Roads; rings: building rings; box: the tile's (x0, y0, x1, y1);
     stock: {'bench': [(x, y)], 'bin': [(x, y)], 'recyclebin': [...]} of the tile's stock rows (they stay in localize()),
     dist_of(x, y) -> district. Returns [[model, x, y, yaw, lift]]."""
-    out = Out(box)
+    out = Out(box, mask=mask)
     by = {}
     for p in pts:
         by.setdefault(p["k"], []).append(p)
@@ -763,7 +770,9 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
         e, n, _ = frame.geodetic_to_enu(la, lo, np.zeros(len(la)))
         cyc.append((cid, tags, np.column_stack((e, n))))
     rings = rings_fn() if rings_fn is not None else []
-    items = place(pts, cyc, rd, rings, box, stock, dist_of)
+    import carriagewaymask
+    mask = carriagewaymask.CarriagewayMask.from_roads(near_roads or (), margin_m=0.40)
+    items = place(pts, cyc, rd, rings, box, stock, dist_of, mask=mask)
     if not items:
         return 0
     xs = np.array([i[1] for i in items])

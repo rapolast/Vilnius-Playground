@@ -38,10 +38,12 @@ def group_for(country, x, y):
     return G_CONCRETE if _h01("lamp", country, round(x, 1), round(y, 1)) < share else G_STEEL
 
 
-def localize(rows, country_at, lamp_group="streetlight"):
+def localize(rows, country_at, lamp_group="streetlight", mask=None, elev_fn=None, frame=None):
     """rows with every lamp post row (group `lamp_group`) in a country of the set turned into a local lamp group.
     country_at(x, y, z) -> an ISO code or None (stock). The rows' heights are kept: the model's catalog height is the
-    stock post's, 9.0 m, so a scaled highway post scales alike."""
+    stock post's, 9.0 m, so a scaled highway post scales alike.
+    When `mask` (CarriagewayMask) is supplied, any localized lamp post inside the 0.40 m exclusion zone is relocated
+    outward to edge + 0.55 m (<= 3.5 m) or dropped if no valid curb spot exists."""
     out = []
     for r in rows:
         if r[0] == lamp_group:
@@ -49,4 +51,7 @@ def localize(rows, country_at, lamp_group="streetlight"):
             if country:
                 r = [group_for(country, float(r[1]), float(r[2]))] + list(r[1:])
         out.append(r)
+    if mask is not None:
+        out = mask.enforce_props_clearance(out, elev_fn=elev_fn, frame=frame, margin_m=0.40, target_offset_m=0.55,
+                                           max_shift_m=3.5)
     return out

@@ -1,0 +1,276 @@
+{
+  "lt_tl_stpole": {
+    "name": "lt_tl_stpole",
+    "mapTo": "lt_tl_stpole",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a1",
+    "version": 1.5,
+    "groundmodelName": "METAL",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.54,
+          0.56,
+          0.57,
+          1.0
+        ],
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0.65
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_stbase01": {
+    "name": "lt_tl_stbase01",
+    "mapTo": "lt_tl_stbase01",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a2",
+    "version": 1.5,
+    "groundmodelName": "CONCRETE",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.48,
+          0.49,
+          0.5,
+          1.0
+        ],
+        "roughnessFactor": 0.8,
+        "metallicFactor": 0.0
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_stock_pole_eu_01": {
+    "name": "lt_tl_stock_pole_eu_01",
+    "mapTo": "lt_tl_stock_pole_eu_01",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a3",
+    "version": 1.5,
+    "groundmodelName": "METAL",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.54,
+          0.56,
+          0.57,
+          1.0
+        ],
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0.65
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_stock_lens_eu_0g": {
+    "name": "lt_tl_stock_lens_eu_0g",
+    "mapTo": "lt_tl_stock_lens_eu_0g",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a4",
+    "version": 1.5,
+    "groundmodelName": "GLASS",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "roughnessFactor": 0.25,
+        "metallicFactor": 0.05,
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_lens_g_d.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_flat_n.dds",
+        "emissiveMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_lens_g_e.dds",
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_stock_lens_eu_0r": {
+    "name": "lt_tl_stock_lens_eu_0r",
+    "mapTo": "lt_tl_stock_lens_eu_0r",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a9",
+    "version": 1.5,
+    "groundmodelName": "GLASS",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "roughnessFactor": 0.25,
+        "metallicFactor": 0.05,
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_lens_r_d.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_flat_n.dds",
+        "emissiveMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_lens_r_e.dds",
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_stlens": {
+    "name": "lt_tl_stlens",
+    "mapTo": "lt_tl_stlens",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a5",
+    "version": 1.5,
+    "groundmodelName": "GLASS",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "roughnessFactor": 0.25,
+        "metallicFactor": 0.05,
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_lens_g_d.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_flat_n.dds",
+        "emissiveMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_lens_g_e.dds",
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_backplate": {
+    "name": "lt_tl_backplate",
+    "mapTo": "lt_tl_backplate",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a6",
+    "version": 1.5,
+    "groundmodelName": "METAL",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "roughnessFactor": 0.35,
+        "metallicFactor": 0.05,
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_ekranas_d.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_flat_n.dds"
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_housing": {
+    "name": "lt_tl_housing",
+    "mapTo": "lt_tl_housing",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a7",
+    "version": 1.5,
+    "groundmodelName": "METAL",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.1,
+          0.11,
+          0.12,
+          1.0
+        ],
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0.1
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_ped_lens": {
+    "name": "lt_tl_ped_lens",
+    "mapTo": "lt_tl_ped_lens",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504aa",
+    "version": 1.5,
+    "groundmodelName": "GLASS",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "roughnessFactor": 0.25,
+        "metallicFactor": 0.05,
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_ped_d.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_flat_n.dds",
+        "emissiveMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/lt_tl_ped_e.dds",
+        "emissiveFactor": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "lt_tl_metal": {
+    "name": "lt_tl_metal",
+    "mapTo": "lt_tl_metal",
+    "class": "Material",
+    "persistentId": "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a1",
+    "version": 1.5,
+    "groundmodelName": "METAL",
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.54,
+          0.56,
+          0.57,
+          1.0
+        ],
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0.65
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  }
+}

@@ -8,8 +8,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -22,16 +22,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.25,
-      0.08
+      0.34,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -52,31 +52,31 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 512,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_soil__dirt_crumbly__t_dirt_crumbly_b.png",
-    "baseColorDetailTexSize": 2,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_soil__macro_clumply__t_macro_clumpy_b.png",
     "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 512,
     "normalDetailTex": "/assets/materials/terrain/soil/dirt_crumbly/t_dirt_crumbly_nm.png",
-    "normalDetailTexSize": 2,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/soil/macro_clumply/t_macro_clumpy_nm.png",
     "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 512,
     "roughnessDetailTex": "/assets/materials/terrain/soil/dirt_crumbly/t_dirt_crumbly_r.png",
-    "roughnessDetailTexSize": 2,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/soil/macro_clumply/t_macro_clumpy_r.png",
     "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 512,
     "aoDetailTex": "/assets/materials/terrain/soil/dirt_crumbly/t_dirt_crumbly_ao.png",
-    "aoDetailTexSize": 2,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/soil/macro_clumply/t_macro_clumpy_ao.png",
     "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 512,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 2,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
     "heightMacroTexSize": 32
   },
@@ -170,8 +170,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -184,16 +184,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.25,
-      0.08
+      0.35,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -214,33 +214,33 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 256,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_grass__t_grass_01__t_grass_01_b.png",
-    "baseColorDetailTexSize": 2,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_grass__macro_dry_grass_02__t_macro_dry_grass_02_b.png",
-    "baseColorMacroTexSize": 16,
+    "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 256,
     "normalDetailTex": "/assets/materials/terrain/grass/t_grass_01/t_grass_01_nm.png",
-    "normalDetailTexSize": 2,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/grass/macro_dry_grass_02/t_macro_dry_grass_02_nm.png",
-    "normalMacroTexSize": 16,
+    "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 256,
     "roughnessDetailTex": "/assets/materials/terrain/grass/t_grass_01/t_grass_01_r.png",
-    "roughnessDetailTexSize": 2,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/grass/macro_dry_grass_02/t_macro_dry_grass_02_r.png",
-    "roughnessMacroTexSize": 16,
+    "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 256,
     "aoDetailTex": "/assets/materials/terrain/grass/t_grass_01/t_grass_01_ao.png",
-    "aoDetailTexSize": 2,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/grass/macro_dry_grass_02/t_macro_dry_grass_02_ao.png",
-    "aoMacroTexSize": 16,
+    "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 256,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 2,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightMacroTexSize": 16
+    "heightMacroTexSize": 32
   },
   "bngEarthGroundDusty": {
     "name": "bngEarthGroundDusty",
@@ -251,8 +251,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -265,16 +265,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.25,
-      0.08
+      0.34,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -295,33 +295,33 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 256,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_soil__dirt_loose_dusty__t_dirt_loose_dusty_b.png",
-    "baseColorDetailTexSize": 2,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_soil__t_macro_flows__t_macro_flows_b.png",
-    "baseColorMacroTexSize": 16,
+    "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 256,
     "normalDetailTex": "/assets/materials/terrain/soil/dirt_loose_dusty/t_dirt_loose_dusty_nm.png",
-    "normalDetailTexSize": 2,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_nm.png",
-    "normalMacroTexSize": 16,
+    "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 256,
     "roughnessDetailTex": "/assets/materials/terrain/soil/dirt_loose_dusty/t_dirt_loose_dusty_r.png",
-    "roughnessDetailTexSize": 2,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_r.png",
-    "roughnessMacroTexSize": 16,
+    "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 256,
     "aoDetailTex": "/assets/materials/terrain/soil/dirt_loose_dusty/t_dirt_loose_dusty_ao.png",
-    "aoDetailTexSize": 2,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_ao.png",
-    "aoMacroTexSize": 16,
+    "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 256,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 2,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightMacroTexSize": 16
+    "heightMacroTexSize": 32
   },
   "bngEarthGroundLoose": {
     "name": "bngEarthGroundLoose",
@@ -332,8 +332,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -346,16 +346,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.3,
-      0.08
+      0.36,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -376,33 +376,33 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 256,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_soil__t_gravel__t_gravel_b.png",
-    "baseColorDetailTexSize": 2,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_soil__t_macro_flows__t_macro_flows_b.png",
-    "baseColorMacroTexSize": 8,
+    "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 256,
     "normalDetailTex": "/assets/materials/terrain/soil/t_gravel/t_gravel_nm.png",
-    "normalDetailTexSize": 2,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_nm.png",
-    "normalMacroTexSize": 8,
+    "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 256,
     "roughnessDetailTex": "/assets/materials/terrain/soil/t_gravel/t_gravel_r.png",
-    "roughnessDetailTexSize": 2,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_r.png",
-    "roughnessMacroTexSize": 8,
+    "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 256,
     "aoDetailTex": "/assets/materials/terrain/soil/t_gravel/t_gravel_ao.png",
-    "aoDetailTexSize": 2,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_ao.png",
-    "aoMacroTexSize": 8,
+    "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 256,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 2,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightMacroTexSize": 8
+    "heightMacroTexSize": 32
   },
   "bngEarthGroundRock": {
     "name": "bngEarthGroundRock",
@@ -656,8 +656,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -670,16 +670,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.2,
-      0.08
+      0.32,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -700,33 +700,33 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 256,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_grass__t_grass_01__t_grass_01_b.png",
-    "baseColorDetailTexSize": 1,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_soil__t_macro_flows__t_macro_flows_b.png",
-    "baseColorMacroTexSize": 16,
+    "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 256,
     "normalDetailTex": "/assets/materials/terrain/grass/t_grass_01/t_grass_01_nm.png",
-    "normalDetailTexSize": 1,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_nm.png",
-    "normalMacroTexSize": 16,
+    "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 256,
     "roughnessDetailTex": "/assets/materials/terrain/grass/t_grass_01/t_grass_01_r.png",
-    "roughnessDetailTexSize": 1,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_r.png",
-    "roughnessMacroTexSize": 16,
+    "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 256,
     "aoDetailTex": "/assets/materials/terrain/grass/t_grass_01/t_grass_01_ao.png",
-    "aoDetailTexSize": 1,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_ao.png",
-    "aoMacroTexSize": 16,
+    "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 256,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 1,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightMacroTexSize": 16
+    "heightMacroTexSize": 32
   },
   "bngEarthGroundForest": {
     "name": "bngEarthGroundForest",
@@ -737,8 +737,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -751,16 +751,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.2,
-      0.08
+      0.32,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -781,33 +781,33 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 256,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_forest__t_forest_ground_02__t_forest_ground_02_b.png",
-    "baseColorDetailTexSize": 2,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_forest__t_macro_forest__t_macro_forest_b.png",
-    "baseColorMacroTexSize": 16,
+    "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 256,
     "normalDetailTex": "/assets/materials/terrain/forest/t_forest_ground_02/t_forest_ground_02_nm.png",
-    "normalDetailTexSize": 2,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/forest/t_macro_forest/t_macro_forest_nm.png",
-    "normalMacroTexSize": 16,
+    "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 256,
     "roughnessDetailTex": "/assets/materials/terrain/forest/t_forest_ground_02/t_forest_ground_02_r.png",
-    "roughnessDetailTexSize": 2,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/forest/t_macro_forest/t_macro_forest_r.png",
-    "roughnessMacroTexSize": 16,
+    "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 256,
     "aoDetailTex": "/assets/materials/terrain/forest/t_forest_ground_02/t_forest_ground_02_ao.png",
-    "aoDetailTexSize": 2,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/forest/t_macro_forest/t_macro_forest_ao.png",
-    "aoMacroTexSize": 16,
+    "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 256,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 2,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightMacroTexSize": 16
+    "heightMacroTexSize": 32
   },
   "bngEarthGroundDryGrass": {
     "name": "bngEarthGroundDryGrass",
@@ -818,8 +818,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -832,16 +832,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.25,
-      0.08
+      0.35,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -862,33 +862,33 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 256,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_grass__t_dirt_dry_grass__t_dirt_dry_grass_b.png",
-    "baseColorDetailTexSize": 2,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_grass__macro_dry_grass_02__t_macro_dry_grass_02_b.png",
-    "baseColorMacroTexSize": 16,
+    "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 256,
     "normalDetailTex": "/assets/materials/terrain/grass/t_dirt_dry_grass/t_dirt_dry_grass_nm.png",
-    "normalDetailTexSize": 2,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/grass/macro_dry_grass_02/t_macro_dry_grass_02_nm.png",
-    "normalMacroTexSize": 16,
+    "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 256,
     "roughnessDetailTex": "/assets/materials/terrain/grass/t_dirt_dry_grass/t_dirt_dry_grass_r.png",
-    "roughnessDetailTexSize": 2,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/grass/macro_dry_grass_02/t_macro_dry_grass_02_r.png",
-    "roughnessMacroTexSize": 16,
+    "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 256,
     "aoDetailTex": "/assets/materials/terrain/grass/t_dirt_dry_grass/t_dirt_dry_grass_ao.png",
-    "aoDetailTexSize": 2,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/grass/macro_dry_grass_02/t_macro_dry_grass_02_ao.png",
-    "aoMacroTexSize": 16,
+    "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 256,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 2,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightMacroTexSize": 16
+    "heightMacroTexSize": 32
   },
   "bngEarthGroundCrop": {
     "name": "bngEarthGroundCrop",
@@ -899,8 +899,8 @@
     "detailDistances": [
       0,
       0,
-      50,
-      80
+      25,
+      45
     ],
     "macroDistances": [
       0,
@@ -913,16 +913,16 @@
       1
     ],
     "baseColorDetailStrength": [
-      0.25,
-      0.08
+      0.34,
+      0.06
     ],
     "normalDetailStrength": [
       1,
-      0.3
+      0.25
     ],
     "roughnessDetailStrength": [
       1,
-      0.4
+      0.35
     ],
     "aoDetailStrength": [
       0.8,
@@ -943,33 +943,33 @@
     "baseColorBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_b.png",
     "baseColorBaseTexSize": 256,
     "baseColorDetailTex": "/temp/beamngEarth/terraintex/bne_rc_soil__dirt_crumbly__t_dirt_crumbly_b.png",
-    "baseColorDetailTexSize": 2,
+    "baseColorDetailTexSize": 4,
     "baseColorMacroTex": "/temp/beamngEarth/terraintex/bne_rc_soil__macro_holes__t_macro_holes_b.png",
-    "baseColorMacroTexSize": 16,
+    "baseColorMacroTexSize": 32,
     "normalBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_nm.png",
     "normalBaseTexSize": 256,
     "normalDetailTex": "/assets/materials/terrain/soil/dirt_crumbly/t_dirt_crumbly_nm.png",
-    "normalDetailTexSize": 2,
+    "normalDetailTexSize": 4,
     "normalMacroTex": "/assets/materials/terrain/soil/macro_holes/t_macro_holes_nm.png",
-    "normalMacroTexSize": 16,
+    "normalMacroTexSize": 32,
     "roughnessBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_r.png",
     "roughnessBaseTexSize": 256,
     "roughnessDetailTex": "/assets/materials/terrain/soil/dirt_crumbly/t_dirt_crumbly_r.png",
-    "roughnessDetailTexSize": 2,
+    "roughnessDetailTexSize": 4,
     "roughnessMacroTex": "/assets/materials/terrain/soil/macro_holes/t_macro_holes_r.png",
-    "roughnessMacroTexSize": 16,
+    "roughnessMacroTexSize": 32,
     "aoBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_ao.png",
     "aoBaseTexSize": 256,
     "aoDetailTex": "/assets/materials/terrain/soil/dirt_crumbly/t_dirt_crumbly_ao.png",
-    "aoDetailTexSize": 2,
+    "aoDetailTexSize": 4,
     "aoMacroTex": "/assets/materials/terrain/soil/macro_holes/t_macro_holes_ao.png",
-    "aoMacroTexSize": 16,
+    "aoMacroTexSize": 32,
     "heightBaseTex": "/levels/beamng_earth/art/terrains/bngEarth_base_h.png",
     "heightBaseTexSize": 256,
     "heightDetailTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightDetailTexSize": 2,
+    "heightDetailTexSize": 4,
     "heightMacroTex": "/levels/beamng_earth/art/terrains/bngEarth_flat_h_1024.png",
-    "heightMacroTexSize": 16
+    "heightMacroTexSize": 32
   },
   "bngEarthGroundSand": {
     "name": "bngEarthGroundSand",

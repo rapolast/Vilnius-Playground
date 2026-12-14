@@ -1,0 +1,220 @@
+{
+ "size": 2048,
+ "cell_px": 256,
+ "grid": "8x8, cell (col,row) from top-left; UV v is up",
+ "swatches": {
+  "row": 0,
+  "per_cell": 16,
+  "block_px": 64,
+  "names": [
+   "black9004",
+   "galv",
+   "steel_dark",
+   "bin_yellow",
+   "bin_blue",
+   "bin_green",
+   "bin_grey",
+   "lid_grey",
+   "salt_yellow",
+   "salt_green",
+   "salt_dkgrey",
+   "concrete",
+   "concrete_dark",
+   "white",
+   "red",
+   "orange",
+   "lime",
+   "lp_yellow",
+   "dpd_red",
+   "dark",
+   "blue_header",
+   "transit_red",
+   "screen",
+   "wood",
+   "rubber",
+   "reflect",
+   "yellow_ind",
+   "rust",
+   "ad_light",
+   "salt_dkgreen",
+   "scoot_green",
+   "scoot_black"
+  ]
+ },
+ "cells": {
+  "aggregate": [
+   0,
+   1
+  ],
+  "concrete_weathered": [
+   1,
+   1
+  ],
+  "galv_brushed": [
+   2,
+   1
+  ],
+  "black_wear": [
+   3,
+   1
+  ],
+  "timber_new": [
+   4,
+   1
+  ],
+  "timber_old": [
+   5,
+   1
+  ],
+  "rust_grime": [
+   6,
+   1
+  ],
+  "stripe_rw": [
+   7,
+   1
+  ],
+  "stripe_yb": [
+   0,
+   2
+  ],
+  "drum_ribbed": [
+   1,
+   2
+  ],
+  "flap_yellow": [
+   2,
+   2
+  ],
+  "flap_blue": [
+   3,
+   2
+  ],
+  "flap_green": [
+   4,
+   2
+  ],
+  "bin_ribs_yellow": [
+   0,
+   3
+  ],
+  "bin_ribs_blue": [
+   1,
+   3
+  ],
+  "bin_ribs_green": [
+   2,
+   3
+  ],
+  "bin_ribs_grey": [
+   3,
+   3
+  ],
+  "band_rw": [
+   4,
+   3
+  ],
+  "band_yb": [
+   5,
+   3
+  ],
+  "locker_a": [
+   0,
+   4
+  ],
+  "locker_b": [
+   1,
+   4
+  ],
+  "locker_c": [
+   2,
+   4
+  ],
+  "locker_side": [
+   3,
+   4
+  ],
+  "locker_screen": [
+   4,
+   4
+  ],
+  "cabinet_front": [
+   0,
+   5
+  ],
+  "cabinet_side": [
+   1,
+   5
+  ],
+  "ad_poster": [
+   2,
+   5
+  ],
+  "totem_header": [
+   3,
+   5
+  ],
+  "totem_pole": [
+   4,
+   5
+  ],
+  "scooter_deck": [
+   5,
+   5
+  ],
+  "bench_concrete": [
+   6,
+   5
+  ],
+  "salt_lid": [
+   7,
+   5
+  ],
+  "cabinet_front_b": [
+   0,
+   6
+  ],
+  "cabinet_front_c": [
+   1,
+   6
+  ],
+  "ad_poster_b": [
+   2,
+   6
+  ],
+  "ad_poster_c": [
+   3,
+   6
+  ],
+  "ad_poster_d": [
+   4,
+   6
+  ],
+  "salt_body_y": [
+   5,
+   6
+  ],
+  "salt_body_g": [
+   6,
+   6
+  ],
+  "salt_body_d": [
+   7,
+   6
+  ],
+  "salt_lid_g": [
+   0,
+   7
+  ],
+  "salt_lid_d": [
+   1,
+   7
+  ]
+ },
+ "files": {
+  "albedo": "lt_props_albedo.png",
+  "normal": "lt_props_normal.png",
+  "roughness": "lt_props_roughness.png",
+  "metallic": "lt_props_metallic.png"
+ }
+}

@@ -1275,7 +1275,7 @@ def _signals(arms, approaches, nodes, left_hand=False, ring=None, lines=(), sign
             # the head's prop where furniture.junction_props stands it (the switchable stock boom replaces it); none
             # where no spot is clear of the carriageways (no prop there either)
             pp = None
-            if prop:
+            if prop and not (country == "LT" and what == furniture.G_SIGNAL):
                 side, yaw = furniture.approach_pose(u, what, left_hand)
                 group = furniture.G_SIGNAL_LEFT if left_hand and what == furniture.G_SIGNAL else what
                 pp = furniture.signal_spot(np.array([jx, jy]), u, side, wide, spec.width / 2, lines, group=group,

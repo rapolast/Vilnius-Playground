@@ -1,0 +1,438 @@
+{
+  "vilnius_asphalt_sma": {
+    "name": "vilnius_asphalt_sma",
+    "mapTo": "vilnius_asphalt_sma",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_asphalt_sma",
+    "version": 1.5,
+    "groundmodelName": "ASPHALT",
+    "uvRepeatM": 4.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_sma_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_sma_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_sma_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_asphalt_soviet_art": {
+    "name": "vilnius_asphalt_soviet_art",
+    "mapTo": "vilnius_asphalt_soviet_art",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_asphalt_soviet_art",
+    "version": 1.5,
+    "groundmodelName": "ASPHALT",
+    "uvRepeatM": 4.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_soviet_art_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_soviet_art_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_soviet_art_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_asphalt_weathered": {
+    "name": "vilnius_asphalt_weathered",
+    "mapTo": "vilnius_asphalt_weathered",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_asphalt_weathered",
+    "version": 1.5,
+    "groundmodelName": "ASPHALT",
+    "uvRepeatM": 4.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_weathered_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_weathered_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_weathered_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_cobble_granite": {
+    "name": "vilnius_cobble_granite",
+    "mapTo": "vilnius_cobble_granite",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_cobble_granite",
+    "version": 1.5,
+    "groundmodelName": "COBBLESTONE",
+    "uvRepeatM": 2.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_cobble_granite_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_cobble_granite_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_cobble_granite_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_paver_trinkeles": {
+    "name": "vilnius_paver_trinkeles",
+    "mapTo": "vilnius_paver_trinkeles",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_paver_trinkeles",
+    "version": 1.5,
+    "groundmodelName": "COBBLESTONE",
+    "uvRepeatM": 2.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_paver_trinkeles_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_paver_trinkeles_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_paver_trinkeles_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_asphalt_soviet_kiemas": {
+    "name": "vilnius_asphalt_soviet_kiemas",
+    "mapTo": "vilnius_asphalt_soviet_kiemas",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_asphalt_soviet_kiemas",
+    "version": 1.5,
+    "groundmodelName": "ASPHALT",
+    "uvRepeatM": 3.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_soviet_kiemas_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_soviet_kiemas_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_asphalt_soviet_kiemas_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_concrete_yard_slab": {
+    "name": "vilnius_concrete_yard_slab",
+    "mapTo": "vilnius_concrete_yard_slab",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_concrete_yard_slab",
+    "version": 1.5,
+    "groundmodelName": "CONCRETE",
+    "uvRepeatM": 2.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_concrete_yard_slab_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_concrete_yard_slab_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_concrete_yard_slab_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_concrete_industrial": {
+    "name": "vilnius_concrete_industrial",
+    "mapTo": "vilnius_concrete_industrial",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_concrete_industrial",
+    "version": 1.5,
+    "groundmodelName": "CONCRETE",
+    "uvRepeatM": 3.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_concrete_industrial_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_concrete_industrial_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_concrete_industrial_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_gravel_skalda": {
+    "name": "vilnius_gravel_skalda",
+    "mapTo": "vilnius_gravel_skalda",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_gravel_skalda",
+    "version": 1.5,
+    "groundmodelName": "GRAVEL",
+    "uvRepeatM": 2.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_gravel_skalda_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_gravel_skalda_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_gravel_skalda_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_dirt_forest": {
+    "name": "vilnius_dirt_forest",
+    "mapTo": "vilnius_dirt_forest",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_dirt_forest",
+    "version": 1.5,
+    "groundmodelName": "DIRT",
+    "uvRepeatM": 3.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_dirt_forest_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_dirt_forest_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_dirt_forest_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_boardwalk_wood": {
+    "name": "vilnius_boardwalk_wood",
+    "mapTo": "vilnius_boardwalk_wood",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_boardwalk_wood",
+    "version": 1.5,
+    "groundmodelName": "WOOD",
+    "uvRepeatM": 2.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_boardwalk_wood_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_boardwalk_wood_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_boardwalk_wood_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_curb_granite": {
+    "name": "vilnius_curb_granite",
+    "mapTo": "vilnius_curb_granite",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_curb_granite",
+    "version": 1.5,
+    "groundmodelName": "CONCRETE",
+    "uvRepeatM": 1.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_curb_granite_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_curb_granite_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_curb_granite_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_curb_precast": {
+    "name": "vilnius_curb_precast",
+    "mapTo": "vilnius_curb_precast",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_curb_precast",
+    "version": 1.5,
+    "groundmodelName": "CONCRETE",
+    "uvRepeatM": 1.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_curb_precast_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_curb_precast_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_curb_precast_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_walk_trinkeles": {
+    "name": "vilnius_walk_trinkeles",
+    "mapTo": "vilnius_walk_trinkeles",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_walk_trinkeles",
+    "version": 1.5,
+    "groundmodelName": "CONCRETE",
+    "uvRepeatM": 1.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_walk_trinkeles_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_walk_trinkeles_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_walk_trinkeles_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_walk_soviet_50": {
+    "name": "vilnius_walk_soviet_50",
+    "mapTo": "vilnius_walk_soviet_50",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_walk_soviet_50",
+    "version": 1.5,
+    "groundmodelName": "CONCRETE",
+    "uvRepeatM": 0.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_walk_soviet_50_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_walk_soviet_50_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_walk_soviet_50_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_bike_terracotta": {
+    "name": "vilnius_bike_terracotta",
+    "mapTo": "vilnius_bike_terracotta",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_bike_terracotta",
+    "version": 1.5,
+    "groundmodelName": "ASPHALT",
+    "uvRepeatM": 2.0,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_bike_terracotta_b.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_bike_terracotta_nm.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_bike_terracotta_r.dds",
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_trans_bitumen_joint": {
+    "name": "vilnius_trans_bitumen_joint",
+    "mapTo": "vilnius_trans_bitumen_joint",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_trans_bitumen_joint",
+    "version": 1.5,
+    "zBias": 2,
+    "translucent": false,
+    "translucentBlendOp": "None",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_trans_bitumen_joint_b.dds",
+        "roughnessFactor": 0.22,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "vilnius_trans_granite_header": {
+    "name": "vilnius_trans_granite_header",
+    "mapTo": "vilnius_trans_granite_header",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_trans_granite_header",
+    "version": 1.5,
+    "zBias": 2,
+    "translucent": false,
+    "translucentBlendOp": "None",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_trans_granite_header_b.dds",
+        "roughnessFactor": 0.72,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "vilnius_trans_bridge_joint": {
+    "name": "vilnius_trans_bridge_joint",
+    "mapTo": "vilnius_trans_bridge_joint",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_trans_bridge_joint",
+    "version": 1.5,
+    "zBias": 2,
+    "translucent": false,
+    "translucentBlendOp": "None",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_trans_bridge_joint_b.dds",
+        "roughnessFactor": 0.72,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "vilnius_trans_grit_skirt": {
+    "name": "vilnius_trans_grit_skirt",
+    "mapTo": "vilnius_trans_grit_skirt",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-vilnius_trans_grit_skirt",
+    "version": 1.5,
+    "zBias": 2,
+    "translucent": true,
+    "translucentBlendOp": "LerpAlpha",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_trans_grit_skirt_b.dds",
+        "roughnessFactor": 0.72,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  },
+  "vilnius_ket_markings": {
+    "name": "vilnius_ket_markings",
+    "mapTo": "vilnius_ket_markings",
+    "class": "Material",
+    "persistentId": "vilnius-p1b-ket-markings",
+    "version": 1.5,
+    "zBias": 3,
+    "translucent": true,
+    "translucentBlendOp": "LerpAlpha",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/vilnius_surfaces/vilnius_ket_markings_atlas.dds",
+        "roughnessFactor": 0.68,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}

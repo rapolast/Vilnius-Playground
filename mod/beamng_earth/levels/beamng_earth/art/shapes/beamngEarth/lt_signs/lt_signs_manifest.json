@@ -1,0 +1,2642 @@
+{
+ "bne_lts_k101": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "101",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k102": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "102",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k106": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "106",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k110": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "110",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k111": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "111",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k112": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "112",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k113": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "113",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k114": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "114",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k119": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "119",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k120": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "120",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k123": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "123",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k124": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "124",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k125": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "125",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k126": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "126",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k127": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "127",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k129": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "129",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k131": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "131",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k137": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "137",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k151": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri",
+  "role": "sign",
+  "code": "151",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k105a": {
+  "height": 0.523,
+  "zmin": -0.523,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "105a",
+  "w_m": 0.7,
+  "h_m": 1.0467
+ },
+ "bne_lts_k127f": {
+  "height": 0.5,
+  "zmin": -0.5,
+  "width": 1.0,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "127f",
+  "w_m": 1.0,
+  "h_m": 1.0
+ },
+ "bne_lts_k129f": {
+  "height": 0.5,
+  "zmin": -0.5,
+  "width": 1.0,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "129f",
+  "w_m": 1.0,
+  "h_m": 1.0
+ },
+ "bne_lts_k113f": {
+  "height": 0.5,
+  "zmin": -0.5,
+  "width": 1.0,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "113f",
+  "w_m": 1.0,
+  "h_m": 1.0
+ },
+ "bne_lts_k201": {
+  "height": 0.35,
+  "zmin": -0.35,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "diamond",
+  "role": "sign",
+  "code": "201",
+  "w_m": 0.7,
+  "h_m": 0.7
+ },
+ "bne_lts_k202": {
+  "height": 0.35,
+  "zmin": -0.35,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "diamond",
+  "role": "sign",
+  "code": "202",
+  "w_m": 0.7,
+  "h_m": 0.7
+ },
+ "bne_lts_k203": {
+  "height": 0.397,
+  "zmin": -0.397,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   56,
+   2
+  ],
+  "shape": "tri_inv",
+  "role": "sign",
+  "code": "203",
+  "w_m": 0.9,
+  "h_m": 0.7931
+ },
+ "bne_lts_k204": {
+  "height": 0.35,
+  "zmin": -0.35,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   156,
+   12
+  ],
+  "shape": "oct",
+  "role": "sign",
+  "code": "204",
+  "w_m": 0.7,
+  "h_m": 0.7
+ },
+ "bne_lts_k205": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "205",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k206": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "206",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k301": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "301",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k302": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "302",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k303": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "303",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k304": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "304",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k309": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "309",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k310": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "310",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k314": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "314",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k316": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "316",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k322": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "322",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k323": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "323",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k324": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "324",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k325": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "325",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k332": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "332",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k333": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "333",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k336": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "336",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k330": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "330",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_10": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_20": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_30": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_40": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_50": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_60": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_70": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_80": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_90": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_100": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_110": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k329_130": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "329",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k401": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "401",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k402": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "402",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k403": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "403",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k404": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "404",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k405": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "405",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k406": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "406",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k407": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "407",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k408": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "408",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k409": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "409",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k410a": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "410a",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k411": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "411",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k412": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "412",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k413": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "413",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k413a": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "413a",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k413b": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   156,
+   20
+  ],
+  "shape": "circle",
+  "role": "sign",
+  "code": "413b",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k503": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "503",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k505": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "505",
+  "w_m": 0.9,
+  "h_m": 0.3009
+ },
+ "bne_lts_k506": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "506",
+  "w_m": 0.9,
+  "h_m": 0.3009
+ },
+ "bne_lts_k507": {
+  "height": 0.251,
+  "zmin": -0.251,
+  "width": 1.0,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "507",
+  "w_m": 1.0,
+  "h_m": 0.5016
+ },
+ "bne_lts_k508": {
+  "height": 0.45,
+  "zmin": -0.45,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "508",
+  "w_m": 0.9,
+  "h_m": 0.9
+ },
+ "bne_lts_k511": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "511",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k512": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "512",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k515": {
+  "height": 0.2,
+  "zmin": -0.2,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "515",
+  "w_m": 0.6,
+  "h_m": 0.3994
+ },
+ "bne_lts_k516": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "516",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k527": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "527",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k528": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "528",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k529": {
+  "height": 0.449,
+  "zmin": -0.449,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "529",
+  "w_m": 0.6,
+  "h_m": 0.8972
+ },
+ "bne_lts_k533": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "533",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k533a": {
+  "height": 0.35,
+  "zmin": -0.35,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "533a",
+  "w_m": 0.7,
+  "h_m": 0.7
+ },
+ "bne_lts_k534": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "534",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k534a": {
+  "height": 0.35,
+  "zmin": -0.35,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "534a",
+  "w_m": 0.7,
+  "h_m": 0.7
+ },
+ "bne_lts_k542": {
+  "height": 0.449,
+  "zmin": -0.449,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "542",
+  "w_m": 0.6,
+  "h_m": 0.8972
+ },
+ "bne_lts_k544": {
+  "height": 0.449,
+  "zmin": -0.449,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "544",
+  "w_m": 0.6,
+  "h_m": 0.8972
+ },
+ "bne_lts_k545": {
+  "height": 0.449,
+  "zmin": -0.449,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "545",
+  "w_m": 0.6,
+  "h_m": 0.8972
+ },
+ "bne_lts_k548": {
+  "height": 0.449,
+  "zmin": -0.449,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "548",
+  "w_m": 0.6,
+  "h_m": 0.8972
+ },
+ "bne_lts_k552": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "552",
+  "w_m": 0.9,
+  "h_m": 0.6
+ },
+ "bne_lts_k553": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "553",
+  "w_m": 0.9,
+  "h_m": 0.6
+ },
+ "bne_lts_k611": {
+  "height": 0.3,
+  "zmin": -0.3,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "611",
+  "w_m": 0.6,
+  "h_m": 0.6
+ },
+ "bne_lts_k501": {
+  "height": 0.673,
+  "zmin": -0.673,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "501",
+  "w_m": 0.9,
+  "h_m": 1.3458
+ },
+ "bne_lts_k502": {
+  "height": 0.673,
+  "zmin": -0.673,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "502",
+  "w_m": 0.9,
+  "h_m": 1.3458
+ },
+ "bne_lts_k555": {
+  "height": 0.673,
+  "zmin": -0.673,
+  "width": 0.9,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "555",
+  "w_m": 0.9,
+  "h_m": 1.3458
+ },
+ "bne_lts_k146": {
+  "height": 0.111,
+  "zmin": -0.111,
+  "width": 1.0,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "146",
+  "w_m": 1.0,
+  "h_m": 0.2219
+ },
+ "bne_lts_k147": {
+  "height": 0.111,
+  "zmin": -0.111,
+  "width": 1.0,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "147",
+  "w_m": 1.0,
+  "h_m": 0.2219
+ },
+ "bne_lts_k541z30": {
+  "height": 0.455,
+  "zmin": -0.455,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "542",
+  "w_m": 0.6,
+  "h_m": 0.91
+ },
+ "bne_lts_k545z30": {
+  "height": 0.455,
+  "zmin": -0.455,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sign",
+  "code": "545",
+  "w_m": 0.6,
+  "h_m": 0.91
+ },
+ "bne_lts_k816": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "816",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_k846": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "846",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_k848": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "848",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_k853": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "853",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_k840": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "840",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_k840a": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "840a",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kd50": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "801",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kd100": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "801",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kd200": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "801",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_klr": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "813",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kbus": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "sub",
+  "code": "8xx",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kjudu_raudona": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "judu",
+  "code": "8xx",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kjudu_geltona": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "judu",
+  "code": "8xx",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kjudu_zalia": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "judu",
+  "code": "8xx",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kjudu_melyna": {
+  "height": 0.15,
+  "zmin": -0.15,
+  "width": 0.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "judu",
+  "code": "8xx",
+  "w_m": 0.6,
+  "h_m": 0.3
+ },
+ "bne_lts_kgreen_arrow": {
+  "height": 0.175,
+  "zmin": -0.175,
+  "width": 0.35,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "signal_plate",
+  "code": "8xx",
+  "w_m": 0.35,
+  "h_m": 0.35
+ },
+ "bne_lts_kb_a1": {
+  "height": 0.2,
+  "zmin": -0.2,
+  "width": 1.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "board",
+  "code": "6xx",
+  "w_m": 1.6,
+  "h_m": 0.4
+ },
+ "bne_lts_kb_apylanka": {
+  "height": 0.2,
+  "zmin": -0.2,
+  "width": 1.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "board",
+  "code": "6xx",
+  "w_m": 1.6,
+  "h_m": 0.4
+ },
+ "bne_lts_kb_portal_a1": {
+  "height": 0.45,
+  "zmin": -0.45,
+  "width": 3.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "board",
+  "code": "6xx",
+  "w_m": 3.6,
+  "h_m": 0.9
+ },
+ "bne_lts_kb_portal_vakarinis": {
+  "height": 0.45,
+  "zmin": -0.45,
+  "width": 3.6,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "board",
+  "code": "6xx",
+  "w_m": 3.6,
+  "h_m": 0.9
+ },
+ "bne_lts_kp0": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kp1": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kp2": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kp3": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kp4": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kp5": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kp6": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kp7": {
+  "height": 0.117,
+  "zmin": -0.117,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2333
+ },
+ "bne_lts_kpe0": {
+  "height": 0.109,
+  "zmin": -0.109,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2188
+ },
+ "bne_lts_kpe1": {
+  "height": 0.109,
+  "zmin": -0.109,
+  "width": 0.7,
+  "collision": false,
+  "tris": [
+   76,
+   4
+  ],
+  "shape": "rect",
+  "role": "plaque",
+  "code": "616",
+  "w_m": 0.7,
+  "h_m": 0.2188
+ },
+ "bne_lts_kw_pilis_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_pilis_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_katedra_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_katedra_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_uzupis_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_uzupis_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_ausros_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_ausros_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_rotuse_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_rotuse_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_valdovu_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_valdovu_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_bernardinu_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_bernardinu_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_onos_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_onos_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_kryziai_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_kryziai_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_mo_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_mo_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_centras_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_centras_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_senamiestis_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_senamiestis_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_stotis_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_stotis_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_krantine_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_krantine_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_gedimino_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_gedimino_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_oro_uostas_r": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_kw_oro_uostas_l": {
+  "height": 0.108,
+  "zmin": -0.108,
+  "width": 1.145,
+  "collision": false,
+  "tris": [
+   20,
+   10
+  ],
+  "shape": "blade",
+  "role": "blade",
+  "code": "fingerpost",
+  "w_m": 1.0,
+  "h_m": 0.2167
+ },
+ "bne_lts_post_galv": {
+  "height": 3.04,
+  "zmin": -0.4,
+  "width": 0.068,
+  "collision": true,
+  "tris": [
+   128,
+   31
+  ],
+  "shape": null,
+  "role": "aux",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_post_black": {
+  "height": 3.04,
+  "zmin": -0.4,
+  "width": 0.068,
+  "collision": true,
+  "tris": [
+   128,
+   31
+  ],
+  "shape": null,
+  "role": "aux",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_frame_100": {
+  "height": 3.2,
+  "zmin": -0.4,
+  "width": 0.91,
+  "collision": true,
+  "tris": [
+   112,
+   32
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_frame_160": {
+  "height": 3.2,
+  "zmin": -0.4,
+  "width": 1.51,
+  "collision": true,
+  "tris": [
+   112,
+   32
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_cantilever": {
+  "height": 6.4,
+  "zmin": -0.4,
+  "width": 5.1,
+  "collision": true,
+  "tris": [
+   88,
+   32
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_post_oldtown": {
+  "height": 3.215,
+  "zmin": -0.4,
+  "width": 0.156,
+  "collision": true,
+  "tris": [
+   352,
+   72
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_clamp": {
+  "height": 0.28,
+  "zmin": -0.28,
+  "width": 0.382,
+  "collision": false,
+  "tris": [
+   268,
+   140
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_clamp_s": {
+  "height": 0.28,
+  "zmin": -0.28,
+  "width": 0.212,
+  "collision": false,
+  "tris": [
+   268,
+   140
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_post_tall_galv": {
+  "height": 4.445,
+  "zmin": -0.4,
+  "width": 0.084,
+  "collision": true,
+  "tris": [
+   128,
+   31
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_post_tall_black": {
+  "height": 4.445,
+  "zmin": -0.4,
+  "width": 0.084,
+  "collision": true,
+  "tris": [
+   128,
+   31
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_cantilever_heavy": {
+  "height": 7.42,
+  "zmin": -0.4,
+  "width": 7.82,
+  "collision": true,
+  "tris": [
+   260,
+   68
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ },
+ "bne_lts_gantry_portal": {
+  "height": 7.213,
+  "zmin": -0.3,
+  "width": 11.9,
+  "collision": true,
+  "tris": [
+   792,
+   120
+  ],
+  "shape": null,
+  "role": "mount",
+  "code": null,
+  "w_m": null,
+  "h_m": null
+ }
+}

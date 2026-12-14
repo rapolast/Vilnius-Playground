@@ -1,0 +1,5876 @@
+{
+ "size": 4096,
+ "cells": {
+  "k101": {
+   "code": "101",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--railroad-crossing-with-barriers--g1"
+   ],
+   "source": "101__LT_road_sign_101.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_101.svg"
+   },
+   "rect_px": [
+    40,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    40,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.9246826171875,
+    0.0877685546875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k102": {
+   "code": "102",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--railroad-crossing-without-barriers--g1",
+    "warning--railroad-crossing-without-barriers--g3"
+   ],
+   "source": "102__LT_road_sign_102.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_102.svg"
+   },
+   "rect_px": [
+    376,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    376,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.0919189453125,
+    0.9246826171875,
+    0.1697998046875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k106": {
+   "code": "106",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--roadworks--g1",
+    "warning--roadworks--g2",
+    "warning--roadworks--g3"
+   ],
+   "source": "106__LT_road_sign_106.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_106.svg"
+   },
+   "rect_px": [
+    712,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    712,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.1739501953125,
+    0.9246826171875,
+    0.2518310546875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k110": {
+   "code": "110",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--junction-with-a-side-road-perpendicular-right--g1"
+   ],
+   "source": "110__LT_road_sign_110.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_110.svg"
+   },
+   "rect_px": [
+    1048,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    1048,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.2559814453125,
+    0.9246826171875,
+    0.3338623046875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k111": {
+   "code": "111",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--roundabout--g1"
+   ],
+   "source": "111__LT_road_sign_111.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_111.svg"
+   },
+   "rect_px": [
+    1384,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    1384,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.3380126953125,
+    0.9246826171875,
+    0.4158935546875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k112": {
+   "code": "112",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--traffic-signals--g1",
+    "warning--traffic-signals--g3"
+   ],
+   "source": "112__LT_road_sign_112.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_112.svg"
+   },
+   "rect_px": [
+    1720,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    1720,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.9246826171875,
+    0.4979248046875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k113": {
+   "code": "113",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--curve-right--g1"
+   ],
+   "source": "113__LT_road_sign_113.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_113.svg"
+   },
+   "rect_px": [
+    2056,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    2056,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.5020751953125,
+    0.9246826171875,
+    0.5799560546875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k114": {
+   "code": "114",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--curve-left--g1"
+   ],
+   "source": "114__LT_road_sign_114.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_114.svg"
+   },
+   "rect_px": [
+    2392,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    2392,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.5841064453125,
+    0.9246826171875,
+    0.6619873046875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k119": {
+   "code": "119",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--slippery-road-surface--g1",
+    "warning--icy-road--g1"
+   ],
+   "source": "119__LT_road_sign_119.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_119.svg"
+   },
+   "rect_px": [
+    2728,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    2728,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.6661376953125,
+    0.9246826171875,
+    0.7440185546875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k120": {
+   "code": "120",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--uneven-road--g1",
+    "warning--uneven-roads-ahead--g1"
+   ],
+   "source": "120__LT_road_sign_120.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_120.svg"
+   },
+   "rect_px": [
+    3064,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    3064,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.7481689453125,
+    0.9246826171875,
+    0.8260498046875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k123": {
+   "code": "123",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--road-narrows--g1"
+   ],
+   "source": "123__LT_road_sign_123.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_123.svg"
+   },
+   "rect_px": [
+    3400,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    3400,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.8302001953125,
+    0.9246826171875,
+    0.9080810546875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k124": {
+   "code": "124",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--road-narrows-right--g1"
+   ],
+   "source": "124__LT_road_sign_124.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_124.svg"
+   },
+   "rect_px": [
+    3736,
+    27,
+    320,
+    282
+   ],
+   "cell_px": [
+    3736,
+    8,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.9246826171875,
+    0.9901123046875,
+    0.9932861328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k125": {
+   "code": "125",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--road-narrows-left--g1"
+   ],
+   "source": "125__LT_road_sign_125.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_125.svg"
+   },
+   "rect_px": [
+    40,
+    363,
+    320,
+    282
+   ],
+   "cell_px": [
+    40,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.8426513671875,
+    0.0877685546875,
+    0.9112548828125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k126": {
+   "code": "126",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--two-way-traffic--g1"
+   ],
+   "source": "126__LT_road_sign_126.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_126.svg"
+   },
+   "rect_px": [
+    376,
+    363,
+    320,
+    282
+   ],
+   "cell_px": [
+    376,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.0919189453125,
+    0.8426513671875,
+    0.1697998046875,
+    0.9112548828125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k127": {
+   "code": "127",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--pedestrians-crossing--g1",
+    "warning--pedestrians-crossing--g4"
+   ],
+   "source": "127__LT_road_sign_127.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_127.svg"
+   },
+   "rect_px": [
+    712,
+    363,
+    320,
+    282
+   ],
+   "cell_px": [
+    712,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.1739501953125,
+    0.8426513671875,
+    0.2518310546875,
+    0.9112548828125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k129": {
+   "code": "129",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--bicycles-crossing--g1",
+    "warning--bicycles-crossing--g4"
+   ],
+   "source": "129__LT_road_sign_129.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_129.svg"
+   },
+   "rect_px": [
+    1048,
+    363,
+    320,
+    282
+   ],
+   "cell_px": [
+    1048,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.2559814453125,
+    0.8426513671875,
+    0.3338623046875,
+    0.9112548828125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k131": {
+   "code": "131",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--wild-animals--g1"
+   ],
+   "source": "131__LT_road_sign_131.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_131.svg"
+   },
+   "rect_px": [
+    1384,
+    363,
+    320,
+    282
+   ],
+   "cell_px": [
+    1384,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.3380126953125,
+    0.8426513671875,
+    0.4158935546875,
+    0.9112548828125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k137": {
+   "code": "137",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--other-danger--g1"
+   ],
+   "source": "137__LT_road_sign_137.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_137.svg"
+   },
+   "rect_px": [
+    1720,
+    363,
+    320,
+    282
+   ],
+   "cell_px": [
+    1720,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.8426513671875,
+    0.4979248046875,
+    0.9112548828125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k151": {
+   "code": "151",
+   "shape": "tri",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "warning--road-bump--g1",
+    "warning--road-bump--g2"
+   ],
+   "source": "151__LT_road_sign_151.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Nikolaev ec06ffa5",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_151.svg"
+   },
+   "rect_px": [
+    2056,
+    363,
+    320,
+    282
+   ],
+   "cell_px": [
+    2056,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.5020751953125,
+    0.8426513671875,
+    0.5799560546875,
+    0.9112548828125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k105a": {
+   "code": "105a",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.7,
+   "h_m": 1.0467,
+   "mly": [
+    "warning--children--g1",
+    "warning--children--g2"
+   ],
+   "source": "105a__LT_road_sign_105a.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_105a.svg"
+   },
+   "rect_px": [
+    2445,
+    344,
+    214,
+    320
+   ],
+   "cell_px": [
+    2392,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.5970458984375,
+    0.8380126953125,
+    0.6490478515625,
+    0.9158935546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k127f": {
+   "code": "127f",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 1.0,
+   "h_m": 1.0,
+   "mly": [
+    "warning--pedestrians-crossing--g5"
+   ],
+   "source": "127__LT_road_sign_127.svg",
+   "generated": "fluoro",
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_127.svg"
+   },
+   "rect_px": [
+    2728,
+    344,
+    320,
+    320
+   ],
+   "cell_px": [
+    2728,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.6661376953125,
+    0.8380126953125,
+    0.7440185546875,
+    0.9158935546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k129f": {
+   "code": "129f",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 1.0,
+   "h_m": 1.0,
+   "mly": [],
+   "source": "129__LT_road_sign_129.svg",
+   "generated": "fluoro",
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_129.svg"
+   },
+   "rect_px": [
+    3064,
+    344,
+    320,
+    320
+   ],
+   "cell_px": [
+    3064,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.7481689453125,
+    0.8380126953125,
+    0.8260498046875,
+    0.9158935546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k113f": {
+   "code": "113f",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 1.0,
+   "h_m": 1.0,
+   "mly": [],
+   "source": "113__LT_road_sign_113.svg",
+   "generated": "fluoro",
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_113.svg"
+   },
+   "rect_px": [
+    3400,
+    344,
+    320,
+    320
+   ],
+   "cell_px": [
+    3400,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.8302001953125,
+    0.8380126953125,
+    0.9080810546875,
+    0.9158935546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k201": {
+   "code": "201",
+   "shape": "diamond",
+   "role": "sign",
+   "w_m": 0.7,
+   "h_m": 0.7,
+   "mly": [
+    "regulatory--priority-road--g1",
+    "regulatory--priority-road--g4"
+   ],
+   "source": "201__LT_road_sign_201.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_201.svg"
+   },
+   "rect_px": [
+    3736,
+    344,
+    320,
+    320
+   ],
+   "cell_px": [
+    3736,
+    344,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.8380126953125,
+    0.9901123046875,
+    0.9158935546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k202": {
+   "code": "202",
+   "shape": "diamond",
+   "role": "sign",
+   "w_m": 0.7,
+   "h_m": 0.7,
+   "mly": [
+    "regulatory--end-of-priority-road--g1"
+   ],
+   "source": "202__LT_road_sign_202.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_202.svg"
+   },
+   "rect_px": [
+    40,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    40,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.7559814453125,
+    0.0877685546875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k203": {
+   "code": "203",
+   "shape": "tri_inv",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.7931,
+   "mly": [
+    "regulatory--yield--g1"
+   ],
+   "source": "203__LT_road_sign_203.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_203.svg"
+   },
+   "rect_px": [
+    376,
+    699,
+    320,
+    282
+   ],
+   "cell_px": [
+    376,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.0919189453125,
+    0.7606201171875,
+    0.1697998046875,
+    0.8292236328125
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k204": {
+   "code": "204",
+   "shape": "oct",
+   "role": "sign",
+   "w_m": 0.7,
+   "h_m": 0.7,
+   "mly": [
+    "regulatory--stop--g1"
+   ],
+   "source": "204__LT_road_sign_204.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_204.svg"
+   },
+   "rect_px": [
+    712,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    712,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.1739501953125,
+    0.7559814453125,
+    0.2518310546875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k205": {
+   "code": "205",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--give-way-to-oncoming-traffic--g1",
+    "regulatory--give-way-to-oncoming-traffic--g2"
+   ],
+   "source": "205__LT_road_sign_205.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_205.svg"
+   },
+   "rect_px": [
+    1048,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    1048,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.2559814453125,
+    0.7559814453125,
+    0.3338623046875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k206": {
+   "code": "206",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--priority-over-oncoming-vehicles--g1",
+    "regulatory--priority-over-oncoming-vehicles--g2"
+   ],
+   "source": "206__LT_road_sign_206.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_206.svg"
+   },
+   "rect_px": [
+    1384,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    1384,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.3380126953125,
+    0.7559814453125,
+    0.4158935546875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k301": {
+   "code": "301",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-entry--g1"
+   ],
+   "source": "301__LT_road_sign_301.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_301.svg"
+   },
+   "rect_px": [
+    1720,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    1720,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.7559814453125,
+    0.4979248046875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k302": {
+   "code": "302",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--road-closed-to-vehicles--g1",
+    "regulatory--road-closed--g1"
+   ],
+   "source": "302__LT_road_sign_302.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_302.svg"
+   },
+   "rect_px": [
+    2056,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    2056,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.5020751953125,
+    0.7559814453125,
+    0.5799560546875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k303": {
+   "code": "303",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-motor-vehicles-except-motorcycles--g1",
+    "regulatory--no-motor-vehicles--g4"
+   ],
+   "source": "303__LT_road_sign_303.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_303.svg"
+   },
+   "rect_px": [
+    2392,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    2392,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.5841064453125,
+    0.7559814453125,
+    0.6619873046875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k304": {
+   "code": "304",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-heavy-goods-vehicles--g1",
+    "regulatory--no-heavy-goods-vehicles--g2"
+   ],
+   "source": "304__LT_road_sign_304.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_304.svg"
+   },
+   "rect_px": [
+    2728,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    2728,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.6661376953125,
+    0.7559814453125,
+    0.7440185546875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k309": {
+   "code": "309",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-bicycles--g1"
+   ],
+   "source": "309__LT_road_sign_309.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_309.svg"
+   },
+   "rect_px": [
+    3064,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    3064,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.7481689453125,
+    0.7559814453125,
+    0.8260498046875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k310": {
+   "code": "310",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-pedestrians--g1"
+   ],
+   "source": "310__LT_road_sign_310.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_310.svg"
+   },
+   "rect_px": [
+    3400,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    3400,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.8302001953125,
+    0.7559814453125,
+    0.9080810546875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k314": {
+   "code": "314",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--weight-limit--g1"
+   ],
+   "source": "314__LT_road_sign_314.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_314.svg"
+   },
+   "rect_px": [
+    3736,
+    680,
+    320,
+    320
+   ],
+   "cell_px": [
+    3736,
+    680,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.7559814453125,
+    0.9901123046875,
+    0.8338623046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k316": {
+   "code": "316",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--height-limit--g1"
+   ],
+   "source": "316__LT_road_sign_316.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_316.svg"
+   },
+   "rect_px": [
+    40,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    40,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.6739501953125,
+    0.0877685546875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k322": {
+   "code": "322",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-right-turn--g1"
+   ],
+   "source": "322__LT_road_sign_322.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_322.svg"
+   },
+   "rect_px": [
+    376,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    376,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.0919189453125,
+    0.6739501953125,
+    0.1697998046875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k323": {
+   "code": "323",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-left-turn--g1"
+   ],
+   "source": "323__LT_road_sign_323.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_323.svg"
+   },
+   "rect_px": [
+    712,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    712,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.1739501953125,
+    0.6739501953125,
+    0.2518310546875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k324": {
+   "code": "324",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-u-turn--g1"
+   ],
+   "source": "324__LT_road_sign_324.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_324.svg"
+   },
+   "rect_px": [
+    1048,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    1048,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.2559814453125,
+    0.6739501953125,
+    0.3338623046875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k325": {
+   "code": "325",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-overtaking--g1",
+    "regulatory--no-overtaking--g2"
+   ],
+   "source": "325__LT_road_sign_325.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_325.svg"
+   },
+   "rect_px": [
+    1384,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    1384,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.3380126953125,
+    0.6739501953125,
+    0.4158935546875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k332": {
+   "code": "332",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-stopping--g1",
+    "regulatory--no-stopping--g2"
+   ],
+   "source": "332__LT_road_sign_332.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_332.svg"
+   },
+   "rect_px": [
+    1720,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    1720,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.6739501953125,
+    0.4979248046875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k333": {
+   "code": "333",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--no-parking--g1",
+    "regulatory--no-parking--g2"
+   ],
+   "source": "333__LT_road_sign_333.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_333.svg"
+   },
+   "rect_px": [
+    2056,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    2056,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.5020751953125,
+    0.6739501953125,
+    0.5799560546875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k336": {
+   "code": "336",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--end-of-prohibition--g1"
+   ],
+   "source": "336__LT_road_sign_336.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_336.svg"
+   },
+   "rect_px": [
+    2392,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    2392,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.5841064453125,
+    0.6739501953125,
+    0.6619873046875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k330": {
+   "code": "330",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--end-of-maximum-speed-limit--g1"
+   ],
+   "source": "330-50__LT_road_sign_330-50.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_330-50.svg"
+   },
+   "rect_px": [
+    2728,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    2728,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.6661376953125,
+    0.6739501953125,
+    0.7440185546875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k329_10": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-10--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    3064,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    3064,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.7481689453125,
+    0.6739501953125,
+    0.8260498046875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     3161.0,
+     1119.3333333333333,
+     3287.0,
+     1232.6666666666667
+    ]
+   ]
+  },
+  "k329_20": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-20--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    3400,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    3400,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.8302001953125,
+    0.6739501953125,
+    0.9080810546875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     3495.0,
+     1119.3333333333333,
+     3624.6666666666665,
+     1232.6666666666667
+    ]
+   ]
+  },
+  "k329_30": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-30--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    3736,
+    1016,
+    320,
+    320
+   ],
+   "cell_px": [
+    3736,
+    1016,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.6739501953125,
+    0.9901123046875,
+    0.7518310546875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     3830.3333333333335,
+     1119.3333333333333,
+     3961.3333333333335,
+     1232.6666666666667
+    ]
+   ]
+  },
+  "k329_40": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-40--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    40,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    40,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.5919189453125,
+    0.0877685546875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     134.0,
+     1455.3333333333333,
+     266.0,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_50": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-50--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    376,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    376,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.0919189453125,
+    0.5919189453125,
+    0.1697998046875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     471.0,
+     1455.3333333333333,
+     601.0,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_60": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-60--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    712,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    712,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.1739501953125,
+    0.5919189453125,
+    0.2518310546875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     807.3333333333334,
+     1455.3333333333333,
+     936.6666666666666,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_70": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-70--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    1048,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    1048,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.2559814453125,
+    0.5919189453125,
+    0.3338623046875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     1143.6666666666667,
+     1455.3333333333333,
+     1272.3333333333333,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_80": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-80--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    1384,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    1384,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.3380126953125,
+    0.5919189453125,
+    0.4158935546875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     1479.0,
+     1455.3333333333333,
+     1609.0,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_90": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-90--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    1720,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    1720,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.5919189453125,
+    0.4979248046875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     1815.0,
+     1455.3333333333333,
+     1944.6666666666667,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_100": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-100--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    2056,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    2056,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.5020751953125,
+    0.5919189453125,
+    0.5799560546875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     2138.3333333333335,
+     1455.3333333333333,
+     2293.6666666666665,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_110": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-110--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    2392,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    2392,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.5841064453125,
+    0.5919189453125,
+    0.6619873046875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     2477.0,
+     1455.3333333333333,
+     2626.6666666666665,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k329_130": {
+   "code": "329",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--maximum-speed-limit-130--g1"
+   ],
+   "source": null,
+   "generated": "speed",
+   "rect_px": [
+    2728,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    2728,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.6661376953125,
+    0.5919189453125,
+    0.7440185546875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     2810.3333333333335,
+     1455.3333333333333,
+     2965.6666666666665,
+     1568.6666666666667
+    ]
+   ]
+  },
+  "k401": {
+   "code": "401",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--go-straight--g1"
+   ],
+   "source": "401__LT_road_sign_401.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_401.svg"
+   },
+   "rect_px": [
+    3064,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    3064,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.7481689453125,
+    0.5919189453125,
+    0.8260498046875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k402": {
+   "code": "402",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--turn-right-ahead--g1",
+    "regulatory--turn-right--g1"
+   ],
+   "source": "402__LT_road_sign_402.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_402.svg"
+   },
+   "rect_px": [
+    3400,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    3400,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.8302001953125,
+    0.5919189453125,
+    0.9080810546875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k403": {
+   "code": "403",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--turn-left-ahead--g1",
+    "regulatory--turn-left--g1"
+   ],
+   "source": "403__LT_road_sign_403.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_403.svg"
+   },
+   "rect_px": [
+    3736,
+    1352,
+    320,
+    320
+   ],
+   "cell_px": [
+    3736,
+    1352,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.5919189453125,
+    0.9901123046875,
+    0.6697998046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k404": {
+   "code": "404",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--go-straight-or-turn-right--g1"
+   ],
+   "source": "404__LT_road_sign_404.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_404.svg"
+   },
+   "rect_px": [
+    40,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    40,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.5098876953125,
+    0.0877685546875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k405": {
+   "code": "405",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--go-straight-or-turn-left--g1"
+   ],
+   "source": "405__LT_road_sign_405.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_405.svg"
+   },
+   "rect_px": [
+    376,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    376,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.0919189453125,
+    0.5098876953125,
+    0.1697998046875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k406": {
+   "code": "406",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--turn-left-or-right--g1"
+   ],
+   "source": "406__LT_road_sign_406.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_406.svg"
+   },
+   "rect_px": [
+    712,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    712,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.1739501953125,
+    0.5098876953125,
+    0.2518310546875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k407": {
+   "code": "407",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--keep-right--g1",
+    "regulatory--keep-right--g4"
+   ],
+   "source": "407__LT_road_sign_407.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_407.svg"
+   },
+   "rect_px": [
+    1048,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    1048,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.2559814453125,
+    0.5098876953125,
+    0.3338623046875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k408": {
+   "code": "408",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--keep-left--g1"
+   ],
+   "source": "408__LT_road_sign_408.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_408.svg"
+   },
+   "rect_px": [
+    1384,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    1384,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.3380126953125,
+    0.5098876953125,
+    0.4158935546875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k409": {
+   "code": "409",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--pass-on-either-side--g1",
+    "regulatory--pass-on-either-side--g2"
+   ],
+   "source": "409__LT_road_sign_409.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_409.svg"
+   },
+   "rect_px": [
+    1720,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    1720,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.5098876953125,
+    0.4979248046875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k410a": {
+   "code": "410a",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--roundabout--g1"
+   ],
+   "source": "410a__LT_road_sign_410a.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_410a.svg"
+   },
+   "rect_px": [
+    2056,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    2056,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.5020751953125,
+    0.5098876953125,
+    0.5799560546875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k411": {
+   "code": "411",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--bicycles-only--g1"
+   ],
+   "source": "411__LT_road_sign_411.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_411.svg"
+   },
+   "rect_px": [
+    2392,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    2392,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.5841064453125,
+    0.5098876953125,
+    0.6619873046875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k412": {
+   "code": "412",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--pedestrians-only--g1"
+   ],
+   "source": "412__LT_road_sign_412.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_412.svg"
+   },
+   "rect_px": [
+    2728,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    2728,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.6661376953125,
+    0.5098876953125,
+    0.7440185546875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k413": {
+   "code": "413",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--shared-path-pedestrians-and-bicycles--g1"
+   ],
+   "source": "413__LT_road_sign_413.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_413.svg"
+   },
+   "rect_px": [
+    3064,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    3064,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.7481689453125,
+    0.5098876953125,
+    0.8260498046875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k413a": {
+   "code": "413a",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--dual-path-bicycles-and-pedestrians--g1"
+   ],
+   "source": "413a__LT_road_sign_413a.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_413a.svg"
+   },
+   "rect_px": [
+    3400,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    3400,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.8302001953125,
+    0.5098876953125,
+    0.9080810546875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k413b": {
+   "code": "413b",
+   "shape": "circle",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--dual-path-pedestrians-and-bicycles--g1"
+   ],
+   "source": "413b__LT_road_sign_413b.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_413b.svg"
+   },
+   "rect_px": [
+    3736,
+    1688,
+    320,
+    320
+   ],
+   "cell_px": [
+    3736,
+    1688,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.5098876953125,
+    0.9901123046875,
+    0.5877685546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k503": {
+   "code": "503",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--one-way-straight--g1"
+   ],
+   "source": "503__LT_road_sign_503.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_503.svg"
+   },
+   "rect_px": [
+    40,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    40,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.4278564453125,
+    0.0877685546875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k505": {
+   "code": "505",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.3009,
+   "mly": [
+    "regulatory--one-way-right--g1",
+    "regulatory--one-way-right--g2"
+   ],
+   "source": "505__LT_road_sign_505.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_505.svg"
+   },
+   "rect_px": [
+    40,
+    3058,
+    320,
+    107
+   ],
+   "cell_px": [
+    40,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.0098876953125,
+    0.2274169921875,
+    0.0877685546875,
+    0.2532958984375
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k506": {
+   "code": "506",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.3009,
+   "mly": [
+    "regulatory--one-way-left--g1",
+    "regulatory--one-way-left--g2"
+   ],
+   "source": "506__LT_road_sign_506.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_506.svg"
+   },
+   "rect_px": [
+    376,
+    3058,
+    320,
+    107
+   ],
+   "cell_px": [
+    376,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.0919189453125,
+    0.2274169921875,
+    0.1697998046875,
+    0.2532958984375
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k507": {
+   "code": "507",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 1.0,
+   "h_m": 0.5016,
+   "mly": [],
+   "source": "507__LT_road_sign_507.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_507.svg"
+   },
+   "rect_px": [
+    712,
+    3032,
+    319,
+    160
+   ],
+   "cell_px": [
+    712,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.1739501953125,
+    0.2208251953125,
+    0.2515869140625,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k508": {
+   "code": "508",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.9,
+   "mly": [
+    "regulatory--go-straight--g3"
+   ],
+   "source": "508__LT_road_sign_508.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_508.svg"
+   },
+   "rect_px": [
+    376,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    376,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.0919189453125,
+    0.4278564453125,
+    0.1697998046875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k511": {
+   "code": "511",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "information--go-straight-or-right--g1"
+   ],
+   "source": "511__LT_road_sign_511.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_511.svg"
+   },
+   "rect_px": [
+    712,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    712,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.1739501953125,
+    0.4278564453125,
+    0.2518310546875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k512": {
+   "code": "512",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "information--go-straight-or-left--g1"
+   ],
+   "source": "512__LT_road_sign_512.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_512.svg"
+   },
+   "rect_px": [
+    1048,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    1048,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.2559814453125,
+    0.4278564453125,
+    0.3338623046875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k515": {
+   "code": "515",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.3994,
+   "mly": [
+    "information--traffic-merges-left--g1"
+   ],
+   "source": "515__LT_road_sign_515.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_515.svg"
+   },
+   "rect_px": [
+    1384,
+    2077,
+    320,
+    213
+   ],
+   "cell_px": [
+    1384,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.3380126953125,
+    0.4410400390625,
+    0.4158935546875,
+    0.4927978515625
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k516": {
+   "code": "516",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "information--traffic-merges-right--g1"
+   ],
+   "source": "516__LT_road_sign_516.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_516.svg"
+   },
+   "rect_px": [
+    1720,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    1720,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.4278564453125,
+    0.4979248046875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k527": {
+   "code": "527",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "regulatory--u-turn--g1"
+   ],
+   "source": "527__LT_road_sign_527.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_527.svg"
+   },
+   "rect_px": [
+    2056,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    2056,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.5020751953125,
+    0.4278564453125,
+    0.5799560546875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k528": {
+   "code": "528",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "information--parking--g1",
+    "information--parking--g5",
+    "information--parking--g2"
+   ],
+   "source": "528__LT_road_sign_528.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_528.svg"
+   },
+   "rect_px": [
+    2392,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    2392,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.5841064453125,
+    0.4278564453125,
+    0.6619873046875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k529": {
+   "code": "529",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.8972,
+   "mly": [],
+   "source": "529__LT_road_sign_529.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_529.svg"
+   },
+   "rect_px": [
+    2781,
+    2024,
+    214,
+    320
+   ],
+   "cell_px": [
+    2728,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.6790771484375,
+    0.4278564453125,
+    0.7310791015625,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k533": {
+   "code": "533",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [],
+   "source": "533__LT_road_sign_533.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_533.svg"
+   },
+   "rect_px": [
+    3064,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    3064,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.7481689453125,
+    0.4278564453125,
+    0.8260498046875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k533a": {
+   "code": "533a",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.7,
+   "h_m": 0.7,
+   "mly": [
+    "information--pedestrians-crossing--g1",
+    "information--pedestrians-crossing--g2"
+   ],
+   "source": "533a__LT_road_sign_533a.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_533a.svg"
+   },
+   "rect_px": [
+    3400,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    3400,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.8302001953125,
+    0.4278564453125,
+    0.9080810546875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k534": {
+   "code": "534",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [],
+   "source": "534__LT_road_sign_534.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_534.svg"
+   },
+   "rect_px": [
+    3736,
+    2024,
+    320,
+    320
+   ],
+   "cell_px": [
+    3736,
+    2024,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.4278564453125,
+    0.9901123046875,
+    0.5057373046875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k534a": {
+   "code": "534a",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.7,
+   "h_m": 0.7,
+   "mly": [],
+   "source": "534a__LT_road_sign_534a.svg",
+   "generated": null,
+   "licence": {
+    "licence": "Public domain",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_534a.svg"
+   },
+   "rect_px": [
+    40,
+    2360,
+    320,
+    320
+   ],
+   "cell_px": [
+    40,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.0098876953125,
+    0.3458251953125,
+    0.0877685546875,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k542": {
+   "code": "542",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.8972,
+   "mly": [],
+   "source": "542__LT_road_sign_542.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_542.svg"
+   },
+   "rect_px": [
+    429,
+    2360,
+    214,
+    320
+   ],
+   "cell_px": [
+    376,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.1048583984375,
+    0.3458251953125,
+    0.1568603515625,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k544": {
+   "code": "544",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.8972,
+   "mly": [
+    "regulatory--end-of-parking-zone--g1"
+   ],
+   "source": "544__LT_road_sign_544.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_544.svg"
+   },
+   "rect_px": [
+    765,
+    2360,
+    214,
+    320
+   ],
+   "cell_px": [
+    712,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.1868896484375,
+    0.3458251953125,
+    0.2388916015625,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k545": {
+   "code": "545",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.8972,
+   "mly": [
+    "regulatory--end-of-speed-limit-zone--g1",
+    "regulatory--end-of-speed-limit-zone--g2"
+   ],
+   "source": "545__LT_road_sign_545.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_545.svg"
+   },
+   "rect_px": [
+    1101,
+    2360,
+    214,
+    320
+   ],
+   "cell_px": [
+    1048,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.2689208984375,
+    0.3458251953125,
+    0.3209228515625,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k548": {
+   "code": "548",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.8972,
+   "mly": [
+    "information--bus-stop--g1"
+   ],
+   "source": "548__LT_road_sign_548.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_548.svg"
+   },
+   "rect_px": [
+    1437,
+    2360,
+    214,
+    320
+   ],
+   "cell_px": [
+    1384,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.3509521484375,
+    0.3458251953125,
+    0.4029541015625,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k552": {
+   "code": "552",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.6,
+   "mly": [
+    "information--living-street--g1"
+   ],
+   "source": "552__LT_road_sign_552.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_552.svg"
+   },
+   "rect_px": [
+    1088,
+    3032,
+    240,
+    160
+   ],
+   "cell_px": [
+    1048,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.2657470703125,
+    0.2208251953125,
+    0.3240966796875,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k553": {
+   "code": "553",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 0.6,
+   "mly": [
+    "information--end-of-living-street--g1"
+   ],
+   "source": "553__LT_road_sign_553.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_553.svg"
+   },
+   "rect_px": [
+    1424,
+    3032,
+    240,
+    160
+   ],
+   "cell_px": [
+    1384,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.3477783203125,
+    0.2208251953125,
+    0.4061279296875,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k611": {
+   "code": "611",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.6,
+   "mly": [
+    "information--dead-end--g1",
+    "information--dead-end-except-bicycles--g1"
+   ],
+   "source": "611__LT_road_sign_611.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_611.svg"
+   },
+   "rect_px": [
+    1720,
+    2360,
+    320,
+    320
+   ],
+   "cell_px": [
+    1720,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.4200439453125,
+    0.3458251953125,
+    0.4979248046875,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k501": {
+   "code": "501",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 1.3458,
+   "mly": [
+    "information--motorway--g1"
+   ],
+   "source": "501__LT_road_sign_501.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_501.svg"
+   },
+   "rect_px": [
+    2109,
+    2360,
+    214,
+    320
+   ],
+   "cell_px": [
+    2056,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.5150146484375,
+    0.3458251953125,
+    0.5670166015625,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k502": {
+   "code": "502",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 1.3458,
+   "mly": [
+    "information--end-of-motorway--g1"
+   ],
+   "source": "502__LT_road_sign_502.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_502.svg"
+   },
+   "rect_px": [
+    2445,
+    2360,
+    214,
+    320
+   ],
+   "cell_px": [
+    2392,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.5970458984375,
+    0.3458251953125,
+    0.6490478515625,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k555": {
+   "code": "555",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.9,
+   "h_m": 1.3458,
+   "mly": [
+    "information--limited-access-road--g1"
+   ],
+   "source": "555__LT_road_sign_555.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_555.svg"
+   },
+   "rect_px": [
+    2781,
+    2360,
+    214,
+    320
+   ],
+   "cell_px": [
+    2728,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.6790771484375,
+    0.3458251953125,
+    0.7310791015625,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "k146": {
+   "code": "146",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 1.0,
+   "h_m": 0.2219,
+   "mly": [
+    "complementary--chevron-right--g5",
+    "complementary--chevron-right--g1"
+   ],
+   "source": "146__LT_road_sign_146.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_146.svg"
+   },
+   "rect_px": [
+    1720,
+    3076,
+    320,
+    71
+   ],
+   "cell_px": [
+    1720,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.4200439453125,
+    0.2318115234375,
+    0.4979248046875,
+    0.2489013671875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k147": {
+   "code": "147",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 1.0,
+   "h_m": 0.2219,
+   "mly": [
+    "complementary--chevron-left--g5",
+    "complementary--chevron-left--g1"
+   ],
+   "source": "147__LT_road_sign_147.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY 4.0",
+    "artist": "Augustasci",
+    "page": "https://commons.wikimedia.org/wiki/File:LT_road_sign_147.svg"
+   },
+   "rect_px": [
+    2056,
+    3076,
+    320,
+    71
+   ],
+   "cell_px": [
+    2056,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.5020751953125,
+    0.2318115234375,
+    0.5799560546875,
+    0.2489013671875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k541z30": {
+   "code": "542",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.91,
+   "mly": [
+    "regulatory--maximum-speed-limit-zone-30--g1"
+   ],
+   "source": null,
+   "generated": "zone",
+   "rect_px": [
+    3118,
+    2360,
+    211,
+    320
+   ],
+   "cell_px": [
+    3064,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.7613525390625,
+    0.3458251953125,
+    0.8126220703125,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     3138.5,
+     2386.6666666666665,
+     3308.5,
+     2429.3333333333335
+    ],
+    [
+     3187.1666666666665,
+     2535.2333333333336,
+     3259.8333333333335,
+     2581.5666666666666
+    ]
+   ]
+  },
+  "k545z30": {
+   "code": "545",
+   "shape": "rect",
+   "role": "sign",
+   "w_m": 0.6,
+   "h_m": 0.91,
+   "mly": [],
+   "source": null,
+   "generated": "zone",
+   "rect_px": [
+    3454,
+    2360,
+    211,
+    320
+   ],
+   "cell_px": [
+    3400,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.8433837890625,
+    0.3458251953125,
+    0.8946533203125,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": [
+    [
+     3474.5,
+     2386.6666666666665,
+     3644.5,
+     2429.3333333333335
+    ],
+    [
+     3523.1666666666665,
+     2535.2333333333336,
+     3595.8333333333335,
+     2581.5666666666666
+    ]
+   ]
+  },
+  "k816": {
+   "code": "816",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [
+    "complementary--trucks--g1"
+   ],
+   "source": "816__Lithuania_road_sign_816.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:Lithuania_road_sign_816.svg"
+   },
+   "rect_px": [
+    2392,
+    3032,
+    320,
+    160
+   ],
+   "cell_px": [
+    2392,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.5841064453125,
+    0.2208251953125,
+    0.6619873046875,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k846": {
+   "code": "846",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [
+    "complementary--disabled-persons--g1"
+   ],
+   "source": "846__Lithuania_road_sign_846.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:Lithuania_road_sign_846.svg"
+   },
+   "rect_px": [
+    2728,
+    3032,
+    320,
+    160
+   ],
+   "cell_px": [
+    2728,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.6661376953125,
+    0.2208251953125,
+    0.7440185546875,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k848": {
+   "code": "848",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": "848__Lithuania_road_sign_848.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:Lithuania_road_sign_848.svg"
+   },
+   "rect_px": [
+    3064,
+    3032,
+    320,
+    160
+   ],
+   "cell_px": [
+    3064,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.7481689453125,
+    0.2208251953125,
+    0.8260498046875,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k853": {
+   "code": "853",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [
+    "complementary--except-bicycles--g1",
+    "complementary--except-bicycles--g2"
+   ],
+   "source": "853__Lithuania_road_sign_853.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:Lithuania_road_sign_853.svg"
+   },
+   "rect_px": [
+    3400,
+    3032,
+    320,
+    160
+   ],
+   "cell_px": [
+    3400,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.8302001953125,
+    0.2208251953125,
+    0.9080810546875,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k840": {
+   "code": "840",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": "840__Lithuania_road_sign_840.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:Lithuania_road_sign_840.svg"
+   },
+   "rect_px": [
+    3736,
+    3032,
+    320,
+    160
+   ],
+   "cell_px": [
+    3736,
+    3032,
+    320,
+    160
+   ],
+   "uv": [
+    0.9122314453125,
+    0.2208251953125,
+    0.9901123046875,
+    0.2596435546875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "k840a": {
+   "code": "840a",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": "840a__Lithuania_road_sign_840a.svg",
+   "generated": null,
+   "licence": {
+    "licence": "CC BY-SA 4.0",
+    "artist": "Gigillo83",
+    "page": "https://commons.wikimedia.org/wiki/File:Lithuania_road_sign_840a.svg"
+   },
+   "rect_px": [
+    40,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    40,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.0098876953125,
+    0.1778564453125,
+    0.0877685546875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "kd50": {
+   "code": "801",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": null,
+   "generated": "text_plate",
+   "rect_px": [
+    376,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    376,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.0919189453125,
+    0.1778564453125,
+    0.1697998046875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     403.5,
+     3246.8333333333335,
+     668.5,
+     3329.1666666666665
+    ]
+   ]
+  },
+  "kd100": {
+   "code": "801",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [
+    "complementary--distance--g1",
+    "complementary--distance--g2",
+    "complementary--distance--g3"
+   ],
+   "source": null,
+   "generated": "text_plate",
+   "rect_px": [
+    712,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    712,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.1739501953125,
+    0.1778564453125,
+    0.2518310546875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     735.0,
+     3253.8333333333335,
+     1009.0,
+     3322.1666666666665
+    ]
+   ]
+  },
+  "kd200": {
+   "code": "801",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": null,
+   "generated": "text_plate",
+   "rect_px": [
+    1048,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    1048,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.2559814453125,
+    0.1778564453125,
+    0.3338623046875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     1071.0,
+     3253.8333333333335,
+     1345.0,
+     3322.1666666666665
+    ]
+   ]
+  },
+  "klr": {
+   "code": "813",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [
+    "complementary--both-directions--g1",
+    "complementary--both-directions--g2",
+    "complementary--two-way-traffic--g4"
+   ],
+   "source": null,
+   "generated": "arrows_lr",
+   "rect_px": [
+    1384,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    1384,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.3380126953125,
+    0.1778564453125,
+    0.4158935546875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": []
+  },
+  "kbus": {
+   "code": "8xx",
+   "shape": "rect",
+   "role": "sub",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [
+    "complementary--buses--g1"
+   ],
+   "source": null,
+   "generated": "text_plate",
+   "rect_px": [
+    1720,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    1720,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.4200439453125,
+    0.1778564453125,
+    0.4979248046875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     1744.1666666666667,
+     3274.6666666666665,
+     2015.8333333333333,
+     3301.3333333333335
+    ]
+   ]
+  },
+  "kjudu_raudona": {
+   "code": "8xx",
+   "shape": "rect",
+   "role": "judu",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": null,
+   "generated": "judu",
+   "rect_px": [
+    2056,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    2056,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.5020751953125,
+    0.1778564453125,
+    0.5799560546875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     2079.0,
+     3288.3333333333335,
+     2353.0,
+     3333.6666666666665
+    ]
+   ]
+  },
+  "kjudu_geltona": {
+   "code": "8xx",
+   "shape": "rect",
+   "role": "judu",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": null,
+   "generated": "judu",
+   "rect_px": [
+    2392,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    2392,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.5841064453125,
+    0.1778564453125,
+    0.6619873046875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     2415.0,
+     3288.3333333333335,
+     2689.0,
+     3333.6666666666665
+    ]
+   ]
+  },
+  "kjudu_zalia": {
+   "code": "8xx",
+   "shape": "rect",
+   "role": "judu",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": null,
+   "generated": "judu",
+   "rect_px": [
+    2728,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    2728,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.6661376953125,
+    0.1778564453125,
+    0.7440185546875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     2751.0,
+     3288.3333333333335,
+     3025.0,
+     3333.6666666666665
+    ]
+   ]
+  },
+  "kjudu_melyna": {
+   "code": "8xx",
+   "shape": "rect",
+   "role": "judu",
+   "w_m": 0.6,
+   "h_m": 0.3,
+   "mly": [],
+   "source": null,
+   "generated": "judu",
+   "rect_px": [
+    3064,
+    3208,
+    320,
+    160
+   ],
+   "cell_px": [
+    3064,
+    3208,
+    320,
+    160
+   ],
+   "uv": [
+    0.7481689453125,
+    0.1778564453125,
+    0.8260498046875,
+    0.2166748046875
+   ],
+   "band": "sub",
+   "text_boxes": [
+    [
+     3087.0,
+     3288.3333333333335,
+     3361.0,
+     3333.6666666666665
+    ]
+   ]
+  },
+  "kgreen_arrow": {
+   "code": "8xx",
+   "shape": "rect",
+   "role": "signal_plate",
+   "w_m": 0.35,
+   "h_m": 0.35,
+   "mly": [],
+   "source": null,
+   "generated": "green_arrow",
+   "rect_px": [
+    3736,
+    2360,
+    320,
+    320
+   ],
+   "cell_px": [
+    3736,
+    2360,
+    320,
+    320
+   ],
+   "uv": [
+    0.9122314453125,
+    0.3458251953125,
+    0.9901123046875,
+    0.4237060546875
+   ],
+   "band": "sq",
+   "text_boxes": []
+  },
+  "kb_a1": {
+   "code": "6xx",
+   "shape": "rect",
+   "role": "board",
+   "w_m": 1.6,
+   "h_m": 0.4,
+   "mly": [],
+   "source": null,
+   "generated": "board",
+   "rect_px": [
+    88,
+    3384,
+    640,
+    160
+   ],
+   "cell_px": [
+    88,
+    3384,
+    640,
+    160
+   ],
+   "uv": [
+    0.0216064453125,
+    0.1348876953125,
+    0.1776123046875,
+    0.1737060546875
+   ],
+   "band": "board",
+   "text_boxes": [
+    [
+     123.83333333333334,
+     3437.6666666666665,
+     578.1666666666667,
+     3490.3333333333335
+    ]
+   ]
+  },
+  "kb_apylanka": {
+   "code": "6xx",
+   "shape": "rect",
+   "role": "board",
+   "w_m": 1.6,
+   "h_m": 0.4,
+   "mly": [],
+   "source": null,
+   "generated": "board",
+   "rect_px": [
+    744,
+    3384,
+    640,
+    160
+   ],
+   "cell_px": [
+    744,
+    3384,
+    640,
+    160
+   ],
+   "uv": [
+    0.1817626953125,
+    0.1348876953125,
+    0.3377685546875,
+    0.1737060546875
+   ],
+   "band": "board",
+   "text_boxes": [
+    [
+     787.5,
+     3436.8333333333335,
+     1226.5,
+     3491.1666666666665
+    ]
+   ]
+  },
+  "kb_portal_a1": {
+   "code": "6xx",
+   "shape": "rect",
+   "role": "board",
+   "w_m": 3.6,
+   "h_m": 0.9,
+   "mly": [],
+   "source": null,
+   "generated": "board",
+   "rect_px": [
+    1400,
+    3384,
+    640,
+    160
+   ],
+   "cell_px": [
+    1400,
+    3384,
+    640,
+    160
+   ],
+   "uv": [
+    0.3419189453125,
+    0.1348876953125,
+    0.4979248046875,
+    0.1737060546875
+   ],
+   "band": "board",
+   "text_boxes": [
+    [
+     1439.5,
+     3446.5,
+     1910.5,
+     3481.5
+    ]
+   ]
+  },
+  "kb_portal_vakarinis": {
+   "code": "6xx",
+   "shape": "rect",
+   "role": "board",
+   "w_m": 3.6,
+   "h_m": 0.9,
+   "mly": [],
+   "source": null,
+   "generated": "board",
+   "rect_px": [
+    2056,
+    3384,
+    640,
+    160
+   ],
+   "cell_px": [
+    2056,
+    3384,
+    640,
+    160
+   ],
+   "uv": [
+    0.5020751953125,
+    0.1348876953125,
+    0.6580810546875,
+    0.1737060546875
+   ],
+   "band": "board",
+   "text_boxes": [
+    [
+     2098.6666666666665,
+     3450.6666666666665,
+     2563.3333333333335,
+     3477.3333333333335
+    ]
+   ]
+  },
+  "kp0": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    72,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    72,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.0177001953125,
+    0.0919189453125,
+    0.1346435546875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     109.66666666666666,
+     3609.6666666666665,
+     514.3333333333333,
+     3670.3333333333335
+    ]
+   ]
+  },
+  "kp1": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    568,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    568,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.1387939453125,
+    0.0919189453125,
+    0.2557373046875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     602.1666666666666,
+     3608.6666666666665,
+     1013.8333333333333,
+     3671.3333333333335
+    ]
+   ]
+  },
+  "kp2": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    1064,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    1064,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.2598876953125,
+    0.0919189453125,
+    0.3768310546875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     1099.0,
+     3615.5,
+     1509.0,
+     3664.5
+    ]
+   ]
+  },
+  "kp3": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    1560,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    1560,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.3809814453125,
+    0.0919189453125,
+    0.4979248046875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     1597.8333333333333,
+     3608.3333333333335,
+     2002.1666666666667,
+     3671.6666666666665
+    ]
+   ]
+  },
+  "kp4": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    2056,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    2056,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.5020751953125,
+    0.0919189453125,
+    0.6190185546875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     2086.6666666666665,
+     3602.1666666666665,
+     2505.3333333333335,
+     3677.8333333333335
+    ]
+   ]
+  },
+  "kp5": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    2552,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    2552,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.6231689453125,
+    0.0919189453125,
+    0.7401123046875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     2595.5,
+     3591.3333333333335,
+     2988.5,
+     3688.6666666666665
+    ]
+   ]
+  },
+  "kp6": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    3048,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    3048,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.7442626953125,
+    0.0919189453125,
+    0.8612060546875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     3086.1666666666665,
+     3602.0,
+     3489.8333333333335,
+     3678.0
+    ]
+   ]
+  },
+  "kp7": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2333,
+   "mly": [],
+   "source": null,
+   "generated": "plaque",
+   "rect_px": [
+    3544,
+    3560,
+    480,
+    160
+   ],
+   "cell_px": [
+    3544,
+    3560,
+    480,
+    160
+   ],
+   "uv": [
+    0.8653564453125,
+    0.0919189453125,
+    0.9822998046875,
+    0.1307373046875
+   ],
+   "band": "plaque",
+   "text_boxes": [
+    [
+     3580.1666666666665,
+     3598.5,
+     3987.8333333333335,
+     3681.5
+    ]
+   ]
+  },
+  "kpe0": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2188,
+   "mly": [],
+   "source": null,
+   "generated": "enamel",
+   "rect_px": [
+    2776,
+    3384,
+    512,
+    160
+   ],
+   "cell_px": [
+    2712,
+    3384,
+    640,
+    160
+   ],
+   "uv": [
+    0.6778564453125,
+    0.1348876953125,
+    0.8026123046875,
+    0.1737060546875
+   ],
+   "band": "board",
+   "text_boxes": [
+    [
+     2854.3333333333335,
+     3409.0,
+     3209.6666666666665,
+     3497.0
+    ],
+    [
+     2950.6666666666665,
+     3501.3333333333335,
+     3113.3333333333335,
+     3518.6666666666665
+    ]
+   ]
+  },
+  "kpe1": {
+   "code": "616",
+   "shape": "rect",
+   "role": "plaque",
+   "w_m": 0.7,
+   "h_m": 0.2188,
+   "mly": [],
+   "source": null,
+   "generated": "enamel",
+   "rect_px": [
+    3432,
+    3384,
+    512,
+    160
+   ],
+   "cell_px": [
+    3368,
+    3384,
+    640,
+    160
+   ],
+   "uv": [
+    0.8380126953125,
+    0.1348876953125,
+    0.9627685546875,
+    0.1737060546875
+   ],
+   "band": "board",
+   "text_boxes": [
+    [
+     3479.5,
+     3410.6666666666665,
+     3896.5,
+     3495.3333333333335
+    ],
+    [
+     3606.6666666666665,
+     3501.3333333333335,
+     3769.3333333333335,
+     3518.6666666666665
+    ]
+   ]
+  },
+  "kw_pilis": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    72,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    72,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.0177001953125,
+    0.3165283203125,
+    0.1346435546875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     172.83333333333331,
+     2731.3333333333335,
+     533.1666666666667,
+     2763.6666666666665
+    ]
+   ]
+  },
+  "kw_katedra": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    568,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    568,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.1387939453125,
+    0.3165283203125,
+    0.2557373046875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     687.6666666666666,
+     2724.5,
+     1010.3333333333333,
+     2770.5
+    ]
+   ]
+  },
+  "kw_uzupis": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    1064,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    1064,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.2598876953125,
+    0.3165283203125,
+    0.3768310546875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     1222.1666666666667,
+     2717.1666666666665,
+     1467.8333333333333,
+     2777.8333333333335
+    ]
+   ]
+  },
+  "kw_ausros": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    1560,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    1560,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.3809814453125,
+    0.3165283203125,
+    0.4979248046875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     1664.8333333333333,
+     2728.0,
+     2017.1666666666667,
+     2767.0
+    ]
+   ]
+  },
+  "kw_rotuse": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    2056,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    2056,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.5020751953125,
+    0.3165283203125,
+    0.6190185546875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     2197.3333333333335,
+     2717.1666666666665,
+     2476.6666666666665,
+     2777.8333333333335
+    ]
+   ]
+  },
+  "kw_valdovu": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    2552,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    2552,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.6231689453125,
+    0.3165283203125,
+    0.7401123046875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     2651.6666666666665,
+     2725.0,
+     3014.3333333333335,
+     2770.0
+    ]
+   ]
+  },
+  "kw_bernardinu": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    3048,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    3048,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.7442626953125,
+    0.3165283203125,
+    0.8612060546875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     3151.3333333333335,
+     2732.3333333333335,
+     3506.6666666666665,
+     2762.6666666666665
+    ]
+   ]
+  },
+  "kw_onos": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    3544,
+    2696,
+    480,
+    104
+   ],
+   "cell_px": [
+    3544,
+    2696,
+    480,
+    104
+   ],
+   "uv": [
+    0.8653564453125,
+    0.3165283203125,
+    0.9822998046875,
+    0.3416748046875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     3653.5,
+     2732.5,
+     3996.5,
+     2762.5
+    ]
+   ]
+  },
+  "kw_kryziai": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    72,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    72,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.0177001953125,
+    0.2872314453125,
+    0.1346435546875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     174.33333333333331,
+     2843.8333333333335,
+     531.6666666666667,
+     2891.1666666666665
+    ]
+   ]
+  },
+  "kw_mo": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    568,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    568,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.1387939453125,
+    0.2872314453125,
+    0.2557373046875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     668.5,
+     2849.0,
+     1029.5,
+     2886.0
+    ]
+   ]
+  },
+  "kw_centras": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    1064,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    1064,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.2598876953125,
+    0.2872314453125,
+    0.3768310546875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     1183.0,
+     2843.8333333333335,
+     1507.0,
+     2891.1666666666665
+    ]
+   ]
+  },
+  "kw_senamiestis": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    1560,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    1560,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.3809814453125,
+    0.2872314453125,
+    0.4979248046875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     1664.8333333333333,
+     2849.0,
+     2017.1666666666667,
+     2886.0
+    ]
+   ]
+  },
+  "kw_stotis": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    2056,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    2056,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.5020751953125,
+    0.2872314453125,
+    0.6190185546875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     2216.6666666666665,
+     2843.8333333333335,
+     2457.3333333333335,
+     2891.1666666666665
+    ]
+   ]
+  },
+  "kw_krantine": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    2552,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    2552,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.6231689453125,
+    0.2872314453125,
+    0.7401123046875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     2657.3333333333335,
+     2850.8333333333335,
+     3008.6666666666665,
+     2884.1666666666665
+    ]
+   ]
+  },
+  "kw_gedimino": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    3048,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    3048,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.7442626953125,
+    0.2872314453125,
+    0.8612060546875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     3147.0,
+     2849.0,
+     3511.0,
+     2886.0
+    ]
+   ]
+  },
+  "kw_oro_uostas": {
+   "code": "fingerpost",
+   "shape": "blade",
+   "role": "blade",
+   "w_m": 1.0,
+   "h_m": 0.2167,
+   "mly": [],
+   "source": null,
+   "generated": "blade",
+   "rect_px": [
+    3544,
+    2816,
+    480,
+    104
+   ],
+   "cell_px": [
+    3544,
+    2816,
+    480,
+    104
+   ],
+   "uv": [
+    0.8653564453125,
+    0.2872314453125,
+    0.9822998046875,
+    0.3123779296875
+   ],
+   "band": "blade",
+   "text_boxes": [
+    [
+     3652.1666666666665,
+     2849.0,
+     3997.8333333333335,
+     2886.0
+    ]
+   ]
+  },
+  "back_clean": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    16,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    16,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.0048828125,
+    0.0263671875,
+    0.0654296875,
+    0.0869140625
+   ]
+  },
+  "back_clamp": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    288,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    288,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.0712890625,
+    0.0263671875,
+    0.1318359375,
+    0.0869140625
+   ]
+  },
+  "back_grime": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    560,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    560,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.1376953125,
+    0.0263671875,
+    0.1982421875,
+    0.0869140625
+   ]
+  },
+  "fluoro_a": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    832,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    832,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.2041015625,
+    0.0263671875,
+    0.2646484375,
+    0.0869140625
+   ]
+  },
+  "fluoro_b": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    1104,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    1104,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.2705078125,
+    0.0263671875,
+    0.3310546875,
+    0.0869140625
+   ]
+  },
+  "fluoro_c": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    1376,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    1376,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.3369140625,
+    0.0263671875,
+    0.3974609375,
+    0.0869140625
+   ]
+  },
+  "post_galv": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    1648,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    1648,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.4033203125,
+    0.0263671875,
+    0.4638671875,
+    0.0869140625
+   ]
+  },
+  "post_black": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    1920,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    1920,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.4697265625,
+    0.0263671875,
+    0.5302734375,
+    0.0869140625
+   ]
+  },
+  "board_back": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    2192,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    2192,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.5361328125,
+    0.0263671875,
+    0.5966796875,
+    0.0869140625
+   ]
+  },
+  "clamp_steel": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    2464,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    2464,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.6025390625,
+    0.0263671875,
+    0.6630859375,
+    0.0869140625
+   ]
+  },
+  "tip_brown": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    2736,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    2736,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.6689453125,
+    0.0263671875,
+    0.7294921875,
+    0.0869140625
+   ]
+  },
+  "tip_blue": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    3008,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    3008,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.7353515625,
+    0.0263671875,
+    0.7958984375,
+    0.0869140625
+   ]
+  },
+  "tip_anthracite": {
+   "role": "aux",
+   "band": "aux",
+   "px_per_cell": [
+    256,
+    256
+   ],
+   "cell_px": [
+    3280,
+    3736,
+    256,
+    256
+   ],
+   "rect_px": [
+    3280,
+    3736,
+    256,
+    256
+   ],
+   "uv": [
+    0.8017578125,
+    0.0263671875,
+    0.8623046875,
+    0.0869140625
+   ]
+  }
+ }
+}

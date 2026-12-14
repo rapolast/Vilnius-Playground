@@ -47,16 +47,24 @@ VERSION = "vsigns-v1"
 PREFIX = "lts_"
 LT_BOX = (54.57, 25.02, 54.83, 25.48)
 _NPZ = ("data", "lithuania", "city", "vilnius_mapillary_signs.npz")
+_POINTS_NPZ = ("data", "lithuania", "city", "vilnius_mapillary_points.npz")
 _MAP = ("data", "lithuania", "city", "ket_map.json")
 _MANIFEST = ("mod", "beamng_earth", "levels", "beamng_earth", "art", "shapes", "beamngEarth", "lt_signs",
              "lt_signs_manifest.json")
 
-CLUSTER_M, FACING_DEG = 5.0, 35.0      # same sign seen again (busy junctions: Mapillary passes) within 5 m
-KERB_MIN_M, SNAP_MAX_M, OFF_ROAD_M = 0.50, 6.0, 15.0
+CLUSTER_M, FACING_DEG = 3.5, 35.0      # same sign seen again within 3.5 m (per-class sign/pole dedup)
+MARKING_DEDUP_M = 1.8                  # same-carriageway lane arrow / marking dedup (<= 1.8 m)
+_POINTS_CLUTTER_EXACT = frozenset({
+    "object--sign--advertisement", "object--street-light", "object--trash-can",
+    "object--catch-basin", "object--fire-hydrant", "object--junction-box",
+    "object--bench", "object--mailbox", "object--parking-meter",
+    "construction--flat--driveway", "marking--discrete--other-marking",
+})
+KERB_MIN_M, SNAP_MAX_M, OFF_ROAD_M = 0.55, 3.5, 15.0
 FACING_WARN_DEG = 25.0
 GHOST_M = 30.0                # the neighbour tiles' signs this near the border are seen (not emitted) so no pair doubles
 ALIGN_REACH_M = 10.0          # how far a corner sign may belong to the crossing street
-STRAP_M, STACK_M, MAX_STACK = 4.5, 1.5, 3         # a sign strapps on a surviving pole within 4.5 m (Mapillary GPS jitter)
+STRAP_M, STACK_M, MAX_STACK = 4.5, 2.2, 3         # stack nearby sidewalk signs within 2.2 m on one post
 POST_POLE_M = 3.05                 # no standalone post within this of a pole (3.0 m + the rows' 1 cm rounding)
 SUB_REACH_M = 3.0                  # a lone sub-plate joins a main plate this near
 BUILDING_BUF_M, SNAP_BACK_M, OFF_ROAD_MAX_M = 0.30, 4.0, 4.5
@@ -69,7 +77,8 @@ ARTERIAL = {"primary", "trunk", "motorway", "primary_link", "trunk_link", "motor
 OVERHEAD_KEYS = {"k507", "k508", "k511", "k512"}
 OVERHEAD_HALF_M = 5.0             # a carriageway at least this half-wide (>= 3 lanes) gets the overhead arm
 STRAP_BIG = ("lt_trolley_pole",)  # (prefix) Pass 1 poles: r 0.17-0.19 -> clamp; others -> clamp_s
-STRAP_GROUPS = {"lt_trolley_pole", "lt_trolley_pole_lamp", "lt_trolley_pole_lamp2", "streetlight", "eu_lamp_steel",
+STRAP_GROUPS = {"lt_trolley_pole", "lt_trolley_pole_lamp", "lt_trolley_pole_lamp2", "lt_tl_pole_straight",
+                "lt_tl_pole_cantilever", "lt_tl_pole_cantilever_r", "streetlight", "eu_lamp_steel",
                 "eu_lamp_concrete", "pole", "pole_concrete_recessed", "eu_wood_pole", "fr_wood_pole", "polelamp", "fr_lantern",
                 "trolley_pole"}
 STRAP_PREFIXES = ("eu_pole_",)
@@ -120,7 +129,170 @@ def key():
 # ---------------------------------------------------------------- data (loaded once, clustered, bucketed)
 _LOCK = threading.Lock()
 _STATE = None
+_POINTS_STATE = None
 GRID_DEG = 0.004                   # bucket size (~440 x 260 m)
+
+
+def _sign_exclusive_family(key: str) -> str:
+    """Return mutually-exclusive family ID for signs that cannot coexist on the same pole/facing
+    (e.g., conflicting speed limits k329_*), or '' for stackable signs (pedestrians-crossing + no-entry)."""
+    k = str(key or "").lower()
+    if k.startswith("k329") or "speed" in k:
+        return "speed_limit"
+    return ""
+
+
+def _resolve_exclusive_sign_conflicts(clusters: list) -> list:
+    """Resolve ONLY mutually-exclusive sign families within CLUSTER_M & FACING_DEG using relative recency
+    (highest last_seen_at), preserving all legitimately stackable / back-to-back signs."""
+    if not clusters:
+        return clusters
+    lat0 = 54.69
+    kx = 111320.0 * math.cos(math.radians(lat0))
+    # clusters entries: (lat, lon, key, facing, n, last_seen)
+    fam_cells: dict = {}
+    for idx, c in enumerate(clusters):
+        fam = _sign_exclusive_family(c[2])
+        if not fam:
+            continue
+        x, y = (c[1] - 25.28) * kx, (c[0] - lat0) * 110574.0
+        fam_cells.setdefault((fam, int(x // CLUSTER_M), int(y // CLUSTER_M)), []).append((idx, x, y))
+    drop = set()
+    for (fam, cx, cy), items in fam_cells.items():
+        neigh = []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                neigh.extend(fam_cells.get((fam, cx + dx, cy + dy), ()))
+        for idx, x, y in items:
+            if idx in drop:
+                continue
+            c_i = clusters[idx]
+            for jdx, xj, yj in neigh:
+                if jdx <= idx or jdx in drop:
+                    continue
+                c_j = clusters[jdx]
+                if c_i[2] == c_j[2]:
+                    continue
+                if math.hypot(xj - x, yj - y) <= CLUSTER_M and _adiff(c_j[3], c_i[3]) <= FACING_DEG:
+                    # Keep the more recently seen sign (relative recency, no hardcoded year cutoff)
+                    if c_j[5] > c_i[5]:
+                        drop.add(idx)
+                        break
+                    else:
+                        drop.add(jdx)
+    return [c for i, c in enumerate(clusters) if i not in drop]
+
+
+def _classify_point_vocab(vals) -> np.ndarray:
+    """Map Mapillary point vocab strings -> compact uint8 kind (0=clutter/drop, 1=tl, 2=xwalk/stop/yield, 3=arrow/bike)."""
+    out = np.zeros(len(vals), dtype=np.uint8)
+    for i, raw_v in enumerate(vals):
+        v = str(raw_v)
+        if v in _POINTS_CLUTTER_EXACT:
+            continue
+        if v.startswith("object--traffic-light--"):
+            out[i] = 1
+        elif (v == "construction--flat--crosswalk-plain"
+              or v == "marking--discrete--crosswalk-zebra"
+              or v == "marking--discrete--stop-line"
+              or v.startswith("marking--discrete--give-way-")):
+            out[i] = 2
+        elif v.startswith("marking--discrete--arrow--") or v == "marking--discrete--symbol--bicycle":
+            out[i] = 3
+    return out
+
+
+def _dedup_points_arrays(lat: np.ndarray, lon: np.ndarray, kind: np.ndarray, val_idx: np.ndarray,
+                         last_seen: np.ndarray, lat0: float = 54.69) -> np.ndarray:
+    """Fast grid-cell per-class spatial dedup returning boolean keep mask.
+    3.5 m for traffic lights (kind=1), 1.8 m for lane markings/arrows (kind=2,3). Never drops by age."""
+    n = len(lat)
+    if n == 0:
+        return np.zeros(0, dtype=bool)
+    kx = 111320.0 * math.cos(math.radians(lat0))
+    x = (lon - 25.28) * kx
+    y = (lat - lat0) * 110574.0
+    # Prefer most recently seen when two detections of the same class fall in the same cell
+    order = np.argsort(-last_seen, kind="mergesort")
+    keep = np.zeros(n, dtype=bool)
+    seen: dict = {}
+    for idx in order:
+        k = int(kind[idx])
+        rad = CLUSTER_M if k == 1 else MARKING_DEDUP_M
+        cx, cy = int(x[idx] // rad), int(y[idx] // rad)
+        key = (k, int(val_idx[idx]) if k == 3 else 0, cx, cy)
+        if key not in seen:
+            seen[key] = True
+            keep[idx] = True
+    return keep
+
+
+def load_points():
+    """Lazy, RAM-safe loader for vilnius_mapillary_points.npz (road-tile workers only).
+    Filters 799k raw points via NumPy boolean mask before creating any Python objects."""
+    global _POINTS_STATE
+    with _LOCK:
+        p = _find(_POINTS_NPZ)
+        stamp = os.path.getmtime(p) if p and os.path.exists(p) else None
+        if _POINTS_STATE is not None and _POINTS_STATE[0] == stamp:
+            return _POINTS_STATE[1]
+        data = {
+            "lat": np.zeros(0, dtype=np.float64),
+            "lon": np.zeros(0, dtype=np.float64),
+            "kind": np.zeros(0, dtype=np.uint8),
+            "val_idx": np.zeros(0, dtype=np.int16),
+            "last_seen": np.zeros(0, dtype=np.int64),
+            "values": [],
+            "buckets": {},
+        }
+        if p and os.path.exists(p):
+            z = np.load(p)
+            vocab = [str(v) for v in z["values"]]
+            vkind = _classify_point_vocab(vocab)
+            pk = vkind[z["value"]]
+            mask = pk > 0
+            if np.any(mask):
+                lat = z["lat"][mask].astype(np.float64, copy=False)
+                lon = z["lon"][mask].astype(np.float64, copy=False)
+                kind = pk[mask]
+                val_idx = z["value"][mask].astype(np.int16, copy=False)
+                lseen = z["last_seen"][mask].astype(np.int64, copy=False) if "last_seen" in z.files else np.zeros(len(lat), dtype=np.int64)
+                keep = _dedup_points_arrays(lat, lon, kind, val_idx, lseen)
+                lat, lon, kind, val_idx, lseen = lat[keep], lon[keep], kind[keep], val_idx[keep], lseen[keep]
+                b: dict = {}
+                bi = np.floor(lat / GRID_DEG).astype(np.int32)
+                bj = np.floor(lon / GRID_DEG).astype(np.int32)
+                for idx in range(len(lat)):
+                    b.setdefault((int(bi[idx]), int(bj[idx])), []).append(idx)
+                data["lat"] = lat
+                data["lon"] = lon
+                data["kind"] = kind
+                data["val_idx"] = val_idx
+                data["last_seen"] = lseen
+                data["values"] = vocab
+                data["buckets"] = {k: np.asarray(v, dtype=np.int32) for k, v in b.items()}
+                log.info("vilnius mapillary points: %d raw -> %d whitelisted -> %d deduped",
+                         len(pk), int(mask.sum()), len(lat))
+        _POINTS_STATE = (stamp, data)
+        return data
+
+
+def near_points(data, la0: float, lo0: float, la1: float, lo1: float, kind: int | None = None):
+    """Bucket lookup returning indices of whitelisted Mapillary points inside [la0..la1, lo0..lo1]."""
+    out = []
+    for i in range(int(la0 // GRID_DEG), int(la1 // GRID_DEG) + 1):
+        for j in range(int(lo0 // GRID_DEG), int(lo1 // GRID_DEG) + 1):
+            idx = data["buckets"].get((i, j))
+            if idx is not None:
+                out.append(idx)
+    if not out:
+        return np.zeros(0, dtype=np.int32)
+    idx = np.concatenate(out)
+    m = ((data["lat"][idx] >= la0) & (data["lat"][idx] <= la1) &
+         (data["lon"][idx] >= lo0) & (data["lon"][idx] <= lo1))
+    if kind is not None:
+        m &= (data["kind"][idx] == int(kind))
+    return idx[m]
 
 
 def _circ_mean(deg):
@@ -132,11 +304,12 @@ def _adiff(a, b):
     return abs((a - b + 180.0) % 360.0 - 180.0)
 
 
-def cluster(lat, lon, keys, facing, lat0=54.69):
+def cluster(lat, lon, keys, facing, last_seen=None, lat0=54.69):
     """Merge detections of the same key within CLUSTER_M and FACING_DEG (greedy, deterministic order).
-    Returns (lat, lon, key, facing, members)."""
+    Returns (lat, lon, key, facing, members, max_last_seen)."""
     kx = 111320.0 * math.cos(math.radians(lat0))
     x, y = (lon - 25.28) * kx, (lat - lat0) * 110574.0
+    lseen = np.asarray(last_seen, dtype=np.int64) if last_seen is not None else np.zeros(len(x), dtype=np.int64)
     cell = {}
     for i in range(len(x)):
         cell.setdefault((keys[i], int(x[i] // CLUSTER_M), int(y[i] // CLUSTER_M)), []).append(i)
@@ -155,7 +328,7 @@ def cluster(lat, lon, keys, facing, lat0=54.69):
                         grp.append(j)
         used[grp] = True
         g = np.array(grp)
-        out.append((float(lat[g].mean()), float(lon[g].mean()), k, _circ_mean(facing[g]), len(g)))
+        out.append((float(lat[g].mean()), float(lon[g].mean()), k, _circ_mean(facing[g]), len(g), int(lseen[g].max())))
     return out
 
 
@@ -182,7 +355,9 @@ def load():
             keep = keys != ""
             comp = z["aligned_direction"] if "aligned_direction" in z.files else np.full(len(keys), np.nan)
             facing = (90.0 - np.nan_to_num(comp.astype(np.float64), nan=0.0)) % 360.0     # compass -> math
-            cl = cluster(z["lat"][keep], z["lon"][keep], keys[keep], facing[keep])
+            lseen = z["last_seen"][keep] if "last_seen" in z.files else None
+            cl = cluster(z["lat"][keep], z["lon"][keep], keys[keep], facing[keep], last_seen=lseen)
+            cl = _resolve_exclusive_sign_conflicts(cl)
             data["lat"] = np.array([c[0] for c in cl])
             data["lon"] = np.array([c[1] for c in cl])
             data["key"] = np.array([c[2] for c in cl], dtype=object)
@@ -371,7 +546,7 @@ class Stats(dict):
         self[k] = self.get(k, 0) + n
 
 
-def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=None):
+def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=None, mask=None):
     """cands: [(x, y, key, facing deg, id)] in the tile frame; roads: vilniusprops.Roads; poles: [(x, y, group)];
     district_of(x, y); signs: ket_map signs; heights: model -> catalog height. Returns rows (no z yet: z holds the
     height above ground) [[group, x, y, dz, yaw, 1.0, height, 0.0]] and fills stats. rings: the buildings' outer rings
@@ -398,6 +573,13 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
             _bump(st, own, "dropped_unsnappable")
             continue
         x, y, n, moved = got
+        if mask is not None:
+            status, mx, my = mask.relocate_to_curb(x, y, margin_m=0.40, target_offset_m=KERB_MIN_M, max_shift_m=SNAP_MAX_M)
+            if status == "dropped" or mx is None or my is None:
+                _bump(st, own, "dropped_unsnappable")
+                continue
+            if status == "relocated":
+                x, y, moved = mx, my, True
         ed = _edge_dist(roads, x, y) if n is not None else 1e9
         if ed > OFF_ROAD_MAX_M:                                          # a sign far from every street: not ours
             _bump(st, own, "dropped_off_road")
@@ -781,7 +963,9 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
     except Exception as ex:
         log.warning("vilnius signs: tile %s_%s: no building footprints (%s: %s)", tx, ty, type(ex).__name__, ex)
         rings = []
-    rows = place(cands, vilniusprops.Roads(near_roads or ()), poles, dist_of, signs, heights, st, rings=rings)
+    import carriagewaymask
+    mask = carriagewaymask.CarriagewayMask.from_roads(near_roads or (), margin_m=0.40)
+    rows = place(cands, vilniusprops.Roads(near_roads or ()), poles, dist_of, signs, heights, st, rings=rings, mask=mask)
     if not rows:
         return 0
     xs = np.array([r[1] for r in rows])
@@ -808,6 +992,11 @@ def streetscape(frame, tx, ty, md, elev, props, wires, near_roads, country):
             vilniustrolley.thin_poles(props, wires)
     except Exception as ex:
         log.warning("vilnius trolley: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+    try:                # (P1-B2: Vilnius modular traffic lights before KET signs so signs can strap onto them)
+        import vilniustrafficlights
+        vilniustrafficlights.tile(frame, tx, ty, props, elev, near_roads, country)
+    except Exception as ex:
+        log.warning("vilnius traffic lights: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
     try:
         def rings_fn():             # the buildings' outer rings near the tile (and its ghost margin): no sign inside a house
             import buildings
@@ -815,3 +1004,8 @@ def streetscape(frame, tx, ty, md, elev, props, wires, near_roads, country):
         tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=rings_fn)
     except Exception as ex:
         log.warning("vilnius signs: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+    try:
+        import vilniustrafficlights
+        vilniustrafficlights.merge_sign_poles(props)
+    except Exception as ex:
+        log.warning("vilnius traffic light sign merge: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)

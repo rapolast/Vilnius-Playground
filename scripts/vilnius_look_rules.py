@@ -135,18 +135,13 @@ def choose(m, district, hit=None, q=None, gate=None):
         gate = m.get("gate")
     if gate:
         return gate[0], gate[1]
-    A, H, R, T, V = m["A"], m["H"], m["R"], m["T"], m["V"]
+    if district == "senamiestis":
+        return "photo", 5
+    # Outside Old Town (Soviet blocks, simple living houses, skyscrapers):
+    # keep healthy photo facades; only generate when the photo bake is blobby/unrecognizable (hit < min_hit).
     if hit is not None and hit < min_hit(district):
         return "gen", 2
-    if A < SMALL_A and H < SMALL_H and R >= SMALL_R and T <= 2 and V <= SMALL_V:
-        return "gen", 3
-    if SLAB_H <= H < SLAB_H_MAX and not m["pitched"] and R >= SLAB_R and T <= SLAB_T and V <= SLAB_V:
-        return "gen", 4
-    if A >= BIG_A or H >= BIG_H or T >= BIG_T or V >= BIG_V or R < BIG_R:
-        return "photo", 5
-    if q is None:
-        return "mid", 6         # (the bake keeps the photo for these until a sharpness score exists)
-    return ("photo" if q >= MIN_Q else "gen"), 6
+    return "photo", 5
 
 
 # ---------------------------------------------------------------------------------------------------------------

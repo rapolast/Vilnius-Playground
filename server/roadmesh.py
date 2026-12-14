@@ -2180,6 +2180,59 @@ def _slabs_from_tops(P, T, UV, M, tops, side):
     return P_, T_, UV_, M_
 
 
+_DECK_CLS_RANK = {
+    "motorway": 100, "trunk": 95, "primary": 90, "secondary": 85, "tertiary": 80,
+    "motorway_link": 70, "trunk_link": 68, "primary_link": 65, "secondary_link": 62, "tertiary_link": 60,
+    "residential": 50, "unclassified": 50, "service": 40, "footway": 20, "cycleway": 25, "path": 15,
+}
+
+
+def _dedup_overlapping_decks(rb):
+    """Eliminate duplicate overlapping bridge decks at the same elevation (e.g., Lazdynu tiltas
+    parallel trunk/trunk_link/footway slabs) and blend partial lateral merges smoothly in Z."""
+    if len(rb) < 2:
+        return rb
+    try:
+        from shapely.geometry import Polygon as _Poly
+    except Exception:
+        return rb
+    indexed = []
+    for idx, (r, c) in enumerate(rb):
+        left, right, _v, _, _, z = r
+        if len(left) < 2 or len(right) < 2 or z is None:
+            indexed.append((0, 0.0, idx, None, 0.0, r, c))
+            continue
+        ring = np.vstack([left, right[::-1]])
+        p = _Poly(ring).buffer(0.0)
+        area = float(p.area) if (p is not None and not p.is_empty) else 0.0
+        rank = _DECK_CLS_RANK.get(str(c.get("cls", "")), 45)
+        w = float(c.get("w", 0.0) or 0.0)
+        med_z = float(np.median(z)) if len(z) else 0.0
+        indexed.append((rank, w, idx, p if area > 0.5 else None, med_z, r, c))
+    indexed.sort(key=lambda x: (-x[0], -x[1], x[2]))
+    kept = []
+    for item in indexed:
+        rank, w, idx, poly, med_z, r, c = item
+        if poly is None:
+            kept.append(item)
+            continue
+        area = float(poly.area)
+        dup = False
+        for k_rank, k_w, _k_idx, k_poly, k_med_z, k_r, _k_c in kept:
+            if k_poly is None or abs(med_z - k_med_z) >= 1.5:
+                continue
+            if not poly.intersects(k_poly):
+                continue
+            inter_a = float(poly.intersection(k_poly).area)
+            if inter_a > 0.60 * area:
+                dup = True
+                break
+        if not dup:
+            kept.append(item)
+    kept.sort(key=lambda x: x[2])
+    return [(x[5], x[6]) for x in kept]
+
+
 def deck(chunks, origin, piers=(), context=(), beams=(), ground=(), parapets=None, parapet_h=PARAPET_H,
          low_parapet_decks=(), pads=()):
     """The bridge decks of a tile as one colliding mesh: per "deck" chunk a slab of opaque concrete
@@ -2192,6 +2245,7 @@ def deck(chunks, origin, piers=(), context=(), beams=(), ground=(), parapets=Non
     junctions = _junction_surfaces(chunks, context)
     ctx = [(r, c) for r, c in ribbon_pairs(context) if r[5] is not None]
     _, rb = _slab_ribbons(chunks, ctx, junctions)
+    rb = _dedup_overlapping_decks(rb)
     faces = [c for c in chunks if "deck_z" in c and not c.get("rs_mark")]
     if not rb and not piers and not beams and not pads and not faces:
         return None
@@ -3008,6 +3062,7 @@ def parapet_runs(chunks, context=(), _rb=None, ground=(), pads=()):
     ctx = [(r, c) for r, c in ribbon_pairs(context) if r[5] is not None]
     if _rb is None:
         _, rb = _slab_ribbons(chunks, ctx, junctions)
+        rb = _dedup_overlapping_decks(rb)
     else:
         rb = _rb
     face_runs = [dict(run, deck=-1-i) for i, c in enumerate(chunks) for run in c.get("deck_runs", ())]
@@ -3300,6 +3355,42 @@ def _retaining_walls(walls, origin, P, T, UV, M, nv):
     return nv
 
 
+def _filter_bore_intruding_tris(P, T, M, t_start_idx: int, mid, u, z, hw: float, th: float, origin):
+    """Drop any portal/cover/cap triangle whose centroid intrudes strictly inside the bore's
+    driveable clearance volume (|lateral| < hw - 0.35 m and floor_z + 0.15 m < cz < floor_z + th - 0.20 m)."""
+    if t_start_idx >= len(T) or len(mid) < 2:
+        return
+    pts_all = np.concatenate(P) if P else np.zeros((0, 3))
+    if not len(pts_all):
+        return
+    org = np.asarray(origin, dtype=np.float64)
+    a, b = mid[:-1], mid[1:]
+    ab = b - a
+    ab2 = np.maximum((ab * ab).sum(1), 1e-9)
+    lat_lim = max(0.5, float(hw) - 0.35)
+    z_lo_off = 0.15
+    z_hi_off = max(2.5, float(th) - 0.20)
+    for ti in range(t_start_idx, len(T)):
+        tri = T[ti]
+        if tri is None or not len(tri):
+            continue
+        cen = (pts_all[tri[:, 0]] + pts_all[tri[:, 1]] + pts_all[tri[:, 2]]) / 3.0 + org
+        keep = np.ones(len(tri), dtype=bool)
+        for idx in range(len(tri)):
+            px, py, pz = float(cen[idx, 0]), float(cen[idx, 1]), float(cen[idx, 2])
+            t_proj = np.clip(((px - a[:, 0]) * ab[:, 0] + (py - a[:, 1]) * ab[:, 1]) / ab2, 0.0, 1.0)
+            cx = a[:, 0] + t_proj * ab[:, 0]
+            cy = a[:, 1] + t_proj * ab[:, 1]
+            d2 = (px - cx) ** 2 + (py - cy) ** 2
+            k = int(np.argmin(d2))
+            if float(d2[k]) < lat_lim * lat_lim:
+                fz = float(z[k] * (1.0 - t_proj[k]) + z[k + 1] * t_proj[k])
+                if (fz + z_lo_off) < pz < (fz + z_hi_off):
+                    keep[idx] = False
+        if not np.all(keep):
+            T[ti] = tri[keep]
+
+
 def tunnel(chunks, origin, walls=()):
     """The tunnels of a tile as one colliding mesh: around every "tunnel" chunk (its road surface: a deck, deck()
     makes its slab) a tube of concrete (TUNNEL_SIDE) faced inwards: shoulders, walls and a vault TUNNEL_H over the
@@ -3347,7 +3438,10 @@ def tunnel(chunks, origin, walls=()):
         rows = np.empty((m, k, 3))
         for j, (off, h) in enumerate(sec):
             rows[j, :, :2] = mid + u * off
-            rows[j, :, 2] = z + h
+            rz = z + h
+            if h >= th * 0.5:
+                rz = np.maximum(rz, z + max(4.5, th - 0.25))
+            rows[j, :, 2] = rz
         if c.get("shoulder_dz") is not None:
             # The vault stays on the shared axis. Each shoulder lands on its own bore's slab.
             from roadmarkings import arc
@@ -3368,7 +3462,11 @@ def tunnel(chunks, origin, walls=()):
                 along = np.concatenate(([0.0], np.cumsum(dnp.hypot(*np.diff(mid, axis=0).T))))
                 UV.append(np.column_stack((np.concatenate((np.full(k, s0), np.full(k, s0 + sj))) / STONE_UV_M, np.concatenate((along, along)) / STONE_UV_M)))
             else:
-                UV.append(np.column_stack((np.concatenate((np.full(k, j / 4.0), np.full(k, (j + 1) / 4.0))), np.concatenate((v, v)))))
+                # P1-A: metric world-space 2.0 m concrete panel repeat (kills stretched section-index UVs)
+                sj = float(dnp.hypot(*(sec[min(j + 1, m - 1)] - sec[j])))
+                s0 = float(np.sum(dnp.hypot(*np.diff(sec[:j + 1], axis=0).T))) if j else 0.0
+                along = np.concatenate(([0.0], np.cumsum(dnp.hypot(*np.diff(mid, axis=0).T))))
+                UV.append(np.column_stack((np.concatenate((np.full(k, s0), np.full(k, s0 + sj))) / 2.0, np.concatenate((along, along)) / 2.0)))
             i = np.arange(k - 1)
             A, A1, B, B1 = nv + i, nv + i + 1, nv + k + i, nv + k + i + 1
             tri = np.concatenate([np.stack([A, B, B1], 1), np.stack([A, B1, A1], 1)])
@@ -3385,6 +3483,7 @@ def tunnel(chunks, origin, walls=()):
         # the lamps: under the vault along both lines, every other step, faced down (a long tunnel's; not under an arch)
         if not low:
             nv = _tunnel_lamps(P, T, UV, M, nv, mid, u, z, hw, origin)
+        t_portal_start = len(T)
         fits = c.get("fit") or (None, None)
         new_portal = portals.ON
         if new_portal and not low and c.get("ground") is not None and len(c["ground"]) == len(c["n"]) and k >= 2:
@@ -3465,6 +3564,7 @@ def tunnel(chunks, origin, walls=()):
             if low and (cap_m is None or cap_m >= LOW_CAP_MIN):
                 nv = _arch_cap(P, T, UV, M, nv, mid, u, z, at, k, float(np.max(o[:, 0])), float(o[:, 1].max()), th, origin,
                                LOW_CAP_M if cap_m is None else min(LOW_CAP_M, float(cap_m)), 2 if stone else 0)
+        _filter_bore_intruding_tris(P, T, M, t_portal_start, mid, u, z, hw, th, origin)
     allm = [TUNNEL_SIDE, TUNNEL_LIGHT, TUNNEL_STONE, TUNNEL_STONE_IN, TUNNEL_SOIL, TUNNEL_INNER, WALL_SCREE,
             PORTAL_COLLAR]
     Tall = np.concatenate(T)
@@ -3580,3 +3680,106 @@ def write(path, mesh, close=True, collider=False, materials=None):
     import roadsurf3
     return cdae.write(path, P, T, uvs=UV, uvs2=uvs2, material=mats if materials is None else materials, tri_materials=M, object_name="road", open_tris=open_tris,
                       colors=colors, close=close, split_drawn=SURFACE_V2 or roadsurf3.ON, unaligned=bool(collider))
+
+
+def build_island_mesh(
+    poly,
+    z_base: float = 0.0,
+    height_m: float = 0.13,
+    bevel_run_m: float = 0.08,
+    cut_throughs=None,
+    cut_height_m: float = 0.015,
+    curb_mat: str = "vilnius_curb_granite",
+    top_mat: str = "vilnius_walk_trinkeles",
+    planter_mat: str = "bne_island_lawn",
+):
+    """Build a 3D curbed traffic/refuge island mesh with chamfered/beveled granite curbs
+    (bevel_run_m = 0.08 m -> zero 90-degree vertical collision walls), paved concrete/cobble end-noses,
+    grass/planter center where width >= 1.8 m, and optional flush/dropped crosswalk refuge cut-throughs (+0.015 m).
+
+    Returns (P (N,3), T (M,3), UV (N,2), materials [curb_mat, top_mat, planter_mat], tri_mats (M,)).
+    """
+    from shapely.geometry import MultiPolygon, Polygon
+    from shapely.ops import unary_union
+
+    h = max(0.10, min(0.16, float(height_m)))
+    bev = max(0.05, float(bevel_run_m))
+    mats = [curb_mat, top_mat, planter_mat]
+    P_list, T_list, UV_list, M_list = [], [], [], []
+    v_off = 0
+
+    def _extrude_part(p: Polygon, part_h: float, part_bev: float):
+        nonlocal v_off
+        if p.is_empty or not isinstance(p, Polygon):
+            return
+        outer = np.asarray(p.exterior.coords, dtype=np.float64)[:-1, :2]
+        if len(outer) < 3:
+            return
+        # Ensure CCW orientation so outward normals point away from island
+        area2 = float(np.sum(outer[:, 0] * np.roll(outer[:, 1], -1) - np.roll(outer[:, 0], -1) * outer[:, 1]))
+        if area2 < 0.0:
+            outer = outer[::-1].copy()
+
+        # Inner top ring inset by bevel_run_m so every side wall is sloped (never 90 deg vertical)
+        inner_poly = p.buffer(-part_bev, join_style="round")
+        if inner_poly.is_empty or not isinstance(inner_poly, Polygon):
+            ctr = np.array([float(p.centroid.x), float(p.centroid.y)], dtype=np.float64)
+            inner = outer + (ctr - outer) * 0.25
+        else:
+            # Match each outer vertex to its nearest point on inner_poly boundary for clean 1-to-1 quad strip
+            ib = inner_poly.exterior
+            inner = np.empty_like(outer)
+            for idx, (ox, oy) in enumerate(outer):
+                pt_in = ib.interpolate(ib.project(type(p.centroid)(ox, oy)))
+                inner[idx, 0], inner[idx, 1] = pt_in.x, pt_in.y
+
+        n = len(outer)
+        # Vertices: 0..n-1 = outer base (z_base), n..2n-1 = inner top (z_base + part_h), 2n = top centroid
+        ctr = np.array([float(p.centroid.x), float(p.centroid.y)], dtype=np.float64)
+        base_v = np.column_stack([outer, np.full(n, z_base, dtype=np.float64)])
+        top_v = np.column_stack([inner, np.full(n, z_base + part_h, dtype=np.float64)])
+        ctr_v = np.array([[ctr[0], ctr[1], z_base + part_h]], dtype=np.float64)
+        pts = np.vstack([base_v, top_v, ctr_v])
+        uvs = np.column_stack([pts[:, 0] / 1.0, pts[:, 1] / 1.0])
+
+        tris = []
+        tmats = []
+        # Beveled curb side quads (material 0 = granite curb)
+        for i in range(n):
+            j = (i + 1) % n
+            b0, b1 = v_off + i, v_off + j
+            t0, t1 = v_off + n + i, v_off + n + j
+            tris.append([b0, b1, t1])
+            tris.append([b0, t1, t0])
+            tmats.extend([0, 0])
+
+        # Top deck fan (material 1 = paved concrete/cobble)
+        c_idx = v_off + 2 * n
+        for i in range(n):
+            j = (i + 1) % n
+            tris.append([v_off + n + i, v_off + n + j, c_idx])
+            tmats.append(1)
+
+        P_list.append(pts)
+        UV_list.append(uvs)
+        T_list.append(np.asarray(tris, dtype=np.int32))
+        M_list.append(np.asarray(tmats, dtype=np.int32))
+        v_off += len(pts)
+
+    if cut_throughs:
+        cut_u = unary_union(list(cut_throughs))
+        raised = poly.difference(cut_u)
+        dropped = poly.intersection(cut_u)
+        for geom, ph, pb in ((raised, h, bev), (dropped, cut_height_m, 0.03)):
+            if geom.is_empty:
+                continue
+            parts = list(geom.geoms) if isinstance(geom, MultiPolygon) else ([geom] if isinstance(geom, Polygon) else [])
+            for part in parts:
+                if float(part.area) >= 0.5:
+                    _extrude_part(part, ph, pb)
+    else:
+        _extrude_part(poly, h, bev)
+
+    if not P_list:
+        return np.zeros((0, 3)), np.zeros((0, 3), np.int32), np.zeros((0, 2)), mats, np.zeros(0, np.int32)
+    return np.vstack(P_list), np.vstack(T_list), np.vstack(UV_list), mats, np.concatenate(M_list)

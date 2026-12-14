@@ -122,6 +122,13 @@ local function look(detail, dsize, macro, msize, strength, mnear, mfar)
   l.normalMacroStrength, l.roughnessMacroStrength = '0.5 0.3', '0 0.8'
   return l
 end
+local function vergeLook(detail, dsize, macro, msize, strength, mnear, mfar)
+  local l = look(detail, dsize, macro, msize, strength, mnear, mfar)
+  l.detailDistances = '0 0 25 45'
+  l.baseColorDetailStrength = (strength or 0.34) .. ' 0.06'
+  l.normalDetailStrength, l.roughnessDetailStrength = '1 0.25', '1 0.35'
+  return l
+end
 local function golfLook(detail, dsize, macro, msize, near, far)
   local l = look(detail, dsize, macro, msize, near, 0.06, 0.04)
   l.baseColorDetailStrength = near .. ' ' .. far
@@ -144,13 +151,13 @@ end
 -- 1-4 m detail grain leave out; tools/make_level_assets.py LOOKS says why)
 M.LOOKS = {
   bngEarthGroundAsphalt = look('asphalt/asphalt/t_asphalt', 4, 'asphalt/macro_asphalt/t_macro_asphalt', 32, 0.3),
-  bngEarthGroundGrass = look('grass/t_grass_01/t_grass_01', 2, 'grass/macro_dry_grass_02/t_macro_dry_grass_02', 16),
-  bngEarthGroundDusty = look('soil/dirt_loose_dusty/t_dirt_loose_dusty', 2, 'soil/t_macro_flows/t_macro_flows', 16, 0.25, 0.15, 0.1),
-  bngEarthGroundLoose = look('soil/t_gravel/t_gravel', 2, 'soil/t_macro_flows/t_macro_flows', 8, 0.3, 0.2, 0.12),
+  bngEarthGroundGrass = vergeLook('grass/t_grass_01/t_grass_01', 4, 'grass/macro_dry_grass_02/t_macro_dry_grass_02', 32, 0.35),
+  bngEarthGroundDusty = vergeLook('soil/dirt_loose_dusty/t_dirt_loose_dusty', 4, 'soil/t_macro_flows/t_macro_flows', 32, 0.34, 0.15, 0.1),
+  bngEarthGroundLoose = vergeLook('soil/t_gravel/t_gravel', 4, 'soil/t_macro_flows/t_macro_flows', 32, 0.36, 0.2, 0.12),
   bngEarthGroundRock = look('rock/t_dirt_rocky/t_dirt_rocky', 4, 'rock/macro_rocky/t_macro_rocky', 16, 0.25, 0.15, 0.1),
   bngEarthGroundSnow = look('sand/t_sand/t_sand', 4, 'sand/t_macro_sand/t_macro_sand', 32, 0.12, 0.06, 0.04),
   bngEarthGroundMud = look('mud/mud/t_mud', 2, 'soil/macro_holes/t_macro_holes', 16),
-  bngEarthGroundLawn = look('grass/t_grass_01/t_grass_01', 1, 'soil/t_macro_flows/t_macro_flows', 16, 0.2, 0.06, 0.04),
+  bngEarthGroundLawn = vergeLook('grass/t_grass_01/t_grass_01', 4, 'soil/t_macro_flows/t_macro_flows', 32, 0.32, 0.06, 0.04),
   -- Golf (server/surface.py). The detail texture covers the aerial photo; none of these names is a
   -- GroundCover layer, so the 3D grass does not grow on them.
   bngEarthGroundGolfRough = golfLook('grass/t_grass_01/t_grass_01', 4, 'grass/macro_dry_grass_02/t_macro_dry_grass_02', 16, 0.72, 0.28),
@@ -160,11 +167,11 @@ M.LOOKS = {
   bngEarthGroundPavers = tileLook('pavers', 2, 0.5, 0.15),
   bngEarthGroundBrick = tileLook('brick', 2, 0.85, 0.3),
   bngEarthGroundCobble = tileLook('cobble', 2, 0.6, 0.2),
-  beamngEarthDirt = look('soil/dirt_crumbly/t_dirt_crumbly', 2, 'soil/macro_clumply/t_macro_clumpy', 32),
+  beamngEarthDirt = vergeLook('soil/dirt_crumbly/t_dirt_crumbly', 4, 'soil/macro_clumply/t_macro_clumpy', 32, 0.34),
   -- forest floor, dry grass, crop soil, beach sand (server/surface.py FOREST .. SAND)
-  bngEarthGroundForest = look('forest/t_forest_ground_02/t_forest_ground_02', 2, 'forest/t_macro_forest/t_macro_forest', 16, 0.2, 0.08, 0.05),
-  bngEarthGroundDryGrass = look('grass/t_dirt_dry_grass/t_dirt_dry_grass', 2, 'grass/macro_dry_grass_02/t_macro_dry_grass_02', 16),
-  bngEarthGroundCrop = look('soil/dirt_crumbly/t_dirt_crumbly', 2, 'soil/macro_holes/t_macro_holes', 16),
+  bngEarthGroundForest = vergeLook('forest/t_forest_ground_02/t_forest_ground_02', 4, 'forest/t_macro_forest/t_macro_forest', 32, 0.32, 0.08, 0.05),
+  bngEarthGroundDryGrass = vergeLook('grass/t_dirt_dry_grass/t_dirt_dry_grass', 4, 'grass/macro_dry_grass_02/t_macro_dry_grass_02', 32, 0.35),
+  bngEarthGroundCrop = vergeLook('soil/dirt_crumbly/t_dirt_crumbly', 4, 'soil/macro_holes/t_macro_holes', 32, 0.34),
   bngEarthGroundSand = look('sand/t_sand/t_sand', 2, 'sand/t_macro_sand/t_macro_sand', 32),
 }
 -- The tile layers' stand-ins when the server could not write their PNGs (terraintex.py: no game folder, a failed

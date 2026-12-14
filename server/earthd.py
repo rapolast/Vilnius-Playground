@@ -4020,6 +4020,13 @@ class Server:
                                   rings_fn=lambda: buildingsmod_vp.near_rings(anchor.frame, tx, ty, self.mapdata, margin=14.0))
             except Exception as ex:
                 log.warning("vilnius props: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
+            try:            # (P1-A: unified CarriagewayMask 0.40 m clearance + outward curb relocation + Z re-sample)
+                if props and near_roads:
+                    import carriagewaymask as _cm
+                    _cm_mask = _cm.CarriagewayMask.from_roads(near_roads, margin_m=_cm.PROP_MARGIN_M)
+                    props[:] = _cm_mask.enforce_props_clearance(props, elev_fn=elev, frame=anchor.frame)
+            except Exception as ex:
+                log.warning("carriagewaymask props clearance: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
             import industry
             garage_sound = (garage_sound + industry.refinery_sound_rows(anchor.frame, tx, ty, self.mapdata, elev)
                             + industry.power_plant_sound_rows(anchor.frame, tx, ty, self.mapdata, elev))

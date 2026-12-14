@@ -180,14 +180,17 @@ def colour_tex(stem):
     return TL_ + terraintex.rc_name(rel) if rel in terraintex.RECENTRED_STEMS else T_ + rel + ".png"
 
 
-def surface(name, gm, pid, detail, dsize, macro, msize, strength=0.25, macro_strength=(0.12, 0.08), base_size=128):
+def surface(name, gm, pid, detail, dsize, macro, msize, strength=0.25, macro_strength=(0.12, 0.08), base_size=128,
+            detail_distances=(0, 0, 50, 80), detail_far=0.08, normal_detail_strength=(1, 0.3),
+            roughness_detail_strength=(1, 0.4)):
     """A ground layer: the stock detail texture (repeat dsize x 2 m) and macro (msize x 2 m), the colour as the server's
-    zero-mean copies, the detail colour at `strength` near (0.08 by 80 m), the macro colour at macro_strength (near, at
+    zero-mean copies, the detail colour at `strength` near (`detail_far` far), the macro colour at macro_strength (near, at
     100 m; gone by 200 m: MACRO_DISTANCES). terrain.lua look() makes the same fields (its LOOKS: metres)."""
     m = {"name": name, "internalName": name, "class": "TerrainMaterial", "persistentId": pid, "groundmodelName": gm,
-         "detailDistances": [0, 0, 50, 80], "macroDistances": list(MACRO_DISTANCES),
+         "detailDistances": list(detail_distances), "macroDistances": list(MACRO_DISTANCES),
          "macroDistAtten": list(MACRO_DIST_ATTEN),
-         "baseColorDetailStrength": [strength, 0.08], "normalDetailStrength": [1, 0.3], "roughnessDetailStrength": [1, 0.4],
+         "baseColorDetailStrength": [strength, detail_far], "normalDetailStrength": list(normal_detail_strength),
+         "roughnessDetailStrength": list(roughness_detail_strength),
          "aoDetailStrength": [0.8, 0.2], "baseColorMacroStrength": list(macro_strength),
          "normalMacroStrength": [0.5, 0.3], "roughnessMacroStrength": [0, 0.8]}
     for key, suf, base in (("baseColor", "_b", "bngEarth_base_b.png"), ("normal", "_nm", "bngEarth_base_nm.png"),
@@ -208,27 +211,37 @@ def surface(name, gm, pid, detail, dsize, macro, msize, strength=0.25, macro_str
 # step) with the stock "breakup" macros (dry grass 02, flows, holes, rocky, clumpy). (detail, its repeat in 2 m units,
 # macro, its repeat in 2 m units, detail colour strength near, macro colour strength (near, at 100 m)); the macro is
 # gone by 200 m (the block's edge, MACRO_DISTANCES) in every one.
+VERGE_DETAIL_LAYERS = {
+    "bngEarthGroundGrass", "bngEarthGroundDusty", "bngEarthGroundLoose", "bngEarthGroundLawn",
+    "beamngEarthDirt", "bngEarthGroundForest", "bngEarthGroundDryGrass", "bngEarthGroundCrop",
+}
+VERGE_DETAIL_KWARGS = {
+    "detail_distances": (0, 0, 25, 45),
+    "detail_far": 0.06,
+    "normal_detail_strength": (1, 0.25),
+    "roughness_detail_strength": (1, 0.35),
+}
 LOOKS = {
     "bngEarthGroundAsphalt": ("asphalt/asphalt/t_asphalt", 2, "asphalt/macro_asphalt/t_macro_asphalt", 16, 0.3, (0.12, 0.08)),
-    "bngEarthGroundGrass": ("grass/t_grass_01/t_grass_01", 1, "grass/macro_dry_grass_02/t_macro_dry_grass_02", 8, 0.25,
+    "bngEarthGroundGrass": ("grass/t_grass_01/t_grass_01", 2, "grass/macro_dry_grass_02/t_macro_dry_grass_02", 16, 0.35,
                             (0.12, 0.08)),
-    "bngEarthGroundDusty": ("soil/dirt_loose_dusty/t_dirt_loose_dusty", 1, "soil/t_macro_flows/t_macro_flows", 8, 0.25,
+    "bngEarthGroundDusty": ("soil/dirt_loose_dusty/t_dirt_loose_dusty", 2, "soil/t_macro_flows/t_macro_flows", 16, 0.34,
                             (0.15, 0.1)),
-    "bngEarthGroundLoose": ("soil/t_gravel/t_gravel", 1, "soil/t_macro_flows/t_macro_flows", 4, 0.3, (0.2, 0.12)),
+    "bngEarthGroundLoose": ("soil/t_gravel/t_gravel", 2, "soil/t_macro_flows/t_macro_flows", 16, 0.36, (0.2, 0.12)),
     "bngEarthGroundRock": ("rock/t_dirt_rocky/t_dirt_rocky", 2, "rock/macro_rocky/t_macro_rocky", 8, 0.25, (0.15, 0.1)),
     "bngEarthGroundSnow": ("sand/t_sand/t_sand", 2, "sand/t_macro_sand/t_macro_sand", 16, 0.12, (0.06, 0.04)),
     "bngEarthGroundMud": ("mud/mud/t_mud", 1, "soil/macro_holes/t_macro_holes", 8, 0.25, (0.12, 0.08)),
-    # mown town yards (server/surface.py LAWN): the grass detail at a 1 m repeat (finer grain), an even macro
-    "bngEarthGroundLawn": ("grass/t_grass_01/t_grass_01", 0.5, "soil/t_macro_flows/t_macro_flows", 8, 0.2, (0.06, 0.04)),
+    # mown town yards (server/surface.py LAWN): 4 m detail repeat (256 px/m, avoids 1-2 m tiling grid), 32 m macro
+    "bngEarthGroundLawn": ("grass/t_grass_01/t_grass_01", 2, "soil/t_macro_flows/t_macro_flows", 16, 0.32, (0.06, 0.04)),
     # the level's default (built-up land, farmland, no data)
-    "beamngEarthDirt": ("soil/dirt_crumbly/t_dirt_crumbly", 1, "soil/macro_clumply/t_macro_clumpy", 16, 0.25, (0.12, 0.08)),
+    "beamngEarthDirt": ("soil/dirt_crumbly/t_dirt_crumbly", 2, "soil/macro_clumply/t_macro_clumpy", 16, 0.34, (0.12, 0.08)),
     # (server/surface.py FOREST ... SAND, 2026-11-16) forest floor: East Coast USA's / Italy's leaf litter, a weak
     # macro (the photo there is the crowns' dark: the macro's linear-light offsets weigh most on dark ground)
-    "bngEarthGroundForest": ("forest/t_forest_ground_02/t_forest_ground_02", 1, "forest/t_macro_forest/t_macro_forest", 8,
-                             0.2, (0.08, 0.05)),
-    "bngEarthGroundDryGrass": ("grass/t_dirt_dry_grass/t_dirt_dry_grass", 1,
-                               "grass/macro_dry_grass_02/t_macro_dry_grass_02", 8, 0.25, (0.12, 0.08)),
-    "bngEarthGroundCrop": ("soil/dirt_crumbly/t_dirt_crumbly", 1, "soil/macro_holes/t_macro_holes", 8, 0.25, (0.12, 0.08)),
+    "bngEarthGroundForest": ("forest/t_forest_ground_02/t_forest_ground_02", 2, "forest/t_macro_forest/t_macro_forest", 16,
+                             0.32, (0.08, 0.05)),
+    "bngEarthGroundDryGrass": ("grass/t_dirt_dry_grass/t_dirt_dry_grass", 2,
+                               "grass/macro_dry_grass_02/t_macro_dry_grass_02", 16, 0.35, (0.12, 0.08)),
+    "bngEarthGroundCrop": ("soil/dirt_crumbly/t_dirt_crumbly", 2, "soil/macro_holes/t_macro_holes", 16, 0.34, (0.12, 0.08)),
     "bngEarthGroundSand": ("sand/t_sand/t_sand", 1, "sand/t_macro_sand/t_macro_sand", 16, 0.25, (0.12, 0.08)),
 }
 NEW_GROUND = (("bngEarthGroundForest", "GRASS", 70), ("bngEarthGroundDryGrass", "GRASS", 71),
@@ -240,12 +253,14 @@ for i, name in enumerate(("bngEarthGroundAsphalt", "bngEarthGroundGrass", "bngEa
           "bngEarthGroundLoose": "DIRT_DUSTY_LOOSE", "bngEarthGroundRock": "ROCK", "bngEarthGroundSnow": "SNOW",
           "bngEarthGroundMud": "MUD", "bngEarthGroundLawn": "GRASS"}[name]
     detail, dsize, macro, msize, strength, ms = LOOKS[name]
+    extra = VERGE_DETAIL_KWARGS if name in VERGE_DETAIL_LAYERS else {}
     SURFACES.update(surface(name, gm, f"3b0f6f0e-8f5e-4a51-9a59-0b8e2f6a1c{30 + i}", detail, dsize, macro, msize,
-                            strength, ms))
+                            strength, ms, **extra))
 for name, gm, pid in NEW_GROUND:
     detail, dsize, macro, msize, strength, ms = LOOKS[name]
+    extra = VERGE_DETAIL_KWARGS if name in VERGE_DETAIL_LAYERS else {}
     SURFACES.update(surface(name, gm, f"3b0f6f0e-8f5e-4a51-9a59-0b8e2f6a1c{pid}", detail, dsize, macro, msize,
-                            strength, ms))
+                            strength, ms, **extra))
 
 # Golf (server/surface.py). The detail texture is painted over the photo; these are not GroundCover layers. An even,
 # weak macro (mown).
@@ -292,7 +307,7 @@ for i, (name, gm, tile, dsize, strength, far) in enumerate((
 # LOOKS), base slot 256 x 2 m, persistentId kept
 _d = LOOKS["beamngEarthDirt"]
 DIRT = surface("beamngEarthDirt", "DIRT", "3b0f6f0e-8f5e-4a51-9a59-0b8e2f6a1c10", _d[0], _d[1], _d[2], _d[3], _d[4],
-               _d[5], base_size=256)
+               _d[5], base_size=256, **VERGE_DETAIL_KWARGS)
 
 pretty(os.path.join(T, "main.materials.json"), {
     **DIRT,

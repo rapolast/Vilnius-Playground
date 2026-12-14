@@ -30,7 +30,7 @@ set "BNE_VILNIUS_PASSAGES=%ROOT%\data\lithuania\passages\vilnius_passages.json"
 rem City street surfaces and bus lanes (gis.vplanas.lt): vilnius_manager.bat [C] downloads the file
 set "BNE_VILNIUS_CITY_ROADS=%ROOT%\data\lithuania\city\vilnius_city_roads.json"
 rem Offline static chunk mode (set to 1 and run vilnius_builder.bat option [5] to switch back to static Blender bakes)
-set "BNE_VILNIUS_LOD2_STATIC=0"
+set "BNE_VILNIUS_LOD2_STATIC=1"
 set "BNE_GEN_GROUND=off"
 set "BNE_ROADSIGNS=on"
 set "BNE_DIRSIGNS=on"
@@ -74,7 +74,9 @@ set "BNGE_ROTATE_OVERLAP=on"
 rem Server RAM limit fixed at 12 GB (2026-12-12, 32 GB PC): Auto gave 19.2 GB, caches were sized for it, then the
 rem watchdog cut the limit to ~12 GB as the PC ran short (187 cache drops, 11 cold restarts in 30 min). "rem" this line = Auto
 rem (not for manager [H]: the headless pre-build runs with the game closed and may use the whole PC)
-if not defined VILNIUS_PRECACHE_FAST set "BNGE_MAX_RAM_GB=12"
+if not defined VILNIUS_PRECACHE_FAST set "BNGE_MAX_RAM_GB=16"
+rem Lift far-tile burst to 3 (3 base + 3 burst = 6 max via FAR_PER_CORE * 2 = 6) so distant land stops starving
+if not defined VILNIUS_PRECACHE_FAST set "BNGE_SERVER_CORES=3"
 set "PYTHON=%ROOT%\venv\Scripts\python.exe"
 rem (vilnius_earthd.py runs earthd.py with the local trees fix, server\slotaging.py; set "VILNIUS_TREES_FIX=off" for earthd.py as it is)
 set "EARTHD=%REPO%\server\vilnius_earthd.py"
@@ -135,6 +137,8 @@ rem (the server's log is also kept in logs\server_<date-time>.log, the newest 12
   --season off ^
   --trees on ^
   --buildings on ^
+  --workers 3 ^
+  --road-processes 3 ^
   --gas-stations on %*
 
 if errorlevel 85 if not errorlevel 86 (

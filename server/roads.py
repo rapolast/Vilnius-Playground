@@ -6033,7 +6033,7 @@ TUNNEL_HALO_M = 20.0        # m round a network's parts whose cells are read too
 TUNNEL_CANON_PASSES = 8
 TUNNEL_CANON_CELLS = 24
 _ALIAS_LOCK = threading.Lock()  # (TunnelProfiles' merged-copy tables: a leaf lock, taken with others held)
-TUNNEL_OPEN_COVER = 4.0 # m: a 'tunnel' whose ground nowhere rises this far over the straight line between its portals
+TUNNEL_OPEN_COVER = 4.5 # m: a 'tunnel' whose ground nowhere rises this far over the straight line between its portals (P3-B: >= 4.5 m clearance)als
                         # is an underpass in the open (under a bridge the map does not draw as a deck over it): a road
                         # on the ground, no tube, portals or holes (Central Park's 86th Street Transverse under its
                         # park bridges got portal frames standing in the open, the user's report 2026-10-17). Between it
@@ -6086,7 +6086,7 @@ CHAIN_END_M = 1.0       # ... or this near another ground road's end, or on one 
 CHAIN_JOIN_M = 1.5      # m: tunnel parts' ends this near one another are one joint of the network
 PORTAL_TAIL_N = 9       # a part's last points (DECK_STEP apart: ~32 m) where a road it was carried past ends
 CHAIN_INLINE_COS = 0.87 # (within 30 degrees)
-TUNNEL_LOW_H = 3.6      # m: the lowest tube (floor to vault)
+TUNNEL_LOW_H = 4.5      # m: the lowest tube (floor to vault; P3-B: >= 4.5 m guaranteed underpass/tunnel headroom)
 MAJOR_LOW_H = 5.0       # m: ... on a major road (CONCRETE_WALL_CLASSES: road tunnels clear ~4.5 m, a truck ~4 m)
 # A covered section (a low arch or a tube) goes on along the tunnel until every ground road crossing over it within
 # TUNNEL_ROAD_REACH_M of its ends is covered, its carriageway and TUNNEL_ROAD_CLEAR_M past it (along the tunnel: / the
@@ -10660,8 +10660,8 @@ class TunnelProfiles(BridgeProfiles):
                     subs[n] = (0, None, None, None, None)
                     continue
                 th = roadmesh.TUNNEL_H
-                low_h = MAJOR_LOW_H if pool[k][0] is not None and pool[k][0].cls in CONCRETE_WALL_CLASSES \
-                    else TUNNEL_LOW_H         # (a motorway's box clears a truck, its top in a mound if need be)
+                low_h = max(MAJOR_LOW_H, 4.8) if pool[k][0] is not None and pool[k][0].cls in CONCRETE_WALL_CLASSES \
+                    else TUNNEL_LOW_H         # (a motorway's box clears a truck >= 4.8 m, uniform across twin bores)
                 if underwater and uw_box:
                     # (t1j: every bore of an underwater box at the motorway's height: a link's or a service lane's
                     # bore beside the main bores is a member of their row, not a 3.4 m arch in it (the Burnley
@@ -11793,7 +11793,7 @@ def wet_run_inside(xy, wet):
 TUNNEL = {"m": "road_asphalt_2lane", "tl": 11.0, "p": 20}     # the road surface in a tunnel (a deck: collides)
 LOW_HOLE_M = 3.0            # m from a low arch's ends: its mouths, flat at its floor (arch_raise) and cut away ...
 LOW_HOLE_STEP = roadmesh.GRID_M + 0.5  # ... the cut a terrain grid step further (the squares from the floor up to the soil)
-TUNNEL_HOLE_MARGIN = 0.5    # m around the tube a portal's terrain hole reaches (above, below and sideways)
+TUNNEL_HOLE_MARGIN = 1.1    # m around the tube a portal's terrain hole reaches (clears 1 m lattice stalactites/mounds)
 
 
 def tunnel_hole_mask(parts, u, cx, cy, square, heights=None, mouths=None, subsea=None):
@@ -11846,10 +11846,13 @@ def tunnel_hole_mask(parts, u, cx, cy, square, heights=None, mouths=None, subsea
                     and str(_fid).split("#")[0] in subsea)
         if band:
             fast.require(667, "tunnel_holes band")
+        urban_box = bool(low and getattr(spec, "cls", "") in CONCRETE_WALL_CLASSES)
+        hole_reach = float(LOW_HOLE_M + LOW_HOLE_STEP) if (not low or urban_box) else float(LOW_HOLE_M)
+        full_carve = (not low) or urban_box
         fast._ef.tunnel_holes(mask, u, float(x0), float(y0), float(square), np.ascontiguousarray(xy),
-                              np.ascontiguousarray(z), float(hw), float(th), bool(low), bool(m0), bool(m1),
-                              float(TUNNEL_HOLE_MARGIN), float(LOW_HOLE_M if low else LOW_HOLE_M + LOW_HOLE_STEP),
-                              float(ARCH_SIDE_M + 1.0), not low, *((True,) if band else ()))
+                              np.ascontiguousarray(z), float(hw), float(th), bool(low and not urban_box), bool(m0), bool(m1),
+                              float(TUNNEL_HOLE_MARGIN), hole_reach,
+                              float(ARCH_SIDE_M + 1.0), full_carve, *((True,) if band else ()))
     if MOUTH_HANDOVER and subsea:
         _spare_mouth_ground(mask, parts, n_own, x0, y0, square, heights, mouths, subsea)
     return mask
@@ -15903,6 +15906,11 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
         drv, nl = lane_layout(spec)
         lane_pts = offset_polyline(pts, driving_offset(spec)) if highway_shoulders(spec) else pts
         for centre, t, kind_ in markings.arrows(tags, lane_pts, not spec.oneway, drv, nl, left_hand):
+            # Clip 1.16 arrows strictly outside LT junction conflict boxes (zero arrows inside 1.32 yellow box)
+            if country == "LT" and signals is not None and len(signals):
+                _sp2 = np.asarray(signals, dtype=np.float64)[:, :2]
+                if float(np.min(np.hypot(_sp2[:, 0] - float(centre[0]), _sp2[:, 1] - float(centre[1])))) < 16.0:
+                    continue
             corners, uv = markings.arrow_quad(centre, t, kind_)
             if (corners[:, 0].max() >= wexact[0] and corners[:, 0].min() < wexact[2]
                     and corners[:, 1].max() >= wexact[1] and corners[:, 1].min() < wexact[3]):
@@ -15933,6 +15941,203 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
             for c in split(densify(simplify(piece))):
                 if len(c) >= 2:
                     chunks.append(_chunk(gore_look, gw, c))
+    if country == "LT" and roads:
+        # P1-B/P1-C Vilnius KET junction markings: cluster divided dual-carriageway sub-nodes within 28 m
+        # into ONE combined junction box so crosswalks (1.13.3), stop bars (1.11), and per-lane 1.1 solid lines
+        # emit ONLY on outer perimeter legs, with full diagonal 1.32 yellow box grid and dashed 1.7 guide arcs.
+        import math as _math
+        w_look = {"m": "line_white", "tl": EDGE_LINE["tl"], "p": CENTRE["p"]}
+        y_look = {"m": "line_yellow", "tl": EDGE_LINE["tl"], "p": CENTRE["p"]}
+        sig_pts = np.asarray(signals, dtype=np.float64)[:, :2] if (signals is not None and len(signals)) else []
+
+        # Build merged junction conflict boxes + raised-island clip union (+0.15 m curb margin)
+        _jboxes_lt = []
+        _isl_union_lt = None
+        try:
+            import carriagewaymask as _cm_lt
+            from shapely.geometry import LineString as _LS, MultiLineString as _MLS, Point as _PT, Polygon as _PG
+            from shapely.ops import unary_union as _uu
+            _cwm_lt = _cm_lt.CarriagewayMask.from_roads([(r[0], r[1], r[2]) for r in roads], margin_m=0.0)
+            _jboxes_lt = _cwm_lt.merged_junction_boxes(cluster_radius_m=18.0)
+            _isl_polys = []
+            for _it in (isl or ()):
+                _rg = _it.get("ring") if isinstance(_it, dict) else None
+                if _rg is not None and len(_rg) >= 3:
+                    _p = _PG(np.asarray(_rg, dtype=np.float64)[:, :2]).buffer(0.15)
+                    if not _p.is_empty:
+                        _isl_polys.append(_p)
+            if _isl_polys:
+                _isl_union_lt = _uu(_isl_polys)
+        except Exception:
+            _jboxes_lt = []
+            _isl_union_lt = None
+
+        def _emit_mark_seg(look, width_m, p0, p1):
+            if _isl_union_lt is not None:
+                try:
+                    seg = _LS([(float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1]))])
+                    if seg.intersects(_isl_union_lt):
+                        diff = seg.difference(_isl_union_lt)
+                        parts = list(diff.geoms) if isinstance(diff, _MLS) else ([diff] if isinstance(diff, _LS) else [])
+                        for part in parts:
+                            if part.length >= 0.25:
+                                cs = list(part.coords)
+                                chunks.append(_chunk(look, width_m, np.array([[cs[0][0], cs[0][1], 0.0], [cs[-1][0], cs[-1][1], 0.0]], dtype=np.float64)))
+                        return
+                except Exception:
+                    pass
+            chunks.append(_chunk(look, width_m, np.array([[float(p0[0]), float(p0[1]), 0.0], [float(p1[0]), float(p1[1]), 0.0]], dtype=np.float64)))
+
+        # 1. Find >= 3-leg nodes inside tile, then cluster within 28 m into combined divided junctions
+        raw_nodes = []
+        for _fid, _sp, _pts, *_ in roads:
+            if len(_pts) < 2 or _sp.kind != "paved":
+                continue
+            for ep in (_pts[0, :2], _pts[-1, :2]):
+                if not (wexact[0] <= ep[0] <= wexact[2] and wexact[1] <= ep[1] <= wexact[3]):
+                    continue
+                hit_n = next((jn for jn in raw_nodes if _math.hypot(float(ep[0]) - jn[0], float(ep[1]) - jn[1]) < 6.0), None)
+                if hit_n is None:
+                    raw_nodes.append([float(ep[0]), float(ep[1]), 1])
+                else:
+                    hit_n[2] += 1
+        j_clusters = []
+        for nx_, ny_, deg in raw_nodes:
+            if deg < 3:
+                continue
+            cl = next((c for c in j_clusters if any(_math.hypot(nx_ - p[0], ny_ - p[1]) <= 28.0 for p in c)), None)
+            if cl is None:
+                j_clusters.append([(nx_, ny_)])
+            else:
+                cl.append((nx_, ny_))
+
+        for cl in j_clusters:
+            jx = float(np.mean([p[0] for p in cl]))
+            jy = float(np.mean([p[1] for p in cl]))
+            cl_rad = max((_math.hypot(p[0] - jx, p[1] - jy) for p in cl), default=0.0)
+            is_sig = any(_math.hypot(jx - float(sx), jy - float(sy)) < max(30.0, cl_rad + 14.0) for sx, sy in sig_pts)
+
+            # Collect OUTER perimeter legs only (skip short internal segments < cl_rad + 6 m inside cluster)
+            apps = []
+            seen_u = []
+            for _fid, _sp, _pts, *_ in roads:
+                if len(_pts) < 2 or _sp.kind != "paved":
+                    continue
+                d0 = _math.hypot(float(_pts[0, 0]) - jx, float(_pts[0, 1]) - jy)
+                d1 = _math.hypot(float(_pts[-1, 0]) - jx, float(_pts[-1, 1]) - jy)
+                if min(d0, d1) > cl_rad + 12.0:
+                    continue
+                if max(d0, d1) < cl_rad + 8.0:
+                    continue  # internal connecting carriageway inside the divided junction box
+                far_pt = _pts[-1, :2] if d0 <= d1 else _pts[0, :2]
+                vec = far_pt - np.array([jx, jy], dtype=np.float64)
+                L = max(_math.hypot(float(vec[0]), float(vec[1])), 1e-6)
+                ux, uy = float(vec[0]) / L, float(vec[1]) / L
+                w_m = max(3.5, float(getattr(_sp, "width", 7.0) or 7.0))
+                lanes = max(1, int(round(w_m / 3.25)))
+                # Merge parallel one-way legs in the same direction (sum width & lanes!)
+                merged_ap = next((a for a in apps if ux * a["dir"][0] + uy * a["dir"][1] > 0.85), None)
+                if merged_ap is not None:
+                    merged_ap["width"] = min(22.0, merged_ap["width"] + w_m)
+                    merged_ap["half_width"] = merged_ap["width"] * 0.5
+                    merged_ap["lanes"] += lanes
+                    continue
+                apps.append({"dir": (ux, uy), "dir_xy": (ux, uy), "width": w_m, "half_width": w_m * 0.5,
+                             "lanes": lanes, "cls": _sp.cls, "signalized": is_sig})
+            if len(apps) < 3:
+                continue
+
+            cross_hw = max(a["half_width"] for a in apps)
+            box_r = max(8.0, cl_rad + cross_hw * 0.75)
+
+            # Perimeter markings on each outer leg
+            for a in apps:
+                ux, uy = a["dir"]
+                nx, ny = -uy, ux
+                hw = a["half_width"]
+                lanes = max(1, a["lanes"])
+                sd = box_r + 4.8  # stop bar cleanly outside the 1.13.3 crossing and conflict box
+                # 1.11 thick 0.40 m white stop bar across incoming half (or full width for one-way incoming)
+                sx, sy = jx + ux * sd, jy + uy * sd
+                is_ow = bool(a.get("oneway", False))
+                if is_ow:
+                    _emit_mark_seg(w_look, 0.40, (sx + nx * hw, sy + ny * hw), (sx - nx * hw, sy - ny * hw))
+                    in_lanes = max(1, lanes)
+                    lane_w = (2.0 * hw) / in_lanes
+                    for li in range(1, in_lanes):
+                        lat = -hw + li * lane_w
+                        lx0, ly0 = sx + nx * lat, sy + ny * lat
+                        _emit_mark_seg(w_look, 0.12, (lx0, ly0), (lx0 + ux * 18.0, ly0 + uy * 18.0))
+                else:
+                    _emit_mark_seg(w_look, 0.40, (sx, sy), (sx - nx * hw, sy - ny * hw))
+                    in_lanes = max(1, lanes // 2) if lanes >= 2 else 1
+                    lane_w = hw / in_lanes
+                    for li in range(in_lanes):
+                        lat = -li * lane_w
+                        lx0, ly0 = sx + nx * lat, sy + ny * lat
+                        _emit_mark_seg(w_look, 0.12, (lx0, ly0), (lx0 + ux * 18.0, ly0 + uy * 18.0))
+                # 1.13.3 two clean parallel rows of 0.40 m dashed crossing blocks (3.0 m apart) outside conflict box
+                if is_sig or lanes >= 2:
+                    for off_c in (-1.6, -4.6):
+                        cx0, cy0 = jx + ux * (sd + off_c), jy + uy * (sd + off_c)
+                        n_blk = max(2, int(a["width"] // 1.0))
+                        for bi in range(n_blk):
+                            t0 = -hw + bi * 1.0 + 0.15
+                            t1 = min(hw, t0 + 0.50)
+                            if t1 > t0 + 0.1:
+                                _emit_mark_seg(w_look, 0.40, (cx0 + nx * t0, cy0 + ny * t0), (cx0 + nx * t1, cy0 + ny * t1))
+                    # Flush concrete pedestrian refuge cut-through ONLY when a real raised median island intersects the crossing
+                    if _isl_union_lt is not None and (lanes >= 4 or a["width"] >= 11.0):
+                        rmid_x, rmid_y = jx + ux * (sd - 3.1), jy + uy * (sd - 3.1)
+                        try:
+                            if _isl_union_lt.contains(_PT(rmid_x, rmid_y)):
+                                ref_look = {"m": "vilnius_walk_trinkeles", "tl": 2.0, "p": CENTRE["p"]}
+                                chunks.append(_chunk(ref_look, 3.0, np.array([
+                                    [rmid_x - nx * 1.4, rmid_y - ny * 1.4, 0.0],
+                                    [rmid_x + nx * 1.4, rmid_y + ny * 1.4, 0.0],
+                                ], dtype=np.float64)))
+                        except Exception:
+                            pass
+
+            # Dashed 1.7 curved Bezier guide arcs across conflict box (1.0 m dash / 1.0 m gap)
+            for ia in range(min(2, len(apps))):
+                p0 = apps[ia]["dir"]
+                p1 = apps[(ia + 1) % len(apps)]["dir"]
+                q0 = np.array([jx + p0[0] * box_r, jy + p0[1] * box_r])
+                q2 = np.array([jx + p1[0] * box_r, jy + p1[1] * box_r])
+                q1 = np.array([jx, jy])
+                ts = np.linspace(0.0, 1.0, 15)
+                arc = ((1 - ts)[:, None] ** 2) * q0 + (2 * (1 - ts) * ts)[:, None] * q1 + (ts[:, None] ** 2) * q2
+                for k in range(0, len(arc) - 1, 2):
+                    _emit_mark_seg(w_look, 0.12, (arc[k, 0], arc[k, 1]), (arc[k + 1, 0], arc[k + 1, 1]))
+
+            # Full 1.32 yellow box junction grid sized to merged conflict_poly (border + 2.5 m diagonal crisscross grid)
+            _main_jb = None
+            if _jboxes_lt:
+                try:
+                    _cand_jb = min(_jboxes_lt, key=lambda jb: jb.distance(_PT(jx, jy)))
+                    if _cand_jb.distance(_PT(jx, jy)) <= 15.0:
+                        _main_jb = _cand_jb
+                except Exception:
+                    _main_jb = None
+            box132 = markings.ket_132_yellow_box((jx, jy), apps, conflict_poly=_main_jb)
+            if box132 is not None:
+                c4 = np.asarray(box132["polygon"], dtype=np.float64)
+                for ei in range(4):
+                    a2, b2 = c4[ei], c4[(ei + 1) % 4]
+                    _emit_mark_seg(y_look, 0.24, a2, b2)
+                # Full diagonal yellow crisscross grid (2.5 m spacing, boosted 0.20 m daylight contrast)
+                u_vec = c4[1] - c4[0]
+                v_vec = c4[3] - c4[0]
+                u_len = max(_math.hypot(float(u_vec[0]), float(u_vec[1])), 1e-6)
+                v_len = max(_math.hypot(float(v_vec[0]), float(v_vec[1])), 1e-6)
+                n_grid = max(3, int(round(max(u_len, v_len) / 2.5)))
+                for gi in range(1, n_grid):
+                    f = gi / n_grid
+                    _emit_mark_seg(y_look, 0.20, c4[0] + u_vec * f, c4[0] + v_vec * f)
+                    _emit_mark_seg(y_look, 0.20, c4[2] - u_vec * f, c4[2] - v_vec * f)
+                    _emit_mark_seg(y_look, 0.20, c4[1] - u_vec * f, c4[1] + v_vec * f)
+                    _emit_mark_seg(y_look, 0.20, c4[3] + u_vec * f, c4[3] - v_vec * f)
     runs_near = []                              # sidewalk runs near the tile, before clipping (walks: below)
     # a parking aisle lies in a paved lot (painted asphalt: surface.photo_lots): no gravel edge along it (a dirt strip
     # stood across the asphalt between the stall rows, Canton, 2026-10-28)
@@ -18134,3 +18339,9 @@ def collider_boxes(walks, chunks):
         if c.get("deck") and len(c["n"]) > 1:
             add("deck", c["n"], float(c["w"]) / 2 + 1.0, -roadmesh.DECK_DEPTH - 1.0, 2.0)
     return out
+
+
+def carriageway_mask(roads_out, margin_m=0.40):
+    """Shared 2D layer- and local-Z-aware carriageway exclusion & clipping mask (P3-B)."""
+    import carriagewaymask
+    return carriagewaymask.CarriagewayMask.from_roads(roads_out, margin_m=margin_m)

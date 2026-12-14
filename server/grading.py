@@ -3151,6 +3151,14 @@ class _Planner:
                 except Exception as e:      # the road's own core rather than none
                     _caught(e)
                     log.debug("grading: hairpins of %s: %s: %s", key, type(e).__name__, e)
+            if plans:
+                try:            # P3-B driveability pass (junction continuity + longitudinal smoothing, before calming & box trim)
+                    import roaddriveability
+                    if roaddriveability.P3B_DRIVEABILITY_ON:
+                        roaddriveability.apply_to_cell_plans(plans, pspecs)
+                except Exception as e:
+                    _caught(e)
+                    log.debug("grading: p3b driveability of %s: %s: %s", key, type(e).__name__, e)
             if (drivefeat.CALMING or drivefeat.UNPAVED) and plans:
                 # the mapped speed bumps / humps / tables in the roads' profiles (calming.py), after every pass that
                 # moves a road's heights (before the corners graded to them and the trim to the cell's box)
@@ -9779,7 +9787,7 @@ def under_dip(d, depth, room=(math.inf, math.inf)):
 
 
 RAMP_ENVELOPE_ON = os.environ.get("BNE_RAMP_ENVELOPE", "on") != "off"
-BREAK_STEP_M = 0.3          # m: roads meeting this far apart at a node are a break (ramp_envelope) ...
+BREAK_STEP_M = 0.05         # m: roads meeting this far apart at a node are a break (ramp_envelope; P3-B lowered from 0.3) ...
 BREAK_GRADE = 0.12          # ... and a raised road climbing faster than this (and than before the passes)
 RAMP_GRADE = 0.06            # the steepest a road is left climbing to a raised junction or approach (ramp_envelope)
 RAMP_NODE_M = 1.5           # m: road ends this close are one node

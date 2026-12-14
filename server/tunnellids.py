@@ -30,7 +30,8 @@ import numpy as np
 import dmath
 import dnp
 
-ON = os.environ.get("BNE_TUNNEL_LIDS", "off").lower() in ("1", "on", "true")
+_default_lids = "on" if os.environ.get("BNE_LOCAL_DEM_DIR", "").strip() else "off"
+ON = os.environ.get("BNE_TUNNEL_LIDS", _default_lids).lower() in ("1", "on", "true")
 
 LID_FLOOR_M = 1.0       # m: the road on top's DEM this near the tunnel's floor at the crossing: in the trench
 LID_REACH_M = 60.0      # m along the road on top, either side of the crossing, where it must climb out of the trench

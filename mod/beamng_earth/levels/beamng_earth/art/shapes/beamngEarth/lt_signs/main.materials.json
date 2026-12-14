@@ -1,0 +1,29 @@
+{
+  "bne_lt_signs": {
+    "name": "bne_lt_signs",
+    "mapTo": "bne_lt_signs",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "4c1f3b0e-7a52-5d1e-9b7c-2f6d8e0a1b49",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_signs/lt_signs_albedo.png",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_signs/lt_signs_normal.png",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_signs/lt_signs_roughness.png",
+        "metallicMap": "/levels/beamng_earth/art/shapes/beamngEarth/lt_signs/lt_signs_metallic.png",
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "roughnessFactor": 1.0,
+        "metallicFactor": 1.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ]
+  }
+}

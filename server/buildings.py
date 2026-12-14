@@ -7033,8 +7033,21 @@ def centres(items, tx, ty):
 
 
 def _exclude_vilnius_static(frame, items, x0, y0):
-    """Vilnius: leave out the OSM buildings the static 3d.vilnius.lt chunks replace (pastataibld.exclude_static)."""
-    if not items or os.environ.get("BNE_VILNIUS_LOD2_STATIC", "").strip() != "1":
+    """Vilnius: leave out the OSM buildings the static 3d.vilnius.lt chunks replace (pastataibld.exclude_static),
+    plus the Gediminas Hilltop plateau (54.6866..54.6873, 25.2904..25.2916) where custom castle ruins sit."""
+    if not items:
+        return items
+    try:
+        centers = np.array([it[0].ring.mean(axis=0) + (x0, y0) for it in items], dtype=np.float64)
+        la_c, lo_c, _ = frame.enu_to_geodetic(centers[:, 0], centers[:, 1], np.zeros(len(centers)))
+        in_ged = (la_c >= 54.6866) & (la_c <= 54.6873) & (lo_c >= 25.2904) & (lo_c <= 25.2916)
+        if in_ged.any():
+            items = [it for it, ex in zip(items, in_ged) if not ex]
+            if not items:
+                return items
+    except Exception:
+        pass
+    if os.environ.get("BNE_VILNIUS_LOD2_STATIC", "").strip() != "1":
         return items
     import pastataibld
     return pastataibld.exclude_static(frame, items, x0, y0)
@@ -7104,7 +7117,7 @@ def road_tile(
             # standing alone (Birutes g. by Vingis park). Only with the Pastatai_3D data at hand (else none drawn).
             try:
                 if pastataibld._get_state():
-                    keep = pastataibld.uncovered_items(frame, tx, ty, items)
+                    keep = pastataibld.uncovered_items(frame, tx, ty, draw_items)
                     keep = list(keep or []) + pastataibld.gen_items(frame, tx, ty, ground)   # (generated look)
                     if keep:
                         meshes = list(build_parts(keep, with_lod=True) or [])[:roads.BLD_PARTS_MAX]

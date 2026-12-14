@@ -91,7 +91,7 @@ def material_json(base_vfs):
     for name, (rgb, rough, metal) in MATERIALS.items():
         out[name] = {
             "name": name, "mapTo": name, "class": "Material", "persistentId": "vilnius-lm-" + name, "version": 1.5,
-            "Stages": [{"baseColorMap": base_vfs + "/landmarks/white.png", "baseColorFactor": [*rgb, 1.0],
+            "Stages": [{"baseColorMap": base_vfs + "/landmarks/white.dds", "baseColorFactor": [*rgb, 1.0],
                         "roughnessFactor": rough, "metallicFactor": metal, "useAnisotropic": True}, {}, {}, {}],
             "translucentBlendOp": "None",
         }
@@ -804,6 +804,8 @@ def hide_in_chunks(lod2_dir, backup_dir=None, check=False, log=print):
                     st = max(int(i.get("offset")) for i in ins) + 1
                     vo = [int(i.get("offset")) for i in ins if i.get("semantic") == "VERTEX"][0]
                     pe = tri.find(Q + "p")
+                    if pe is None or not pe.text:
+                        continue
                     idx = np.array(pe.text.split(), np.int64).reshape(-1, 3, st)
                     cut = inside[idx[:, :, vo]].all(1)
                     if not cut.any():
@@ -903,10 +905,36 @@ def main(argv=None):
         write_png1(os.path.join(outdir, "white.png"))
         for fn, writer in TEXTURES.items():
             writer(os.path.join(outdir, fn))
+        # P1-A DDS discipline: convert all landmark PNGs to mipmapped DDS via texconv and delete PNGs (0 PNGs in mod)
+        import subprocess
+        texconv = os.path.join(os.path.dirname(REPO), "tools", "texconv.exe")
+        if os.path.isfile(texconv):
+            for fn in sorted(os.listdir(outdir)):
+                if fn.lower().endswith(".png"):
+                    src_png = os.path.join(outdir, fn)
+                    fmt = "BC7_UNORM" if "perf" in fn.lower() else "BC1_UNORM"
+                    subprocess.run([texconv, "-f", fmt, "-m", "0", "-y", "-o", outdir, src_png],
+                                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    os.remove(src_png)
         man_dir = os.path.dirname(outdir) if not a.out else outdir
-        with open(os.path.join(man_dir, "landmarks_manifest.json"), "w", encoding="utf-8") as f:
+        man_path = os.path.join(man_dir, "landmarks_manifest.json")
+        merged = []
+        if os.path.isfile(man_path):
+            try:
+                old_man = json.load(open(man_path, encoding="utf-8"))
+                merged = list(old_man.get("landmarks", []))
+            except Exception:
+                merged = []
+        by_id = {e["id"]: i for i, e in enumerate(merged) if isinstance(e, dict) and "id" in e}
+        for e in entries:
+            if e["id"] in by_id:
+                merged[by_id[e["id"]]] = e
+            else:
+                by_id[e["id"]] = len(merged)
+                merged.append(e)
+        with open(man_path, "w", encoding="utf-8") as f:
             json.dump({"version": VERSION, "materials": "landmarks/vilnius_landmark_models.materials.json",
-                       "load_radius_m": 1500, "landmarks": entries}, f, indent=2)
+                       "load_radius_m": 1500, "landmarks": merged}, f, indent=2)
     return 0 if all_ok else 1
 
 

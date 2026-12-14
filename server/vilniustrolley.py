@@ -311,7 +311,7 @@ def _near(segs, x, y, r):
     return a[m], b[m], h[m]
 
 
-def pole_spot(p, n, half_w, segs, side):
+def pole_spot(p, n, half_w, segs, side, mask=None):
     """The first spot along side * n from the road's axis p, at least POLE_OUT_M past this carriageway's edge, that is
     POLE_CLEAR_M clear of every drawn carriageway (a median wide enough, else past the other carriageway's far edge),
     within POLE_SEARCH_M; None: no room (no pole there)."""
@@ -320,6 +320,10 @@ def pole_spot(p, n, half_w, segs, side):
     while d <= half_w + POLE_SEARCH_M:
         x, y = float(p[0] + side * n[0] * d), float(p[1] + side * n[1] * d)
         if _clearance(x, y, local) >= POLE_CLEAR_M:
+            if mask is not None and (mask.contains(x, y, margin_m=0.40) or mask.is_in_junction(x, y, margin_m=0.40)
+                                     or mask.on_bridge_deck(x, y, margin_m=0.40)):
+                d += POLE_STEP_M
+                continue
             return x, y
         d += POLE_STEP_M
     return None
@@ -356,7 +360,25 @@ def tile(frame, tx, ty, md, elev, props, wires, near_roads=None):
             work.append((str(fid), sp, half_w, run))
     if not work:
         return 0
+    import carriagewaymask
+    mask = carriagewaymask.CarriagewayMask.from_roads(near_roads, margin_m=0.40)
     plans = [[station_plan(p, t, pole, sp, hw, segs) for p, t, pole in run] for _fid, sp, hw, run in work]
+    # Enforce CarriagewayMask (0.40 m margin + junction/bridge rejection) on every planned trolley pole
+    for plan in plans:
+        for idx_s, (poles_s, spans_s) in enumerate(plan):
+            if not poles_s:
+                continue
+            new_poles = []
+            for (px, py), toward, double in poles_s:
+                status, rx, ry = mask.relocate_to_curb(px, py, margin_m=0.40, target_offset_m=0.55, max_shift_m=3.5)
+                if status == "dropped" or rx is None or ry is None:
+                    new_poles = []
+                    break
+                new_poles.append(((rx, ry), toward, double))
+            if not new_poles:
+                plan[idx_s] = ([], [])
+            else:
+                plan[idx_s] = (new_poles, spans_s)
     xy = []
     for (_fid, _sp, _hw, run), plan in zip(work, plans):
         for (p, _t, _pole), (poles, _spans) in zip(run, plan):
