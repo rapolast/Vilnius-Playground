@@ -567,6 +567,13 @@ def write_materials(lod2_dir):
                 e = material_entry({"material": mat, "texture": d["texture"]})
                 e["Stages"][0].update(roughnessFactor=d.get("rough", 0.45), metallicFactor=d.get("metal", 0.15))
                 data[mat] = e
+    for e in data.values():   # textures converted to .dds (the .cdae compile refuses .png albedo): point at those
+        st0 = (e.get("Stages") or [{}])[0]
+        m = st0.get("baseColorMap", "")
+        if m.lower().endswith(".png"):
+            dds = os.path.join(lod2_dir, m.split("/vilnius_lod2/", 1)[-1].replace("/", os.sep))[:-4] + ".dds"
+            if os.path.isfile(dds):
+                st0["baseColorMap"] = m[:-4] + ".dds"
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
@@ -742,6 +749,9 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
         for tri in mesh.findall(Q + "triangles"):
             if tri.get("material") in taken:
                 continue
+            pe_ = tri.find(Q + "p")
+            if pe_ is None or not (pe_.text or "").strip():      # empty block (count 0) left by an earlier patch
+                continue
             inputs = tri.findall(Q + "input")
             stride = max(int(i.get("offset", "0")) for i in inputs) + 1
             p = np.array(tri.find(Q + "p").text.split(), np.int64).reshape(-1, 3, stride)
@@ -907,11 +917,64 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
     return "patched", n_total
 
 
+def patch_compiled(dae_path, pl, backup_dir=None, check=False, log=print):
+    """The chunk was compiled to .cdae and its .dae moved to _archive_vilnius_lod2_dae: patch the archived .dae in a
+    scratch folder, re-compile it with compile_vilnius_lod2_cdae and put the .cdae back (old one backed up). The
+    patched .dae replaces the archived one so later compiles keep the look."""
+    import tempfile
+    import compile_vilnius_lod2_cdae as cc
+    name = os.path.basename(dae_path)
+    lod2_dir = os.path.dirname(dae_path)
+    arch = os.path.join(cc.ARCHIVE_DIR, name)
+    if not os.path.isfile(arch):
+        log(f"[landmarks] {pl['id']}: {name[:-4]}.cdae has no archived .dae ({arch}); cannot patch, skipped")
+        return "no-source", 0
+    bm = building_mesh(pl["bld"])
+    if bm is None:
+        return "no-building", 0
+    with tempfile.TemporaryDirectory() as tmp:
+        work = os.path.join(tmp, name)
+        shutil.copy2(arch, work)
+        st, n = patch_plain(work, pl, bm, check=check)
+        if st != "patched":
+            return st, n
+        for fn in os.listdir(lod2_dir):
+            if fn.lower().endswith(".materials.json"):
+                shutil.copy2(os.path.join(lod2_dir, fn), tmp)
+        old = (cc.LOD2_DIR, cc.BNG_TEMP, cc.ARCHIVE_DIR)
+        cc.LOD2_DIR, cc.BNG_TEMP, cc.ARCHIVE_DIR = tmp, os.path.join(tmp, "-"), os.path.join(tmp, "-")
+        try:
+            rel, stats = cc.compile_one(name, cc.load_materials_map(), archive_dae=False, clear_temp=False)
+        finally:
+            cc.LOD2_DIR, cc.BNG_TEMP, cc.ARCHIVE_DIR = old
+        dst = dae_path[:-4] + ".cdae"
+        if backup_dir:
+            os.makedirs(backup_dir, exist_ok=True)
+            for src_ in (dst, arch):
+                b_ = os.path.join(backup_dir, os.path.basename(src_))
+                if not os.path.exists(b_):
+                    shutil.copy2(src_, b_)
+        shutil.copy2(os.path.join(tmp, rel), dst + ".tmp")
+        os.replace(dst + ".tmp", dst)
+        shutil.copy2(work, arch + ".tmp")
+        os.replace(arch + ".tmp", arch)
+    log(f"[landmarks] {pl['id']}: {name[:-4]}.cdae re-compiled ({stats['tris_cdae']} tris, parity ok)")
+    return "patched", n
+
+
 def apply_plain(lod2_dir, backup_dir=None, check=False, only=None, ids=None, log=print):
     res = []
     for pl in PLAIN_LOOKS:
         if ids and pl["id"] not in ids and pl.get("group") not in ids:
             continue
+        cdae_jobs = []
+        for cx, cy in pl["cells"]:   # chunks compiled to binary .cdae (compile_vilnius_lod2_cdae.py) have no .dae
+            d = os.path.join(lod2_dir, f"vilnius_chunk_{cx}_{cy}.dae")
+            if not os.path.isfile(d) and os.path.isfile(d[:-4] + ".cdae") and not only:
+                cdae_jobs.append(d)
+        for d in cdae_jobs:
+            st, n = patch_compiled(d, pl, backup_dir=backup_dir, check=check, log=log)
+            res.append((d[:-4] + ".cdae", st, n))
         paths = [os.path.join(lod2_dir, f"vilnius_chunk_{cx}_{cy}.dae") for cx, cy in pl["cells"]]
         paths = [p for p in paths if os.path.isfile(p)
                  and (not only or os.path.normcase(os.path.abspath(p)) in only)]
@@ -943,6 +1006,14 @@ def apply_all(lod2_dir, backup_dir=None, check=False, only=None, log=print, ids=
     wrote). With only set and none of them a landmark shape, nothing is done (no texture writes).
     ids: restrict to these landmark / plain-look ids."""
     plain = apply_plain(lod2_dir, backup_dir=backup_dir, check=check, only=only, ids=ids, log=log)
+    if not ids:
+        try:                # (hand-built landmark models: the baked blocks under them hidden again after a re-bake)
+            import vilnius_landmark_models as vlm
+            if only is None or any(os.path.basename(p) in [os.path.basename(x) for h in vlm.HIDE.values()
+                                                           for x in h["shapes"]] for p in only):
+                vlm.hide_in_chunks(lod2_dir, backup_dir=backup_dir, check=check, log=log)
+        except Exception as e:      # pragma: no cover
+            log(f"[landmarks] landmark models: {type(e).__name__}: {e}")
     return plain + _apply_landmarks(lod2_dir, backup_dir, check, only, log, ids)
 
 
