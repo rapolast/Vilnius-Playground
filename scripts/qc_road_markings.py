@@ -42,6 +42,10 @@ CLS_WIDTH = {
     "living_street": 4.5, "service": 4.0, "busway": 7.0,
 }
 DRIVEABLE = set(CLS_WIDTH.keys())
+# Footways, paths, cycleways, pedestrian streets: their own non-car category (qc_walks.py), never in the carriageway
+# mask, the islands or the KET markings; only their overlap with the carriageways is measured.
+import qc_walks  # noqa: E402
+NON_CAR = set(qc_walks.NON_CAR_CLASSES)
 
 
 def _render_kalvariju_preview(near_roads, isl_list, box_132, gore_list):
@@ -103,6 +107,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tiles", action="store_true")
     ap.add_argument("--full-city", action="store_true")
+    ap.add_argument("--strict-walks", action="store_true",
+                    help="fail on footway / cycleway lines running inside a carriageway (reported either way)")
     args = ap.parse_args()
 
     roads_doc = json.load(open(DATA_ROOT / "city" / "vilnius_qc_roads.json", encoding="utf-8"))
@@ -138,6 +144,10 @@ def main() -> int:
 
     mask = cm.CarriagewayMask.from_roads(near_roads, margin_m=0.0)
     isl_list = islands_mod.extract_traffic_islands(near_roads, mask)
+
+    # Non-car ways (qc_walks.py): exempt from the car checks; their carriageway overlap reported
+    walk_near = qc_walks.near(qc_walks.load(DATA_ROOT), lat0, lon0, HALF)
+    walk_stats = qc_walks.overlap(walk_near, lambda x, y: mask.contains(x, y, margin_m=0.0))
 
     # Also test a synthetic crosswalk refuge island if OSM/geometric count is small
     intruding_verts = 0
@@ -187,7 +197,14 @@ def main() -> int:
     print(f"islands_extracted={len(isl_list)} | gore_noses_115={len(gore_list)} | ket_132_yellow_box={box_132 is not None}")
     print(f"intruding_island_verts={intruding_verts} | vertical_90deg_walls={vertical_walls} | height_failures={height_failures}")
 
-    if intruding_verts > 0 or vertical_walls > 0 or height_failures > 0 or box_132 is None:
+    print(f"non_car_ways={walk_stats['walk_lines']} ({walk_stats['walk_km']} km, bike {walk_stats['bike_lines']} / "
+          f"{walk_stats['bike_km']} km) | walk_carriageway_overlaps={walk_stats['overlaps']} "
+          f"({walk_stats['overlap_m']} m){' [strict]' if args.strict_walks else ' [report only]'}")
+    for sp in walk_stats["spots"][:10]:
+        print(f"  overlap: way {sp[0]} ({sp[1]}) at local ({sp[2]}, {sp[3]}) m, {sp[4]:.0f} m inside a carriageway")
+    walk_fail = args.strict_walks and walk_stats["overlaps"] > 0
+
+    if intruding_verts > 0 or vertical_walls > 0 or height_failures > 0 or box_132 is None or walk_fail:
         print("FAIL: qc_road_markings gate failed.")
         return 1
     print("PASS: qc_road_markings gate passed (0 violations).")

@@ -78,7 +78,9 @@ class Place(unittest.TestCase):
             self.skipTest("no manifest")
         man = json.load(open(p))
         for m, v in man.items():
-            self.assertEqual(v["collision"], not m.startswith(("delineator", "scooter", "cone")), m)
+            # (light ones, and the overhead ones hung on a post or a wall: a lamp banner, a projecting shop sign)
+            self.assertEqual(v["collision"], not m.startswith(("delineator", "scooter", "cone", "lamp_banner", "shop_sign")),
+                             m)
             self.assertIn(m, vp.MODELS)
             self.assertAlmostEqual(vp.MODELS[m][0], v["height_m"], delta=0.011)
 

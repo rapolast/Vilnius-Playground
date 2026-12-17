@@ -20,6 +20,8 @@ The access token comes ONLY from the MAPILLARY_TOKEN environment variable. It is
     ... --directions        also ask the Graph API for each sign's aligned_direction (about one request per sign,
                             cached in mapillary_mvt\\directions.jsonl, resumable)
     ... --tiles 9334 9348 5199 5213  --threads 6  --refresh  --out-dir DIR
+    ... --streetprops       offline: vilnius_mapillary_streetprops.npz (hydrants, parking meters, banners, shop signs,
+                            manholes, catch basins) from the cached point tiles only, for server/vilniusmly.py
 
 Needs only the Python standard library and numpy (no protobuf / mapbox_vector_tile package).
 Data: Mapillary (c) Mapillary contributors, CC BY-SA 4.0.
@@ -376,6 +378,62 @@ def save(kind, rows, out_dir, dirs=None):
     return name, counts
 
 
+# ---------------------------------------------------------------- street props (offline, from the cached tiles)
+# Mapillary value -> the short class server/vilniusmly.py places (2026-12-16: hydrants, JUDU pay stations, lamp
+# banners, projecting shop signs as models; manholes and storm grates as road-surface decals). The tiles' values carry
+# no "--g1" suffix ("object--fire-hydrant"); a suffixed spelling ("object--fire-hydrant--g1") is matched too.
+STREET_PROPS = (("object--fire-hydrant", "hydrant"), ("object--parking-meter", "parking_meter"),
+                ("object--banner", "banner"), ("object--sign--store", "store_sign"),
+                ("object--manhole", "manhole"), ("object--catch-basin", "catch_basin"))
+STREETPROPS_NPZ = "vilnius_mapillary_streetprops.npz"
+
+
+def street_class(value):
+    """1-based index into STREET_PROPS of a Mapillary point value, 0 for any other value."""
+    for k, (base, _) in enumerate(STREET_PROPS, 1):
+        if value == base or value.startswith(base + "--"):
+            return k
+    return 0
+
+
+def save_streetprops(rows, out_dir):
+    """vilnius_mapillary_streetprops.npz: lat, lon, cls (1-based into classes), last_seen, id. Returns {class: count}."""
+    ids = sorted(i for i in rows if street_class(rows[i][2]))
+    cls = np.array([street_class(rows[i][2]) for i in ids], dtype=np.uint8)
+    arr = dict(
+        id=np.array(ids, dtype=np.int64),
+        lat=np.array([rows[i][0] for i in ids], dtype=np.float64),
+        lon=np.array([rows[i][1] for i in ids], dtype=np.float64),
+        cls=cls,
+        classes=np.array([c for _, c in STREET_PROPS], dtype=str),
+        values=np.array([v for v, _ in STREET_PROPS], dtype=str),
+        last_seen=np.array([rows[i][4] for i in ids], dtype=np.int64),
+        licence=np.array("Mapillary (c) Mapillary contributors, CC BY-SA 4.0", dtype=str),
+    )
+    tmp = os.path.join(out_dir, STREETPROPS_NPZ + ".part.npz")
+    np.savez_compressed(tmp, **arr)
+    os.replace(tmp, os.path.join(out_dir, STREETPROPS_NPZ))
+    return {name: int((cls == k).sum()) for k, (_, name) in enumerate(STREET_PROPS, 1)}
+
+
+def export_streetprops(tiles, out_dir):
+    """Decode the cached point tiles (no token, no network) and write STREETPROPS_NPZ; prints the counts."""
+    d = os.path.join(out_dir, "mapillary_mvt", TILESETS["points"][0])
+    x0, x1, y0, y1 = tiles
+    jobs = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+    missing = [j for j in jobs if not os.path.exists(os.path.join(d, "%d_%d_%d.mvt" % (Z, j[0], j[1])))]
+    if missing:
+        print("[mapillary] WARNING: %d of %d point tiles are not cached (they are skipped, nothing is downloaded)"
+              % (len(missing), len(jobs)), file=sys.stderr)
+    rows = collect("points", d, jobs)
+    counts = save_streetprops(rows, out_dir)
+    print("[mapillary] street props from %d cached point features -> %s" % (len(rows), STREETPROPS_NPZ))
+    for (value, name) in STREET_PROPS:
+        print("  %-24s %-14s %7d" % (value, name, counts[name]))
+    print("  %-24s %-14s %7d" % ("total", "", sum(counts.values())))
+    return counts
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--tiles", nargs=4, type=int, metavar=("X0", "X1", "Y0", "Y1"), default=list(TILES))
@@ -384,9 +442,15 @@ def main(argv=None):
     ap.add_argument("--directions", action="store_true", help="also fetch each sign's aligned_direction")
     ap.add_argument("--out-dir", default=CITY_DIR)
     ap.add_argument("--only", choices=("signs", "points"), help="one layer only")
+    ap.add_argument("--streetprops", action="store_true",
+                    help="offline: only write %s from the cached point tiles (no token, no download; the signs and "
+                         "points .npz are left as they are)" % STREETPROPS_NPZ)
     a = ap.parse_args(argv)
 
     out_dir = os.path.abspath(a.out_dir)
+    if a.streetprops:
+        export_streetprops(a.tiles, out_dir)
+        return 0
     cache = os.path.join(out_dir, "mapillary_mvt")
     os.makedirs(cache, exist_ok=True)
     t0 = time.time()

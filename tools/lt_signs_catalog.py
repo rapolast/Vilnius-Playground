@@ -17,8 +17,8 @@ TRI_W, CIRCLE_D, OCT_W, DIAMOND_W, SQ_W, SUB_W, BOARD_W, PLAQUE_W = 0.90, 0.60, 
 SIGNS = {}
 
 
-def _add(key, code, shape, w, band="sq", src=None, gen=None, mly=(), role="sign"):
-    SIGNS[key] = dict(code=code, shape=shape, w=w, band=band, src=src, gen=gen, mly=list(mly), role=role)
+def _add(key, code, shape, w, band="sq", src=None, gen=None, mly=(), role="sign", page="a"):
+    SIGNS[key] = dict(code=code, shape=shape, w=w, band=band, src=src, gen=gen, mly=list(mly), role=role, page=page)
 
 
 def _svg(code):
@@ -34,7 +34,7 @@ for code, mly in (("101", ["warning--railroad-crossing-with-barriers--g1"]),
                   ("102", ["warning--railroad-crossing-without-barriers--g1",
                            "warning--railroad-crossing-without-barriers--g3"]),
                   ("106", ["warning--roadworks--g1", "warning--roadworks--g2", "warning--roadworks--g3"]),
-                  ("110", ["warning--junction-with-a-side-road-perpendicular-right--g1"]),
+                  ("110", ["warning--junction-with-a-side-road-perpendicular-left--g1"]),   # (2026-12-16: the drawing is the LEFT side road; right = 109)
                   ("111", ["warning--roundabout--g1"]),
                   ("112", ["warning--traffic-signals--g1", "warning--traffic-signals--g3"]),
                   ("113", ["warning--curve-right--g1"]),
@@ -209,10 +209,8 @@ SKIP = {"information--general-directions--g1": "dirsigns (OSM destination boards
         "regulatory--texts-one-line--g1": "free text, not modelled",
         "complementary--texts-two-lines--g1": "free text, not modelled",
         "information--bicycles-crossing--g1": "not modelled",
-        "information--stairs--g1": "not modelled",
         "information--highway-interchange--g1": "highwaysigns",
-        "information--vehicles-on-rails--g1": "not modelled",
-        "complementary--soft-shoulder--g1": "not modelled"}
+        "information--vehicles-on-rails--g1": "not modelled"}
 
 BACKS = ("back_clean", "back_clamp", "back_grime")          # galvanised back faces
 FLUORO = ("fluoro_a", "fluoro_b", "fluoro_c")               # yellow-green backing frames
@@ -223,9 +221,211 @@ FINISH = {"galv": ((152, 157, 160), 0.42, 0.85), "black9004": ((30, 31, 33), 0.5
           "steel_dark": ((72, 76, 80), 0.5, 0.6)}
 
 
+# ======================================================================================================================
+# Round "all KET" (Rapolas 2026-12-16): every remaining fixed-icon KET drawing of data/lithuania/city/ket_svg (1xx, 3xx,
+# 4xx, 5xx, 7xx, 8xx, 9xx; plus 636 / 636a, the camera signs Mapillary sees), on the second atlas page B (material
+# bne_lt_signs_b) so page A stays as it was. 6xx direction / variable-text boards stay with dirsigns.
+ASPECT_B = {  # code: (drawing in ket_svg, width / height of its painted extent), measured 2026-12-16
+    "103": ("103__LT_road_sign_103.svg", 1.136), "104": ("104__LT_road_sign_104.svg", 1.136), "105": ("105__LT_road_sign_105.svg", 1.136),
+    "107": ("107__LT_road_sign_107.svg", 1.136), "108": ("108__LT_road_sign_108.svg", 1.136), "109": ("109__LT_road_sign_109.svg", 1.136),
+    "115": ("115__LT_road_sign_115.svg", 1.136), "116": ("116__LT_road_sign_116.svg", 1.136), "117": ("117__LT_road_sign_117.svg", 1.136),
+    "118": ("118__LT_road_sign_118.svg", 1.136), "121": ("121__LT_road_sign_121.svg", 1.136), "122": ("122__LT_road_sign_122.svg", 1.136),
+    "128": ("128__LT_road_sign_128.svg", 1.136), "130": ("130__LT_road_sign_130.svg", 1.136), "132": ("132__LT_road_sign_132.svg", 1.136),
+    "133": ("133__LT_road_sign_133.svg", 1.136), "134": ("134__LT_road_sign_134.svg", 1.136), "135": ("135__LT_road_sign_135.svg", 1.136),
+    "136": ("136__LT_road_sign_136.svg", 1.136), "138": ("138__LT_road_sign_138.svg", 1.55), "139": ("139__LT_road_sign_139.svg", 0.933),
+    "140": ("140__LT_road_sign_140.svg", 0.502), "141": ("141__LT_road_sign_141.svg", 0.502), "142": ("142__LT_road_sign_142.svg", 0.502),
+    "143": ("143__LT_road_sign_143.svg", 0.502), "144": ("144__LT_road_sign_144.svg", 0.502), "145": ("145__LT_road_sign_145.svg", 0.502),
+    "148": ("148__LT_road_sign_148.svg", 4.511), "149": ("149__LT_road_sign_149.svg", 0.793), "150": ("150__LT_road_sign_150.svg", 1.136),
+    "152": ("152__LT_road_sign_152.svg", 1.136), "305": ("305__LT_road_sign_305.svg", 1.0), "306": ("306__LT_road_sign_306.svg", 1.0),
+    "307": ("307__LT_road_sign_307.svg", 1.0), "308": ("308__LT_road_sign_308.svg", 1.0), "311": ("311__LT_road_sign_311.svg", 1.0),
+    "312": ("312__LT_road_sign_312.svg", 1.0), "313": ("313__LT_road_sign_313.svg", 1.0), "315": ("315__LT_road_sign_315.svg", 1.0),
+    "317": ("317__LT_road_sign_317.svg", 1.0), "318": ("318__LT_road_sign_318.svg", 1.0), "319": ("319__LT_road_sign_319.svg", 1.0),
+    "320": ("320__LT_road_sign_320.svg", 1.0), "320a": ("320a__LT_road_sign_320a.svg", 1.0), "320b": ("320b__LT_road_sign_320b.svg", 1.0),
+    "321": ("321__LT_road_sign_321.svg", 1.0), "326": ("326__LT_road_sign_326.svg", 1.002), "327": ("327__LT_road_sign_327.svg", 1.0),
+    "328": ("328__LT_road_sign_328.svg", 1.002), "331": ("331__LT_road_sign_331.svg", 1.0), "334": ("334__LT_road_sign_334.svg", 1.0),
+    "335": ("335__LT_road_sign_335.svg", 1.0), "337": ("337__LT_road_sign_337.svg", 1.0), "338": ("338__LT_road_sign_338.svg", 1.0),
+    "339": ("339__LT_road_sign_339.svg", 1.0), "340": ("340__LT_road_sign_340.svg", 1.0), "341": ("341__LT_road_sign_341.svg", 1.0),
+    "410b": ("410b__LT_road_sign_410b.svg", 1.0), "414": ("414__LT_road_sign_414.svg", 1.0), "415": ("415__LT_road_sign_415.svg", 1.0),
+    "416": ("416__LT_road_sign_416.svg", 0.667), "417": ("417__LT_road_sign_417.svg", 0.667), "418": ("418__LT_road_sign_418.svg", 0.667),
+    "504": ("504__LT_road_sign_504.svg", 1.0), "509": ("509__LT_road_sign_509.svg", 1.0), "510": ("510__LT_road_sign_510.svg", 1.0),
+    "513": ("513__LT_road_sign_513.svg", 1.0), "514": ("514__LT_road_sign_514.svg", 1.481), "517": ("517__LT_road_sign_517.svg", 1.993),
+    "518": ("518__LT_road_sign_518.svg", 1.993), "519": ("519__LT_road_sign_519.svg", 1.504), "520": ("520__LT_road_sign_520.svg", 1.993),
+    "521": ("521__LT_road_sign_521.svg", 1.0), "522": ("522__LT_road_sign_522.svg", 1.993), "522a": ("522a__LT_road_sign_522a.svg", 0.569),
+    "523": ("523__LT_road_sign_523.svg", 2.0), "524": ("524__LT_road_sign_524.svg", 2.0), "525": ("525__LT_road_sign_525.svg", 1.0),
+    "526": ("526__LT_road_sign_526.svg", 1.0), "530": ("530__LT_road_sign_530.svg", 0.667), "531": ("531__LT_road_sign_531.svg", 0.667),
+    "532": ("532__LT_road_sign_532.svg", 0.667), "535": ("535__LT_road_sign_535.svg", 1.0), "536": ("536__LT_road_sign_536.svg", 1.0),
+    "537": ("537__LT_road_sign_537.svg", 1.0), "538": ("538__LT_road_sign_538.svg", 1.0), "539": ("539_50__LT_road_sign_539_50.svg", 1.0),
+    "540": ("540__LT_road_sign_540.svg", 0.667), "541": ("541__LT_road_sign_541.svg", 0.667), "543": ("543__LT_road_sign_543.svg", 0.667),
+    "546": ("546__LT_road_sign_546.svg", 0.667), "547": ("547__LT_road_sign_547.svg", 0.667), "549": ("549__LT_road_sign_549.svg", 0.667),
+    "550": ("550__Lithuania_road_sign_550.svg", 3.141), "550a": ("550a__Lithuania_road_sign_550a.svg", 1.69), "550b": ("550b__Lithuania_road_sign_550b.svg", 2.449),
+    "551": ("551__Lithuania_road_sign_551.svg", 2.871), "551a": ("551a__Lithuania_road_sign_551a.svg", 1.69), "551b": ("551b__Lithuania_road_sign_551b.svg", 2.449),
+    "554": ("554__LT_road_sign_554.svg", 2.97), "556": ("556__LT_road_sign_556.svg", 0.667), "557": ("557__LT_road_sign_557.svg", 0.667),
+    "558": ("558__LT_road_sign_558.svg", 1.0), "559": ("559__LT_road_sign_559.svg", 0.676), "560": ("560__LT_road_sign_560.svg", 0.676),
+    "703": ("703__LT_road_sign_703.svg", 0.667), "704": ("704__LT_road_sign_704.svg", 0.667), "707": ("707__LT_road_sign_707.svg", 0.667),
+    "708": ("708__LT_road_sign_708.svg", 0.667), "711": ("711__LT_road_sign_711.svg", 0.667), "712": ("712__LT_road_sign_712.svg", 0.667),
+    "714": ("714__LT_road_sign_714.svg", 0.667), "715": ("715__LT_road_sign_715.svg", 0.667), "716": ("716__LT_road_sign_716.svg", 0.667),
+    "717": ("717__LT_road_sign_717.svg", 0.667), "719": ("719__LT_road_sign_719.svg", 0.667), "720": ("720__LT_road_sign_720.svg", 0.667),
+    "721": ("721__LT_road_sign_721.svg", 0.667), "722": ("722__LT_road_sign_722.svg", 0.667), "723": ("723__LT_road_sign_723.svg", 0.667),
+    "724": ("724__LT_road_sign_724.svg", 0.667), "725": ("725__LT_road_sign_725.svg", 0.667), "726": ("726__Lithuania_road_sign_726.svg", 0.667),
+    "727": ("727__Lithuania_road_sign_727.svg", 0.667), "728": ("728__Lithuania_road_sign_728.svg", 0.667), "729": ("729__Lithuania_road_sign_729.svg", 0.667),
+    "730": ("730__Lithuania_road_sign_730.svg", 0.667), "731": ("731__LT_road_sign_731.svg", 0.667), "732": ("732__LT_road_sign_732.svg", 0.667),
+    "733": ("733__LT_road_sign_733.svg", 0.667), "734": ("734__LT_road_sign_734.svg", 0.667), "735": ("735__LT_road_sign_735.svg", 0.667),
+    "736": ("736__LT_road_sign_736.svg", 0.667), "802": ("802__Lithuania_road_sign_802.svg", 2.0), "803": ("803__Lithuania_road_sign_803.svg", 2.0),
+    "804": ("804__Lithuania_road_sign_804.svg", 1.0), "805": ("805__Lithuania_road_sign_805.svg", 2.0), "806": ("806__Lithuania_road_sign_806.svg", 0.5),
+    "809": ("809__Lithuania_road_sign_809.svg", 2.0), "810": ("810__Lithuania_road_sign_810.svg", 2.0), "811": ("811__Lithuania_road_sign_811.svg", 2.0),
+    "820": ("820__Lithuania_road_sign_820.svg", 2.0), "824": ("824__Lithuania_road_sign_824.svg", 2.0), "825": ("825__Lithuania_road_sign_825.svg", 2.0),
+    "826": ("826__Lithuania_road_sign_826.svg", 2.0), "827": ("827__Lithuania_road_sign_827.svg", 2.0), "828": ("828__Lithuania_road_sign_828.svg", 2.0),
+    "829": ("829__Lithuania_road_sign_829.svg", 2.0), "841": ("841__Lithuania_road_sign_841.svg", 2.0), "842": ("842__Lithuania_road_sign_842.svg", 1.0),
+    "843": ("843__Lithuania_road_sign_843.svg", 1.0), "847": ("847__Lithuania_road_sign_847.svg", 2.0), "849": ("849__Lithuania_road_sign_849.svg", 2.0),
+    "849a": ("849a__Lithuania_road_sign_849a.svg", 2.0), "850": ("850__Lithuania_road_sign_850.svg", 2.0), "850a": ("850a__Lithuania_road_sign_850a.svg", 2.0),
+    "851": ("851__Lithuania_road_sign_851.svg", 2.0), "852": ("852__Lithuania_road_sign_852.svg", 2.0), "854": ("854__Lithuania_road_sign_854.svg", 2.0),
+    "855": ("855__Lithuania_road_sign_855.svg", 2.0), "856": ("856__Lithuania_road_sign_856.svg", 1.0), "857": ("857__Lithuania_road_sign_857.svg", 2.0),
+    "901": ("901__LT_road_sign_901.svg", 0.503), "902": ("902__LT_road_sign_902.svg", 0.504), "903": ("903__LT_road_sign_903.svg", 0.503),
+    "636": ("636__LT_road_sign_636.svg", 0.667), "636a": ("636a__LT_road_sign_636a.svg", 1.322),
+}
+TRI_B = {"103", "104", "105", "107", "108", "109", "115", "116", "117", "118", "121", "122", "128", "130", "132", "133",
+         "134", "135", "136", "150", "152"}
+MASK_B = {"138": 1.10, "139": 1.10, "149": 0.60}   # cut-out shapes (crossbucks, delineator strips): outline from the drawing
+NARROW_B = {"140", "141", "142", "143", "144", "145", "901", "902", "903"}   # tall striped plates, 0.45 m wide
+
+
+def _shape_b(code, a):
+    """(shape, width m, band, role) of a page B drawing with aspect a (width / height)."""
+    if code in TRI_B:
+        return "tri", TRI_W, "sq", "sign"
+    if code in MASK_B:
+        return "mask", MASK_B[code], "wide" if a > 1.35 else "sq", "sign"
+    if code[0] == "3" or code in ("410b", "414", "415"):
+        return "circle", CIRCLE_D, "sq", "sign"
+    if code[0] == "8":                                   # additional plates: the main sign's width, under it
+        return "rect", round(SUB_W * min(1.0, a), 3), "sub" if a >= 1.35 else "sq", "sub"
+    if code in NARROW_B:
+        return "rect", 0.45, "sq", "sign"
+    if a < 1.35:
+        return "rect", SQ_W, "sq", "sign"
+    return "rect", round(min(1.8, SQ_W * a), 3), "wide" if a > 2.5 else "sub", "sign"
+
+
+for _code, (_f, _a) in ASPECT_B.items():
+    _sh, _w, _band, _role = _shape_b(_code, _a)
+    _add("k" + _code, _code, _sh, _w, band=_band, src=_f, role=_role, page="b")
+for _kmh in (5, 15):                                       # generated like page A's speed plates
+    _add("k329_%d" % _kmh, "329", "circle", CIRCLE_D, gen=("speed", _kmh), page="b")
+for _kmh in (30, 40, 60, 70, 80):                          # end of a speed limit (330) with its own digits
+    _add("k330_%d" % _kmh, "330", "circle", CIRCLE_D, gen=("speed_end", _kmh), page="b")
+
+# Mapillary values -> keys (new keys, and the g-variants / near-synonyms of page A keys); read after the SIGNS' own
+EXTRA_MLY = {
+    # warning
+    "warning--junction-with-a-side-road-perpendicular-right--g1": "k109",
+    "warning--crossroads--g1": "k107", "warning--crossroads-with-priority-to-the-right--g1": "k107",
+    "warning--double-curve-first-right--g1": "k115", "warning--double-curve-first-left--g1": "k116",
+    "warning--steep-descent--g1": "k117", "warning--steep-ascent--g1": "k118",
+    "warning--loose-road-surface--g1": "k121", "warning--loose-road-surface--g3": "k121",
+    "warning--quay-or-river-bank--g1": "k104", "warning--children--g4": "k105",
+    "warning--domestic-animals--g1": "k130", "warning--domestic-animals--g5": "k130",
+    "warning--falling-rocks-or-debris-right--g1": "k132", "warning--falling-rocks-or-debris-left--g2": "k132",
+    "warning--dangerous-crosswinds-left--g2": "k133", "warning--traffic-queues-likely--g1": "k135",
+    "warning--accident-area--g3": "k136", "warning--accident-area--g5": "k136",
+    "warning--railroad-crossing--g4": "k102", "warning--wild-animals--g6": "k131",
+    "warning--curve-left--g3": "k114", "warning--road-narrows-left--g2": "k125", "warning--roundabout--g2": "k111",
+    "warning--closed-lane-in-triple-lanes--g1": "k557", "warning--tunnel--g1": "k546",
+    # prohibitory
+    "regulatory--road-closed-to-vehicles--g3": "k302", "regulatory--no-motor-vehicles--g1": "k303",
+    "regulatory--no-motor-vehicles--g7": "k303", "regulatory--no-heavy-goods-vehicles--g4": "k304",
+    "regulatory--no-motorcycles--g1": "k305", "regulatory--no-motorcycles--g2": "k305",
+    "regulatory--no-tractors--g1": "k306", "regulatory--no-motor-vehicle-trailers--g1": "k307",
+    "regulatory--no-goods-vehicle-trailers--g1": "k307", "regulatory--no-bicycles--g2": "k309",
+    "regulatory--no-pedestrians--g2": "k310", "regulatory--no-pedestrians--g4": "k310",
+    "regulatory--no-vehicles-carrying-dangerous-goods--g1": "k311",
+    "regulatory--no-bicycles-tractors-or-carts--g1": "k313", "regulatory--no-tractors-mopeds-or-bicycles--g1": "k313",
+    "regulatory--weight-limit--g4": "k314", "regulatory--weight-limit--g7": "k314",
+    "regulatory--weight-limit-per-axle--g1": "k315", "regulatory--width-limit--g1": "k317",
+    "regulatory--length-limit--g1": "k318", "regulatory--minimum-safe-distance--g1": "k319",
+    "regulatory--no-left-turn--g2": "k323", "regulatory--end-of-no-overtaking--g1": "k326",
+    "regulatory--end-of-no-overtaking--g4": "k326", "regulatory--end-of-no-overtaking--g5": "k326",
+    "regulatory--end-of-no-overtaking-by-heavy-goods-vehicles--g1": "k328", "regulatory--no-horn--g1": "k331",
+    "regulatory--no-stopping--g3": "k332", "regulatory--no-stopping--g5": "k332",
+    "regulatory--no-parking--g4": "k333", "regulatory--no-parking--g9": "k333",
+    "regulatory--no-mopeds-or-bicycles--g1": "k337", "regulatory--no-vehicles-carrying-explosives--g1": "k338",
+    "regulatory--no-vehicles-carrying-dangerous-water-pollutants--g1": "k339",
+    "regulatory--stop--g6": "k204", "regulatory--stop--g7": "k204", "regulatory--stop--g10": "k204",
+    "regulatory--maximum-speed-limit-5--g1": "k329_5", "regulatory--maximum-speed-limit-5--g3": "k329_5",
+    "regulatory--maximum-speed-limit-10--g3": "k329_10", "regulatory--maximum-speed-limit-15--g1": "k329_15",
+    "regulatory--maximum-speed-limit-15--g3": "k329_15", "regulatory--maximum-speed-limit-20--g3": "k329_20",
+    "regulatory--maximum-speed-limit-30--g3": "k329_30", "regulatory--maximum-speed-limit-40--g3": "k329_40",
+    "regulatory--maximum-speed-limit-50--g3": "k329_50", "regulatory--maximum-speed-limit-70--g3": "k329_70",
+    "regulatory--end-of-maximum-speed-limit-30--g1": "k330_30", "regulatory--end-of-maximum-speed-limit-40--g1": "k330_40",
+    "regulatory--end-of-maximum-speed-limit-50--g1": "k330", "regulatory--end-of-maximum-speed-limit-60--g1": "k330_60",
+    "regulatory--end-of-maximum-speed-limit-70--g1": "k330_70", "regulatory--end-of-maximum-speed-limit-80--g1": "k330_80",
+    "regulatory--speed-limit-zone--g1": "k541z30",
+    # mandatory
+    "regulatory--pedestrians-only--g2": "k412", "regulatory--bicycles-only--g3": "k411",
+    "regulatory--bicycles-only--g4": "k411", "regulatory--roundabout--g3": "k410a",
+    "regulatory--turn-left-or-right--g2": "k406", "regulatory--turn-left-ahead--g2": "k403",
+    "regulatory--turn-right-ahead--g2": "k402", "regulatory--turn-right--g3": "k402",
+    # information
+    "regulatory--one-way-left--g3": "k506", "regulatory--u-turn--g2": "k527",
+    "regulatory--trams-and-buses-only--g1": "k526", "information--dead-end-right--g1": "k611",
+    "information--dead-end-left--g1": "k611", "information--dead-end--g3": "k611",
+    "information--dead-end-except-bicycles-and-pedestrians--g2": "k611",
+    "information--parking--g4": "k528", "information--perpendicular-parking--g1": "k528",
+    "information--parallel-parking--g1": "k528", "information--living-street--g3": "k552",
+    "information--stairs--g1": "k535", "information--stairs--g4": "k537",
+    "information--tunnel--g1": "k546", "information--tunnel--g2": "k546", "information--end-of-tunnel--g2": "k547",
+    "information--built-up-area--g1": "k550a", "information--built-up-area--g2": "k550a",
+    "information--end-of-built-up-area--g1": "k551a", "information--end-of-built-up-area--g3": "k551a",
+    "information--end-of-built-up-area--g4": "k551a", "information--stop-line--g1": "k554",
+    "information--road-bump--g1": "k151",
+    # services, camera
+    "information--gas-station--g1": "k703", "information--camp--g1": "k712", "information--tourism-information--g1": "k722",
+    "information--flight-port--g1": "k720", "information--airport--g2": "k720",
+    "complementary--camera--g3": "k636a", "complementary--camera--g4": "k636a", "information--camera--g1": "k636a",
+    "regulatory--radar-enforced--g1": "k636", "regulatory--traffic-signal-photo-enforced--g1": "k636",
+    # additional plates (role sub: under the main sign they belong to)
+    "information--disabled-persons--g1": "k846", "information--disabled-persons--g2": "k846",
+    "warning--stop-ahead--g3": "k804", "complementary--time-restrictions--g1": "k826",
+    "complementary--time-restrictions--g3": "k826", "complementary--weekends-or-holidays--g1": "k827",
+    "complementary--working-days--g1": "k828", "complementary--soft-shoulder--g1": "k841",
+    "complementary--soft-shoulder--g2": "k841", "complementary--priority-route-at-intersection--g1": "k842",
+    "complementary--priority-route-at-intersection--g3": "k842", "complementary--priority-route-at-intersection--g5": "k842",
+    "complementary--priority-route-at-intersection--g2": "k843", "complementary--priority-route-at-intersection--g6": "k843",
+    "complementary--two-way-traffic--g1": "klr", "complementary--two-way-traffic--g2": "klr",
+    "complementary--one-direction-left--g1": "k810", "complementary--motorcycles--g1": "k820",
+    "complementary--motorcycles--g4": "k820", "complementary--obstacle-delineator--g1": "k149",
+    "complementary--obstacle-delineator--g2": "k149", "complementary--obstacle-delineator--g3": "k149",
+}
+
+
 def mly_lookup():
     out = {}
     for k, s in SIGNS.items():
         for v in s["mly"]:
             out.setdefault(v, k)
+    for v, k in EXTRA_MLY.items():
+        if k not in SIGNS:
+            raise SystemExit("EXTRA_MLY %s -> unknown key %s" % (v, k))
+        out.setdefault(v, k)
     return out
+
+
+def ket_map():
+    """The data/lithuania/city/ket_map.json the server reads (vilniussigns.load): Mapillary value -> key, the skips,
+    and each key's code / shape / width / band / drawing / role / atlas page."""
+    return {"note": "Mapillary value -> Vilnius KET sign key (tools/lt_signs_catalog.py).", "mly": mly_lookup(),
+            "skip": dict(SKIP),
+            "signs": {k: dict(code=s["code"], shape=s["shape"], w=s["w"], band=s["band"], src=s["src"],
+                              role=s["role"], page=s["page"]) for k, s in SIGNS.items()}}
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+    ap = argparse.ArgumentParser(description="write ket_map.json")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(ket_map(), fh, indent=1, ensure_ascii=False)
+    km = ket_map()
+    print("[ket map] %d keys (%d page B), %d Mapillary values -> %s" % (
+        len(km["signs"]), sum(1 for v in km["signs"].values() if v["page"] == "b"), len(km["mly"]), a.out))

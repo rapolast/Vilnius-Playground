@@ -567,6 +567,8 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
     tube_edges = set()      # id() of the edges through a tunnel (portal_taper)
     mainline = _mainline_connectors(feats_list)     # (CROSSOVER_M)
     density_lines = []      # [(centreline xy, spec)] of the drivable roads near, for the traffic profile (_traffic_profile)
+    # (Vilnius signal heads, round_lt_traffic_lights: each LT road's OpenStreetMap lane tags, for the head variant)
+    lt_lane = {} if str(country or "").upper() == "LT" else None
     import traffic
     density_r = traffic.SAMPLE_RADIUS_M
     for feats in feats_list:
@@ -599,6 +601,10 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
                 continue
             # A distant copy can share the ID of a longer road through this window.
             seen.add(fid)
+            if lt_lane is not None and rspecs[i] is not None:
+                tg = roads.lane_tags(feats, i)
+                if tg:
+                    lt_lane[fid] = tg
             if rspecs[i] is not None:
                 ring_cands.append((fid, rspecs[i], np.column_stack([p, np.zeros(len(p))]), None))
             seg = dnp.hypot(*np.diff(p, axis=0).T)
@@ -885,7 +891,7 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
     yields, priorities = [], []
     signals = _signals(prop_arms, approaches, nodes, left_hand, set(ring), carriage, signals, country, priority,
                        decks=signal_decks, ground=signal_ground, de_ctx=de_ctx, pieces=pieces, yields=yields,
-                       priorities=priorities)
+                       priorities=priorities, lt_ctx=_lt_context(frame, lt_lane, country))
     if yields:
         _give_way(edges, approaches, yields)
     if priorities:
@@ -1200,7 +1206,7 @@ def _priority_way(edges, approaches, priorities):
 
 
 def _signals(arms, approaches, nodes, left_hand=False, ring=None, lines=(), signals=None, country=None, priority=None,
-             decks=(), ground=None, de_ctx=None, pieces=None, yields=None, priorities=None):
+             decks=(), ground=None, de_ctx=None, pieces=None, yields=None, priorities=None, lt_ctx=None):
     """[{"j": junction node, "kind": "signal" | "stop", "app": [[approach node, x, y, z, dir x, dir y, phase, prop x,
     prop y, prop z, prop yaw, left shape?]]}] of the urban junctions furniture.junction_controls controls, decided on the arms
     the road tiles' props see (arms) and built for the graph's approaches into them (approaches): per incoming
@@ -1275,7 +1281,7 @@ def _signals(arms, approaches, nodes, left_hand=False, ring=None, lines=(), sign
             # the head's prop where furniture.junction_props stands it (the switchable stock boom replaces it); none
             # where no spot is clear of the carriageways (no prop there either)
             pp = None
-            if prop and not (country == "LT" and what == furniture.G_SIGNAL):
+            if prop:
                 side, yaw = furniture.approach_pose(u, what, left_hand)
                 group = furniture.G_SIGNAL_LEFT if left_hand and what == furniture.G_SIGNAL else what
                 pp = furniture.signal_spot(np.array([jx, jy]), u, side, wide, spec.width / 2, lines, group=group,
@@ -1286,10 +1292,46 @@ def _signals(arms, approaches, nodes, left_hand=False, ring=None, lines=(), sign
                         round(float(inc[0]), 4), round(float(inc[1]), 4), phase] + head
             if left_hand and what == furniture.G_SIGNAL:
                 approach.append(1)       # optional app[12]: the reflected left-kerb signal shape
+            elif lt_ctx is not None and what == furniture.G_SIGNAL and pp is not None:
+                # optional app[13] (app[12] 0: not reflected): the Vilnius head variant (vilniustrafficlights.variant)
+                approach += [0, lt_ctx.variant(name, full, a, inc, jx, jy)]
             app.append(approach)
         if app:
             out.append({"j": name, "kind": kind, "app": app})
     return out
+
+
+class _LtContext:
+    """The Vilnius signal heads' variant per approach (round_lt_traffic_lights): lane tags by road id, Old Town by
+    position (vilniustrafficlights.variant decides)."""
+
+    def __init__(self, frame, lane_tags):
+        self.frame, self.lane_tags = frame, lane_tags or {}
+
+    def old_town(self, x, y):
+        import vilniustrafficlights
+        la, lo, _ = self.frame.enu_to_geodetic(np.asarray([x], np.float64), np.asarray([y], np.float64), np.zeros(1))
+        return vilniustrafficlights.in_old_town(float(np.asarray(la).ravel()[0]), float(np.asarray(lo).ravel()[0]))
+
+    def variant(self, name, full, arms, inc, jx, jy):
+        import vilniustrafficlights
+        fid, spec, _u, _pt, end = full[:5]
+        others = [x[2] for x in arms if not (x[0] == fid and x[4] == end)]
+        return vilniustrafficlights.variant(spec, self.lane_tags.get(fid), end, inc, others,
+                                            self.old_town(jx, jy), "%s|%s" % (name, fid))
+
+
+def _lt_context(frame, lane_tags, country):
+    """_LtContext for Lithuania's graphs while the Vilnius heads are on (BNE_VILNIUS_TRAFFIC_LIGHTS), else None."""
+    if str(country or "").upper() != "LT" or lane_tags is None:
+        return None
+    try:
+        import vilniustrafficlights
+        if not vilniustrafficlights._on():
+            return None
+    except Exception:
+        return None
+    return _LtContext(frame, lane_tags)
 
 
 # Road rules by country (ISO 3166-1 alpha-2; the nearest airport's, AirportDB: a stand-in until a border map)

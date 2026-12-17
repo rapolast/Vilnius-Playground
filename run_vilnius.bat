@@ -50,6 +50,9 @@ rem 2 at a time). Not part of any key. Put "rem " in front if roads ever look mi
 set "BNE_STALE_REVISIT=on"
 rem Smoother wide roads for hotlaps (2026-12-08): height-profile smoothing of motorway, trunk and primary roads, m (BeamNG.Earth default 40; 80 = smoother but flatter hills)
 set "BNE_GRADE_MAJOR=60"
+rem round_courtyard_ground (2026-12-16): mapped speed bumps / humps / tables (OSM traffic_calming, the "drive" shards) in
+rem the road profile; re-keys road tiles. Put "rem " in front to undo.
+set "BNE_CALMING=on"
 rem round34 (2026-12-09): bridge-end ski-ramp fixes (deck ends, gap, ground at the deck); re-keys road tiles,
 rem so all roads rebuild once at the next start. Put "rem " before the three lines to undo.
 set "BNE_FAST_DECK_ENDS=on"

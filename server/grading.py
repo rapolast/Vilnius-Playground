@@ -1136,6 +1136,27 @@ def plan_roads(frame, parts, elev, abut=None, ext=None, pins=None, cuts=True, co
     else:
         la, lo, _ = frame.enu_to_geodetic(allxy[:, 0], allxy[:, 1], 0.0)
         zall = np.asarray(elev(la, lo), np.float64)
+    # (ABUT_SAG, roads.abut_sag_line: each end leading onto a bridge reads its approach past a lidar hole's feather,
+    # straight back into the road from the end, as the deck's own end reads it: one elevation call for them all)
+    sag = None
+    if abut is not None and ABUT_FILL_ON and roadsmod.ABUT_SAG_ON:
+        sag_q = []
+        for j, pr in enumerate(prof):
+            if pr is None:
+                continue
+            xy_ = pr[0]
+            for at_end in (False, True):
+                if abut[j][int(at_end)]:
+                    u_ = roadsmod._dir_at(xy_, not at_end)
+                    sag_q.append((j, at_end) + roadsmod.abut_sag_ray(xy_[-1] if at_end else xy_[0],
+                                                                      -u_ if at_end else u_))
+        if sag_q:
+            sxy = np.concatenate([q_[2] for q_ in sag_q])
+            sla, slo, _ = frame.enu_to_geodetic(sxy[:, 0], sxy[:, 1], 0.0)
+            sz = np.split(np.asarray(elev(sla, slo), np.float64), np.cumsum([len(q_[3]) for q_ in sag_q])[:-1])
+            sag = {}
+            for (j, at_end, _p, d_), z_ in zip(sag_q, sz):
+                sag[(j, at_end)] = roadsmod.abut_sag_line(d_, z_)
     lines_ = []                         # (FAST_GAP: each landing's line, gap_line, the plain elevation on its approach)
     if len(rays):
         rla, rlo, _ = frame.enu_to_geodetic(rays[:, 0], rays[:, 1], 0.0)
@@ -1174,6 +1195,10 @@ def plan_roads(frame, parts, elev, abut=None, ext=None, pins=None, cuts=True, co
             for at_end, n_ext in ((False, nb), (True, na)):
                 if ab[int(at_end)] or (n_ext and onto[int(at_end)]):
                     zx = fill_abutment(zx, at_end, step)
+            if sag is not None:         # (ABUT_SAG: the end's sag into a lidar hole's feather, up to its approach)
+                for at_end in (False, True):
+                    if ab[int(at_end)]:
+                        zx = roadsmod.abut_sag_fill(zx, at_end, step, sag.get((j, at_end)))
         pin = pins[j] if pins is not None else (None, None)
         if pin[0] is not None and not nb and not ab[0]:     # (the end sample held: the smoothing keeps an end's height)
             zx = zx.copy()
@@ -5282,14 +5307,20 @@ class _Planner:
             return -np.inf
         d = np.arange(0.0, ABUT_FAR_M + 1e-6, PROFILE_STEP)
         pts = p[None] + d[:, None] * (u / n)[None]
-        la, lo, _ = self.frame.enu_to_geodetic(pts[:, 0], pts[:, 1], 0.0)
+        sag_p, sag_d = roadsmod.abut_sag_ray(p, u / n) if roadsmod.ABUT_SAG_ON else (np.zeros((0, 2)), np.zeros(0))
+        allp = np.concatenate([pts, sag_p])     # (ABUT_SAG: its approach past a lidar hole's feather, in one call)
+        la, lo, _ = self.frame.enu_to_geodetic(allp[:, 0], allp[:, 1], 0.0)
         try:
-            z = np.asarray(self.elev(np.asarray(la), np.asarray(lo)), np.float64).reshape(-1)
+            za = np.asarray(self.elev(np.asarray(la), np.asarray(lo)), np.float64).reshape(-1)
         except Exception as e:      # (ground past the end unread: the end's own estimate, as before)
             _caught(e)
             log.debug("grading: fill past bridge end %s: %s: %s", np.round(p), type(e).__name__, e)
             return -np.inf
+        z = za[:len(d)]
         top = float(fill_abutment(z, False)[0])
+        line = roadsmod.abut_sag_line(sag_d, za[len(d):]) if len(sag_d) else None
+        if line is not None:        # (the deck's end and the road's sit on that line: roads._path_curve, plan_roads)
+            return max(top, line[0])
         return min(top, float(z.max())) if past else top
 
     @_marked("end_cache", lambda self, xy: (round(float(xy[0]) * 2), round(float(xy[1]) * 2)))

@@ -163,6 +163,11 @@ def warp(lat, lon):
 ROAD_MATERIAL = {"dirt": DIRT, "gravel": LOOSE, "cobble": COBBLE, "paved": ASPHALT,
                  "rock": ROCK, "grass": GRASS}     # rock and grass roads: the ground's own materials (roads.terrain_surface)
 ROAD_ORDER = ("dirt", "gravel", "rock", "grass", "cobble", "paved")
+# Vilnius footways, paths and cycleways (vilniuscity.walk_paint's kinds) -> material, drawn in this order (bike paths
+# last: a shared foot / cycle path's red wins where it meets a sidewalk). The red brick layer stands for the city's red
+# bike-path surface (vilniussurfaces' vilnius_bike_terracotta is a mesh material, not a terrain layer).
+WALK_MATERIAL = {"dirt": DIRT, "gravel": LOOSE, "asphalt": ASPHALT, "pavers": PAVERS, "bike": BRICK}
+WALK_ORDER = ("dirt", "gravel", "asphalt", "pavers", "bike")
 
 
 def grid_affine(lat, lon):
@@ -262,6 +267,14 @@ def paint_roads(idx, lat, lon, feats_list, square, urban_fn=None, widths=None, e
     segs = {k: ([], []) for k in ROAD_ORDER}    # kind -> (segments (m, 4) in samples, half widths in samples)
     lawn, verge, grass_verge = ([], []), ([], []), ([], [])
     footpaths = ([], [])
+    walkpaint = {k: ([], []) for k in WALK_ORDER}     # (Vilnius walk lines by kind: vilniuscity.walk_paint)
+    vwalks = None
+    try:
+        import vilniuscity
+        if vilniuscity.ON and vilniuscity.WALKS_ON and vilniuscity._load_walks() is not None:
+            vwalks = vilniuscity.walk_paint
+    except Exception as e:      # (no Vilnius walk paint)
+        log.debug("vilnius walk paint: %s: %s", type(e).__name__, e)
     seen = set()
     # The rural grass treatment is local to Romania and Hungary.
     eastern = european and 43. < la_c < 50. and 15. < lo_c < 31.
@@ -339,14 +352,24 @@ def paint_roads(idx, lat, lon, feats_list, square, urban_fn=None, widths=None, e
                 continue
             if specs[i] is None:
                 m = 4. / square + 2.
-                if (european and c_hi[i] >= -m and c_lo[i] <= w + m
-                        and r_hi[i] >= -m and r_lo[i] <= h + m):
+                near_grid = c_hi[i] >= -m and c_lo[i] <= w + m and r_hi[i] >= -m and r_lo[i] <= h + m
+                if european and near_grid:
                     walk = europewalks.mapped_walk(feats, i)
                     if walk is not None:
                         seen.add(fid)
                         for ring in roadsmod.ground_parts(feats, i):
                             c, r = to_px(ring[:, 0], ring[:, 1])
                             add(footpaths, c, r, walk.width / 2 + .15)
+                        continue
+                if vwalks is not None and near_grid:
+                    got = vwalks(feats).get(i)
+                    if got is not None:     # (Vilnius footways, paths, cycleways: vilniuscity.walk_paint)
+                        seen.add(fid)
+                        kind, ww = got
+                        for ring in (roadsmod.quick_ground_parts if quick else roadsmod.ground_parts)(feats, i):
+                            c, r = to_px(ring[:, 0], ring[:, 1])
+                            add(walkpaint[kind], np.asarray(c, np.float64), np.asarray(r, np.float64),
+                                max(ww / 2, .6 * square))    # (a narrow trail: no dotted line)
                 continue
             seen.add(fid)
             if pavement is not None and roadsurf3.replaces_ground_paint(specs[i]):
@@ -428,6 +451,9 @@ def paint_roads(idx, lat, lon, feats_list, square, urban_fn=None, widths=None, e
         out[mask(grass_verge) & np.isin(out, (GRASS, LAWN, DIRT, FOREST, DRYGRASS, CROP))] = GRASS
     if footpaths[0]:
         out[mask(footpaths)] = ROAD_MATERIAL["paved"]
+    for k in WALK_ORDER:            # (under the roads: a crossing's or a sidewalk's paint gives way to the carriageway)
+        if walkpaint[k][0]:
+            out[mask(walkpaint[k])] = WALK_MATERIAL[k]
     for k in ROAD_ORDER:
         out[mask(segs[k])] = ROAD_MATERIAL[k]
     if pavement is not None:
@@ -1157,7 +1183,55 @@ def paint_lots(idx, lat, lon, feats_list, us_looks=None):
     grass layer's ground cover grew on lots), the substations' yards as gravel. Pure given us_looks."""
     idx = paint_plazas(idx, lat, lon, feats_list, us_looks)
     idx = _paint(idx, lat, lon, feats_list, _yards, LOOSE)
-    return _paint(idx, lat, lon, feats_list, _parking, ASPHALT)
+    idx = _paint(idx, lat, lon, feats_list, _parking, ASPHALT)
+    if _in_vilnius(lat, lon):       # (Vilnius lots by their surface, and the mapped stalls: VILNIUS_LOT_*)
+        for kind, material in VILNIUS_LOT_ORDER:
+            idx = _paint(idx, lat, lon, feats_list, _vilnius_lots(kind), material)
+    return idx
+
+
+# Vilnius parking lots (Rapolas, 2026-12-16, round_courtyard_ground): the lots' ground layer by their mapped surface
+# (pavers and concrete the pavers layer, gravel the loose layer, dirt the dirt one; asphalt and none stay asphalt, as
+# everywhere), and the parking_space polygons (single mapped stalls, 1,767 in the city: unpainted before) as their
+# lot's asphalt. Inside vilniuscity.CITY_BOX only; BNE_VILNIUS_COURTYARDS=off: as everywhere else.
+VILNIUS_LOT_SURFACE = {
+    "pavers": ("paving_stones", "concrete", "concrete:plates", "concrete:lanes", "sett", "cobblestone", "bricks",
+               "interlocking_pavers", "interlocking_stones", "grass_paver"),
+    "gravel": ("gravel", "fine_gravel", "compacted", "pebblestone"),
+    "dirt": ("dirt", "ground", "unpaved", "earth", "soil", "mud", "sand"),
+}
+VILNIUS_LOT_ORDER = (("stalls", ASPHALT), ("dirt", DIRT), ("gravel", LOOSE), ("pavers", PAVERS))
+
+
+def _in_vilnius(lat, lon):
+    try:
+        import vilniuscity
+        if not (vilniuscity.ON and vilniuscity.COURT_ON):
+            return False
+        lo0, la0, lo1, la1 = vilniuscity.CITY_BOX
+    except Exception:
+        return False
+    la = float(lat[lat.shape[0] // 2, lat.shape[1] // 2])
+    lo = float(lon[lon.shape[0] // 2, lon.shape[1] // 2])
+    return lo0 <= lo <= lo1 and la0 <= la <= la1
+
+
+def _vilnius_lots(kind):
+    def select(feats):
+        cls = feats.attrs.get("class")
+        if cls is None:
+            return None
+        cls = cls.astype(str)
+        if kind == "stalls":
+            return cls == "parking_space"
+        surf = feats.attrs.get("surface")
+        if surf is None:
+            return None
+        s = np.array([str(v or "").strip().lower().split(";")[0].split(":")[0]
+                      if str(v or "").strip().lower() not in VILNIUS_LOT_SURFACE[kind]
+                      else str(v or "").strip().lower() for v in surf], dtype=object)
+        return np.isin(cls, list(PARKING_CLASSES) + ["parking_space"]) & np.isin(s, VILNIUS_LOT_SURFACE[kind])
+    return select
 
 
 # The squares' layers by their look (plazas.paving's material): asphalt and concrete the asphalt layer, flat-topped

@@ -44,6 +44,40 @@ WIDTH_M = (3.0, 40.0)
 SURFACES = {3: "concrete", 4: "paving_stones", 6: "compacted", 7: "sett", 8: "ground"}
 OSM_BUS_COLUMNS = ("osm_bus_lanes", "osm_bus_lanes_forward", "osm_bus_lanes_backward", "osm_psv_lanes")
 
+# Footways, paths and cycleways painted on the ground (Rapolas, 2026-12-16, thread "Explore adding footways and
+# cycleways"). roads.STYLE leaves these classes out (no road spec: no mesh, no draw calls) and europewalks paints only
+# mapped sidewalks, and only under BNE_EU_ROAD_DETAILS (off for Vilnius). scripts/vilnius_walkways.py writes
+# vilnius_osm_walks.json beside the city roads file: the OSM tags Overture and the weekly osmtags shards do not carry
+# (bicycle, foot, footway; cycleway:* of car roads), by way id. join() puts them on the roads layer (vilnius_bicycle,
+# vilnius_foot, osm_footway) and walk_paint() decides each walk line's ground material and width for surface.py's
+# terrain paint. A bike path is cycleway or bicycle=designated (most of Vilnius's: highway=path + bicycle=designated).
+# BNE_VILNIUS_WALKS=off: no tags joined, nothing painted.
+WALKS_ON = os.environ.get("BNE_VILNIUS_WALKS", "on").strip().lower() != "off"
+WALKS_FILE = "vilnius_osm_walks.json"
+WALK_CLASSES = ("footway", "path", "cycleway", "pedestrian", "bridleway")      # (steps: never painted)
+WALK_SKIP_FLAGS = ("is_indoor", "is_under_construction", "is_abandoned", "is_covered")
+WALK_WIDTH_M = (0.6, 6.0)
+WALK_DEFAULT_M = {"bike": 2.5, "footway": 1.8, "sidewalk": 2.0, "pedestrian": 4.0, "path": 1.5, "bridleway": 1.5}
+DIRT_TRAIL_M = (0.9, 1.2)       # a dirt trail's default and widest painted width (narrow, subtle)
+BIKE_PAVED = ("", "paved", "asphalt", "chipseal", "unknown")
+PAVER_SURFACES = ("paving_stones", "sett", "cobblestone", "unhewn_cobblestone", "concrete", "concrete:plates",
+                  "concrete:lanes", "interlocking_pavers", "interlocking_stones", "bricks", "stone", "pavers")
+GRAVEL_SURFACES = ("gravel", "fine_gravel", "compacted", "pebblestone")
+DIRT_SURFACES = ("dirt", "ground", "unpaved", "grass", "sand", "woodchips", "earth", "mud")
+ASPHALT_SURFACES = ("asphalt", "paved", "chipseal")
+_WALKS = None
+
+# Soviet microdistrict courtyards (Rapolas, 2026-12-16, round_courtyard_ground): a service way outside the Old Town and
+# the centre (vilniusprops.district() "soviet", i.e. the microdistricts) with no width mapped takes COURT_WIDTH_M by
+# subclass (STYLE's 4.0 m was the same everywhere), and one with no smoothness mapped "intermediate": roadwear's sealed
+# cracks and patches, while roads.GOOD_SMOOTHNESS still keeps it paved (no regional gravel, no aerial verdict). Lines
+# and the AI graph need nothing: service ways carry no centre / edge lines and navgraph.SKIP_SUBCLASSES leaves driveways
+# and parking aisles out. BNE_VILNIUS_COURTYARDS=off: as before.
+COURT_ON = os.environ.get("BNE_VILNIUS_COURTYARDS", "on").strip().lower() != "off"
+CITY_BOX = (25.02, 54.56, 25.48, 54.84)        # lon0, lat0, lon1, lat1 (tools_vilnius_citystreets.CITY_BOX)
+COURT_WIDTH_M = {"driveway": 3.5, "alley": 3.5, "parking_aisle": 4.0}
+COURT_SMOOTHNESS = "intermediate"
+
 _LOCK = threading.Lock()
 _STATE = None
 
@@ -64,12 +98,16 @@ def widths_path():
     return os.path.join(os.path.dirname(path()), "vilnius_grpk_widths.json")
 
 
+def walks_path():
+    return os.path.join(os.path.dirname(path()), WALKS_FILE)
+
+
 def key():
     """A hash of the data files (revisit.code_key: road tiles built again when they change), '' without any."""
     if not ON:
         return ""
     h, got = hashlib.sha1(), False
-    for p in (path(), widths_path()):
+    for p in (path(), widths_path()) + ((walks_path(),) if WALKS_ON else ()):
         try:
             with open(p, "rb") as fh:
                 h.update(fh.read())
@@ -400,7 +438,269 @@ def _empty(v):
 _MEMO_COLS = ("subtype", "osm_surface", "vilnius_bus", "osm_width")
 
 
+def _load_walks():
+    """The walk tag table of vilnius_osm_walks.json: {"ids": sorted int64 way ids, "<column>": str array}, or None."""
+    global _WALKS
+    with _LOCK:
+        if _WALKS is not None:
+            return _WALKS or None
+        got = {}
+        p = walks_path()
+        if ON and WALKS_ON and os.path.isfile(p):
+            try:
+                with open(p, "r", encoding="utf-8") as fh:
+                    doc = json.load(fh)
+                cols = list(doc.get("columns") or ())
+                ways = doc.get("ways") or {}
+                ids = np.fromiter((int(k) for k in ways), np.int64, len(ways))
+                order = np.argsort(ids, kind="stable")
+                rows = list(ways.values())
+                got["ids"] = ids[order]
+                for j, c in enumerate(cols):
+                    got[c] = np.asarray(["" if rows[k][j] is None else str(rows[k][j]).strip().lower()
+                                         for k in order.tolist()], dtype=str)
+                log.info("Vilnius walk tags: %d ways from %s", len(ids), p)
+            except Exception as ex:
+                log.warning("Vilnius walk tags: %s unreadable: %s: %s", p, type(ex).__name__, ex)
+                got = {}
+        _WALKS = got
+        return got or None
+
+
+def _way_ids(feats):
+    """int64 OSM way id per feature from Overture's src_record ("w<id>@<v>"), -1 where none."""
+    rec = feats.attrs.get("src_record")
+    n = len(feats)
+    out = np.full(n, -1, np.int64)
+    if rec is None:
+        return out
+    for i, r in enumerate(np.asarray(rec).tolist()):
+        s = str(r or "")
+        if s[:1] == "w":
+            k = s.find("@")
+            d = s[1:k] if k > 0 else s[1:]
+            if d.isdigit():
+                out[i] = int(d)
+    return out
+
+
+def _join_walks(feats):
+    """OSM bicycle / foot / footway tags of the layer's walk lines (vilnius_osm_walks.json): attrs vilnius_bicycle,
+    vilnius_foot and osm_footway (where the layer has none), in place. True when anything was set."""
+    if not WALKS_ON or feats.__dict__.get("_vilniuswalks_done") is feats.attrs.get("class"):
+        return False
+    tab = _load_walks()
+    cls = feats.attrs.get("class")
+    if tab is None or cls is None:
+        return False
+    cls = np.asarray(cls).astype(str)
+    walk = np.isin(cls, WALK_CLASSES + ("steps",))
+    feats.__dict__["_vilniuswalks_done"] = feats.attrs.get("class")
+    if not walk.any():
+        return False
+    wid = _way_ids(feats)
+    ids = tab["ids"]
+    pos = np.minimum(np.searchsorted(ids, wid), max(len(ids) - 1, 0))
+    hit = walk & (wid >= 0) & (len(ids) > 0) & (ids[pos] == wid) if len(ids) else np.zeros(len(feats), bool)
+    if not hit.any():
+        return False
+    n = len(feats)
+    for col, attr in (("bicycle", "vilnius_bicycle"), ("foot", "vilnius_foot"), ("footway", "osm_footway")):
+        if col not in tab:
+            continue
+        cur = feats.attrs.get(attr)
+        vals = np.full(n, "", dtype=object) if cur is None else np.asarray(cur, dtype=object).copy()
+        src = tab[col][pos]
+        take = hit & (src != "") & np.asarray([_empty(v) for v in vals.tolist()], bool)
+        vals[take] = src[take]
+        feats.attrs[attr] = np.asarray(["" if _empty(v) else str(v) for v in vals.tolist()], dtype=str)
+    feats.__dict__.pop("_vilnius_walk_paint", None)
+    feats.__dict__["_vilniuswalks_done"] = feats.attrs.get("class")
+    return True
+
+
+def _rows_by_feature(table, values):
+    """Set of features with a rule row whose value is in values (any range of it)."""
+    if table is None or not len(table.feature):
+        return set()
+    v = np.asarray(table.value)
+    sel = np.isin(v.astype(str), values) if v.dtype.kind in "UO" else np.zeros(len(v), bool)
+    return set(np.asarray(table.feature)[sel].tolist())
+
+
+def _nonzero_level(table):
+    if table is None or not len(table.feature):
+        return set()
+    try:
+        v = np.asarray(table.value, np.float64)
+    except (TypeError, ValueError):
+        return set()
+    return set(np.asarray(table.feature)[np.isfinite(v) & (v != 0)].tolist())
+
+
+def walk_paint(feats):
+    """{feature index: (kind, width m)} of the layer's walk lines to paint on the ground (kind "bike", "pavers",
+    "asphalt", "gravel" or "dirt"; surface.WALK_MATERIAL), kept on the layer. Lines only, no steps, nothing off level 0
+    (a mapped level other than 0 anywhere on it: skywalks, underpasses) and nothing indoor / covered / unbuilt;
+    bridges and tunnels are cut out by the caller (roads.ground_parts). Pure but for the memo."""
+    got = feats.__dict__.get("_vilnius_walk_paint")
+    if got is not None:
+        return got
+    got = {}
+    if not (ON and WALKS_ON) or feats is None or not len(feats):
+        return got
+    import mapgeom
+    import roads
+    cls = feats.attrs.get("class")
+    sub = feats.attrs.get("subtype")
+    if cls is None:
+        feats.__dict__["_vilnius_walk_paint"] = got
+        return got
+    cls = np.asarray(cls).astype(str)
+    cand = np.flatnonzero(np.isin(cls, WALK_CLASSES))
+    if sub is not None:
+        cand = cand[np.asarray(sub).astype(str)[cand] == "road"]
+    if not len(cand):
+        feats.__dict__["_vilnius_walk_paint"] = got
+        return got
+    rules = getattr(feats, "rules", None) or {}
+    skip = _rows_by_feature(rules.get("flags"), WALK_SKIP_FLAGS) | _nonzero_level(rules.get("level"))
+    layer = roads._osm  # (OSM layer tag: osm_layer, osmtags.py)
+    unb = roads.unbuilt_mask(feats)
+    bic = feats.attrs.get("vilnius_bicycle")
+    foot = feats.attrs.get("vilnius_foot")
+    fw = feats.attrs.get("osm_footway")
+    subcl = feats.attrs.get("subclass")
+    sub_rule = rules.get("subclass")
+    for i in cand.tolist():
+        if i in skip or unb[i] or int(feats.kind[i]) != mapgeom.LINE:
+            continue
+        lay = layer(feats, "layer", i)
+        if lay is not None and lay != 0:
+            continue
+        c = cls[i]
+        bike = c == "cycleway" or (bic is not None and str(bic[i]) == "designated")
+        sidewalk = (fw is not None and str(fw[i]) == "sidewalk") or (
+            subcl is not None and str(subcl[i]) == "sidewalk") or roads._rule_value(sub_rule, i) == "sidewalk"
+        raw = str(roads._surface_value(feats, i) or "").strip().lower()
+        s = str(roads.surface_token(raw) or "") if raw else ""
+        if bike and s in BIKE_PAVED:
+            kind = "bike"
+        elif s in PAVER_SURFACES or raw in PAVER_SURFACES:
+            kind = "pavers"
+        elif s in GRAVEL_SURFACES:
+            kind = "gravel"
+        elif s in DIRT_SURFACES:
+            # a dirt trail: kept narrow and only where it is a way people are meant to use (a forest's informal
+            # desire paths, highway=path with no designation, are left to the forest floor)
+            if c == "path" and not bike and not (foot is not None and str(foot[i]) == "designated"):
+                continue
+            kind = "dirt"
+        elif s in ASPHALT_SURFACES:
+            kind = "asphalt"
+        elif s == "":
+            if c in ("footway", "pedestrian"):
+                kind = "pavers"     # (an urban footway with no surface mapped: Vilnius's grey trinkelės)
+            else:
+                continue            # (a path with no surface: most likely an informal one)
+        else:
+            continue                # (wood, metal, steps-like or unknown values: boardwalks and the like)
+        w = roads._osm(feats, "width", i, *WALK_WIDTH_M)
+        if w is None:
+            rv = roads._rule_value(rules.get("width"), i)
+            try:
+                w = float(rv) if rv is not None else None
+            except (TypeError, ValueError):
+                w = None
+            if w is not None and not (WALK_WIDTH_M[0] <= w <= WALK_WIDTH_M[1]):
+                w = None
+        if kind == "dirt":
+            w = min(w if w is not None else DIRT_TRAIL_M[0], DIRT_TRAIL_M[1])
+        elif w is None:
+            w = WALK_DEFAULT_M["bike" if bike else "sidewalk" if sidewalk else c]
+        got[i] = (kind, float(w))
+    feats.__dict__["_vilnius_walk_paint"] = got
+    return got
+
+
 def join(feats):
+    """The city's surfaces and bus lanes on the roads layer feats (module docstring), and the walk lines' OSM tags
+    (_join_walks). True when anything changed."""
+    if not ON or feats is None or not len(feats):
+        return False
+    walks = court = False
+    try:
+        walks = _join_walks(feats)
+    except Exception as ex:          # (the roads as they are)
+        log.debug("vilnius walk tags: %s: %s", type(ex).__name__, ex)
+    city = _join_city(feats)
+    try:
+        court = _join_courtyards(feats)
+    except Exception as ex:          # (the roads as they are)
+        log.debug("vilnius courtyards: %s: %s", type(ex).__name__, ex)
+    return city or walks or court
+
+
+def _join_courtyards(feats):
+    """Courtyard service ways (COURT_*): osm_width and osm_smoothness where the layer has none, in place. After
+    _join_city (a GRPK width it gave stays). True when anything was set."""
+    if not (ON and COURT_ON) or feats.__dict__.get("_vilniuscourt_done") is feats.attrs.get("class"):
+        return False
+    cls = feats.attrs.get("class")
+    if cls is None:
+        return False
+    feats.__dict__["_vilniuscourt_done"] = cls
+    cls = np.asarray(cls).astype(str)
+    cand = np.flatnonzero(cls == "service")
+    sub_attr = feats.attrs.get("subtype")
+    if sub_attr is not None and len(cand):
+        cand = cand[np.asarray(sub_attr).astype(str)[cand] == "road"]
+    if not len(cand):
+        return False
+    import roads
+    import vilniusprops
+    lo0, la0, lo1, la1 = CITY_BOX
+    n = len(feats)
+    ow = feats.attrs.get("osm_width")
+    width = np.full(n, np.nan) if ow is None else np.asarray(ow).copy()
+    if width.dtype.kind not in "fO":
+        width = width.astype(np.float64)
+    osm_sm = feats.attrs.get("osm_smoothness")
+    smooth = np.full(n, "", dtype=object) if osm_sm is None else np.asarray(osm_sm, dtype=object).copy()
+    rules = getattr(feats, "rules", None) or {}
+    wt = rules.get("width")
+    ruled = set(np.asarray(wt.feature).tolist()) if wt is not None and len(wt.feature) else set()
+    subcl = feats.attrs.get("subclass")
+    sub_rule = rules.get("subclass")
+    changed = 0
+    for i in cand.tolist():
+        a = feats.coord_off[feats.ring_off[feats.part_off[i]]]
+        b = feats.coord_off[feats.ring_off[feats.part_off[i + 1]]]
+        if b <= a:
+            continue
+        lon, lat = (float(v) for v in feats.lonlat[(a + b - 1) // 2])
+        if not (lo0 <= lon <= lo1 and la0 <= lat <= la1) or vilniusprops.district(lat, lon) != "soviet":
+            continue
+        sc = roads._rule_value(sub_rule, i) or (str(subcl[i]) if subcl is not None else "")
+        w = COURT_WIDTH_M.get(str(sc))
+        if w is not None and i not in ruled and _empty_num(width[i]):
+            width[i] = w
+            changed += 1
+        if _empty(smooth[i]):
+            smooth[i] = COURT_SMOOTHNESS
+            changed += 1
+    if not changed:
+        return False
+    feats.attrs["osm_width"] = width
+    feats.attrs["osm_smoothness"] = np.asarray(["" if _empty(v) else str(v) for v in smooth.tolist()], dtype=str)
+    for memo in ("_road_specs", "_width_rejected", "_width_table", "_unbuilt"):
+        feats.__dict__.pop(memo, None)
+    if feats.__dict__.get("_vilniuscity_done") is not None:     # (the city join's memo: these are its own columns)
+        feats.__dict__["_vilniuscity_done"] = tuple(feats.attrs.get(c) for c in _MEMO_COLS)
+    return True
+
+
+def _join_city(feats):
     """The city's surfaces and bus lanes on the roads layer feats (module docstring). True when anything changed.
     All the roads' samples are matched at once (_Segs.near_many); a layer joined already (the same columns as it left
     them: a copy of it, mapdata._joined) is not matched again."""

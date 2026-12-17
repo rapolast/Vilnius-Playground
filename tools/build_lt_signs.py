@@ -37,6 +37,7 @@ import build_rail_crossing_props as rr      # noqa: E402  (Mesh, write_dae)
 import lt_signs_catalog as C                # noqa: E402
 
 MAT = "bne_lt_signs"
+MAT_B = "bne_lt_signs_b"                     # atlas page B (round all-KET 2026-12-16): lt_signs_b_*.png / .dds
 T = 0.015                                   # plate thickness (m)
 LOD_PX = (64, 8)
 POST_R, POST_Z0, POST_Z1 = 0.03, -0.40, 3.00
@@ -115,19 +116,21 @@ def _uvmap(rect, w, h):
     return lambda x, z: (u0 + (x / w + 0.5) * (u1 - u0), v0 + (z / h + 0.5) * (v1 - v0))
 
 
-def plate_mesh(shape, w, h, face_uv, back_uv, lod):
+def plate_mesh(shape, w, h, face_uv, back_uv, lod, mat=MAT, mask=None):
+    if shape == "mask":
+        return mask_mesh(w, h, face_uv, back_uv, lod, mat, mask)
     m = rr.Mesh()
     pts = outline(shape, w, h, lod)
     fu, bu = _uvmap(face_uv, w, h), _uvmap(back_uv, w, h)
     # front at y = -T, facing -Y: (x, z) ccw seen from -Y means the 3D order (x, -T, z) gives normal -Y
     front = [(x, -T, z) for x, z in pts]
-    m.face(MAT, front[::-1], [fu(x, z) for x, z in pts][::-1]) if _normal(front)[1] > 0 else \
-        m.face(MAT, front, [fu(x, z) for x, z in pts])
+    m.face(mat, front[::-1], [fu(x, z) for x, z in pts][::-1]) if _normal(front)[1] > 0 else \
+        m.face(mat, front, [fu(x, z) for x, z in pts])
     back = [(x, 0.0, z) for x, z in pts]
     # the back seen from +Y: mirror the drawing so the galvanised grain is not reversed (no lettering there)
     if _normal(back)[1] < 0:
         back = back[::-1]
-    m.face(MAT, back, [bu(-p[0], p[2]) for p in back])
+    m.face(mat, back, [bu(-p[0], p[2]) for p in back])
     if lod == 0:
         n = len(pts)
         for i in range(n):
@@ -137,7 +140,41 @@ def plate_mesh(shape, w, h, face_uv, back_uv, lod):
             mid = np.array([(x0 + x1) / 2, 0, (z0 + z1) / 2])
             if nrm @ mid < 0:
                 q = q[::-1]
-            m.face(MAT, q, [_uv_center(back_uv)] * 4)
+            m.face(mat, q, [_uv_center(back_uv)] * 4)
+    return m
+
+
+def mask_mesh(w, h, face_uv, back_uv, lod, mat, bands):
+    """A cut-out plate (crossbucks, delineator strips): the drawing's alpha outline as convex trapezoids
+    (lt_signs_atlas.mask_bands), front at y = -T, back at y = 0; LOD 1 keeps every second band."""
+    m = rr.Mesh()
+    fu, bu = _uvmap(face_uv, w, h), _uvmap(back_uv, w, h)
+    bands = bands or [[-h / 2, h / 2, [[-w / 2, w / 2, -w / 2, w / 2]]]]
+    if lod:                                       # merge band pairs (same trapezoid count) for the far LOD
+        merged, i = [], 0
+        while i < len(bands):
+            a = bands[i]
+            b = bands[i + 1] if i + 1 < len(bands) else None
+            if b is not None and len(a[2]) == len(b[2]) and abs(a[0] - b[1]) < 1e-6:
+                merged.append([b[0], a[1], [[ta[0], ta[1], tb[2], tb[3]] for ta, tb in zip(a[2], b[2])]])
+                i += 2
+            else:
+                merged.append(a)
+                i += 1
+        bands = merged
+    for z0, z1, traps in bands:
+        for xa0, xa1, xb0, xb1 in traps:       # xa: at z1 (top), xb: at z0 (bottom)
+            if max(xa1 - xa0, xb1 - xb0) < 1e-4:
+                continue
+            q = [(xb0, z0), (xb1, z0), (xa1, z1), (xa0, z1)]            # ccw seen from -Y in (x, z)
+            front = [(x, -T, z) for x, z in q]
+            if _normal(front)[1] > 0:
+                front, q = front[::-1], q[::-1]
+            m.face(mat, front, [fu(x, z) for x, z in q])
+            back = [(x, 0.0, z) for x, z in q]
+            if _normal(back)[1] < 0:
+                back = back[::-1]
+            m.face(mat, back, [bu(-p[0], p[2]) for p in back])
     return m
 
 
@@ -291,22 +328,24 @@ def strut(m, a, b, r, uv):
 
 
 TALL_Z1 = 4.40                                   # tall arterial posts
+XTALL_Z1 = 5.20                                  # (2026-12-16) 4-plate posts: the lowest plate still >= 2.0 m
 HEAVY = dict(mast=7.40, chord_lo=6.55, chord_hi=7.00, arm=7.5, hang=(3.5, 6.0), hang_z=6.0)
 GANTRY = dict(span=11.0, h=7.2, lo=6.45, hi=7.10, depth=0.30, sign_y=-0.36, sign_z=6.2)
 
 
 def heavy_mounts(L):
     out = {}
-    for name, sw in (("post_tall_galv", "post_galv"), ("post_tall_black", "post_black")):
+    for name, sw, z1 in (("post_tall_galv", "post_galv", TALL_Z1), ("post_tall_black", "post_black", TALL_Z1),
+                         ("post_xtall_galv", "post_galv", XTALL_Z1), ("post_xtall_black", "post_black", XTALL_Z1)):
         uv = L[sw]["uv"]
         lods = []
         for px, segs in zip(LOD_PX, (12, 5)):
             m = rr.Mesh()
-            tube(m, 0, 0.038, POST_Z0, TALL_Z1, 0.038, segs, uv)
-            tube(m, 0, 0.038, TALL_Z1, TALL_Z1 + 0.02, 0.042, segs, uv, caps=False)
-            dome(m, 0, 0.038, TALL_Z1 + 0.02, 0.042, 0.6, uv, segs, 3 if px == LOD_PX[0] else 1)
+            tube(m, 0, 0.038, POST_Z0, z1, 0.038, segs, uv)
+            tube(m, 0, 0.038, z1, z1 + 0.02, 0.042, segs, uv, caps=False)
+            dome(m, 0, 0.038, z1 + 0.02, 0.042, 0.6, uv, segs, 3 if px == LOD_PX[0] else 1)
             lods.append((px, m))
-        out["bne_lts_" + name] = (lods, colbox((0, 0.038, (POST_Z0 + TALL_Z1) / 2), (0.04, 0.04, (TALL_Z1 - POST_Z0) / 2)))
+        out["bne_lts_" + name] = (lods, colbox((0, 0.038, (POST_Z0 + z1) / 2), (0.04, 0.04, (z1 - POST_Z0) / 2)))
     uv = L["post_galv"]["uv"]
     H = HEAVY
     lods = []
@@ -450,7 +489,7 @@ def _clamp(uv, pole_r, pole_y):
     return lods
 
 
-def plates(L, only=None):
+def plates(L, only=None, mat=MAT):
     out = {}
     backs = ("back_clean", "back_clamp", "back_grime")
     for key, c in L.items():
@@ -464,21 +503,75 @@ def plates(L, only=None):
             continue
         h = int(hashlib.blake2b(key.encode(), digest_size=2).hexdigest(), 16)
         back = L["board_back" if c["role"] in ("board", "plaque") else backs[h % 3]]["uv"]
-        lods = [(px, plate_mesh(c["shape"], c["w_m"], c["h_m"], c["uv"], back, i)) for i, px in enumerate(LOD_PX)]
+        lods = [(px, plate_mesh(c["shape"], c["w_m"], c["h_m"], c["uv"], back, i, mat, c.get("mask")))
+                for i, px in enumerate(LOD_PX)]
         out["bne_lts_" + key] = (lods, None)
     return out
 
 
+PIDS = {MAT: "4c1f3b0e-7a52-5d1e-9b7c-2f6d8e0a1b49", MAT_B: "6a2e9d47-1c3b-5f80-8e4d-93b1c7a2f5e0"}
+PREFIXES = {MAT: "lt_signs", MAT_B: "lt_signs_b"}
+
+
 def write_materials(out):
-    t = lambda f: TEX_DIR + "/" + f
-    mats = {MAT: {"name": MAT, "mapTo": MAT, "class": "Material", "version": 1.5,
-                  "persistentId": "4c1f3b0e-7a52-5d1e-9b7c-2f6d8e0a1b49",
-                  "Stages": [{"baseColorMap": t("lt_signs_albedo.png"), "normalMap": t("lt_signs_normal.png"),
-                              "roughnessMap": t("lt_signs_roughness.png"), "metallicMap": t("lt_signs_metallic.png"),
-                              "baseColorFactor": [1, 1, 1, 1], "roughnessFactor": 1.0, "metallicFactor": 1.0,
-                              "useAnisotropic": True}, {}, {}, {}]}}
+    """main.materials.json for both atlas pages; each map points at the .dds when it is there (mipmapped BC,
+    scripts/vilnius_lt_signs_dds.py), else the .png."""
+    mats = {}
+    for mat, pre in PREFIXES.items():
+        if mat == MAT_B and not os.path.exists(os.path.join(out, pre + "_albedo.png")) \
+                and not os.path.exists(os.path.join(out, pre + "_albedo.dds")):
+            continue
+
+        def t(kind):
+            f = "%s_%s" % (pre, kind)
+            return TEX_DIR + "/" + (f + ".dds" if os.path.exists(os.path.join(out, f + ".dds")) else f + ".png")
+        mats[mat] = {"name": mat, "mapTo": mat, "class": "Material", "version": 1.5, "persistentId": PIDS[mat],
+                     "Stages": [{"baseColorMap": t("albedo"), "normalMap": t("normal"),
+                                 "roughnessMap": t("roughness"), "metallicMap": t("metallic"),
+                                 "baseColorFactor": [1, 1, 1, 1], "roughnessFactor": 1.0, "metallicFactor": 1.0,
+                                 "useAnisotropic": True}, {}, {}, {}]}
     with open(os.path.join(out, "main.materials.json"), "w", encoding="utf-8") as fh:
         json.dump(mats, fh, indent=2)
+
+
+GROUP_MAX_M = {"sign": 300, "signal_plate": 300, "sub": 200, "judu": 200, "board": 350, "plaque": 120, "blade": 150}
+MOUNT_MAX_M = {"cantilever": 600, "cantilever_heavy": 600, "gantry_portal": 600, "post_black": 200, "post_galv": 200,
+               "post_xtall_galv": 350, "post_xtall_black": 350}
+TREES_START = "-- Vilnius KET street signs"
+
+
+def trees_entries(manifest):
+    """The trees.lua lts_* rows {name, height, max view m}, sorted by name, from lt_signs_manifest.json."""
+    out = []
+    for name in sorted(manifest):
+        v = manifest[name]
+        k = name[len("bne_lts_"):]
+        if k in MOUNT_MAX_M or not k.startswith("k"):
+            far = MOUNT_MAX_M.get(k, 350)
+        else:
+            far = GROUP_MAX_M.get(v["role"], 300)
+            if v["role"] == "sign" and (v.get("w_m") or 0) > 1.2:
+                far = 350                                    # wide boards (town names, chevron boards) a bit further
+        out.append((k, v["height"], far))
+    return out
+
+
+def write_trees_block(trees, manifest):
+    """Rewrite the entry list of the repo trees.lua's KET sign block (between 'for _, a in ipairs({' and '}) do');
+    keeps the file's line endings. Returns the number of rows."""
+    with open(trees, "rb") as fh:
+        raw = fh.read().decode("utf-8")
+    crlf = "\r\n" in raw
+    text = raw.replace("\r\n", "\n")
+    i = text.index(TREES_START)
+    a = text.index("for _, a in ipairs({", i) + len("for _, a in ipairs({")
+    b = text.index("}) do", a)
+    rows = trees_entries(manifest)
+    body = ",\n".join("    { '%s', %.3f, %d }" % r for r in rows)
+    text = text[:a] + "\n" + body + " " + text[b:]
+    with open(trees, "wb") as fh:
+        fh.write((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
+    return len(rows)
 
 
 # ---------------------------------------------------------------- Blender: normal check + previews
@@ -507,19 +600,27 @@ def bpy_check_and_preview(assets, shapes, previews, max_views=None):
     tn = nt.nodes.new("ShaderNodeTexImage")
     tn.image = img
     nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+    mat_b = mat
+    if os.path.exists(os.path.join(shapes, "lt_signs_b_albedo.png")):      # page B plates preview with page B
+        mat_b = bpy.data.materials.new(MAT_B)
+        mat_b.use_nodes = True
+        ntb = mat_b.node_tree
+        tnb = ntb.nodes.new("ShaderNodeTexImage")
+        tnb.image = bpy.data.images.load(os.path.join(shapes, "lt_signs_b_albedo.png"))
+        ntb.links.new(tnb.outputs["Color"], ntb.nodes.get("Principled BSDF").inputs["Base Color"])
     report = {}
     iso = []
     for name, (lods, col) in assets.items():
         m = lods[0][1]
         me = bpy.data.meshes.new(name)
         verts = [tuple(map(float, p)) for p in m.p]
-        faces = [t for t in m.tri.get(MAT, [])]
+        faces = [t for t in [t for _v in m.tri.values() for t in _v]]
         me.from_pydata(verts, [], faces)
         uvl = me.uv_layers.new()
         for poly in me.polygons:
             for li in poly.loop_indices:
                 uvl.data[li].uv = tuple(m.uv[me.loops[li].vertex_index])
-        me.materials.append(mat)
+        me.materials.append(mat_b if MAT_B in m.tri else mat)
         ob = bpy.data.objects.new(name, me)
         sc.collection.objects.link(ob)
         # inverted faces: our normals vs the outward direction from the part's centre (closed convex parts)
@@ -615,7 +716,7 @@ def assembly_preview(assets, shapes, path, layout=None, centre=(3.3, 0, 2.0), di
             continue
         m = assets[name][0][0][1]
         me = bpy.data.meshes.new(name + "_asm")
-        me.from_pydata([tuple(map(float, p)) for p in m.p], [], m.tri.get(MAT, []))
+        me.from_pydata([tuple(map(float, p)) for p in m.p], [], [t for _v in m.tri.values() for t in _v])
         uvl = me.uv_layers.new()
         for poly in me.polygons:
             for li in poly.loop_indices:
@@ -662,11 +763,18 @@ def main(argv=None):
     ap.add_argument("--previews")
     ap.add_argument("--only")
     ap.add_argument("--no-blender", action="store_true", help="skip the bpy check and previews")
+    ap.add_argument("--trees", help="the repo trees.lua: rewrite its lts_* rows from the manifest")
     a = ap.parse_args(argv)
     with open(os.path.join(a.shapes, "lt_signs_layout.json"), encoding="utf-8") as fh:
         L = json.load(fh)["cells"]
+    LB = {}
+    pb = os.path.join(a.shapes, "lt_signs_b_layout.json")
+    if os.path.exists(pb):                       # atlas page B: its plates use bne_lt_signs_b and page B's own backs
+        with open(pb, encoding="utf-8") as fh:
+            LB = json.load(fh)["cells"]
     only = set(a.only.split(",")) if a.only else None
     assets = plates(L, only)
+    assets.update(plates(LB, only, MAT_B))
     if not only:
         assets.update(mounts(L))
         assets.update(heavy_mounts(L))
@@ -676,16 +784,18 @@ def main(argv=None):
         m0 = lods[0][1]
         p = np.array(m0.p)
         key = name.replace("bne_lts_", "")
-        c = L.get(key) or L.get(key[:-2], {})
+        c = L.get(key) or LB.get(key) or L.get(key[:-2], {})
         manifest[name] = dict(height=round(float(p[:, 2].max()), 3), zmin=round(float(p[:, 2].min()), 3),
                               width=round(float(p[:, 0].max() - p[:, 0].min()), 3), collision=col is not None,
                               tris=[sum(len(t) for t in m.tri.values()) for _, m in lods],
                               shape=c.get("shape"), role=c.get("role", "mount"), code=c.get("code"),
-                              w_m=c.get("w_m"), h_m=c.get("h_m"))
+                              w_m=c.get("w_m"), h_m=c.get("h_m"), page=c.get("page", "a"))
     write_materials(a.shapes)
     with open(os.path.join(a.shapes, "lt_signs_manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=1)
     print("[lt signs] %d shapes -> %s" % (len(assets), a.shapes))
+    if a.trees and not only:
+        print("[lt signs] trees.lua: %d lts_* rows -> %s" % (write_trees_block(a.trees, manifest), a.trees))
     if not a.no_blender:
         report, iso = bpy_check_and_preview(assets, a.shapes, a.previews)
         bad = {k: v for k, v in report.items() if v["winding_mismatch"]}

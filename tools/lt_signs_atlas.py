@@ -1,4 +1,5 @@
-"""lt_signs_atlas.py: the one 4096 x 4096 PBR atlas of the Vilnius KET signs (Pass 3), material bne_lt_signs.
+"""lt_signs_atlas.py: the 4096 x 4096 PBR atlas pages of the Vilnius KET signs: page A (Pass 3, material bne_lt_signs)
+and page B (round all-KET 2026-12-16, material bne_lt_signs_b, files lt_signs_b_*; layout in BANDS_B).
 
     python3 tools/lt_signs_atlas.py --svg-dir data/lithuania/city/ket_svg --out <lt_signs shapes dir>
                                     [--previews tmp/previews/lt_signs]
@@ -43,6 +44,18 @@ BANDS = {  # band: (x0, y0, cell w, cell h, pitch x, pitch y, cols, rows)
     "plaque": (64, 3552, 480, 160, 496, 176, 8, 1),
     "aux": (8, 3728, 256, 256, 272, 272, 15, 1),
 }
+# page B (round "all KET", 2026-12-16): the remaining fixed-icon KET drawings, material bne_lt_signs_b
+#   y    0-2880  14 x 10 square cells, 272 px (pitch 288)
+#   y 2880-3336  14 x 3 sub-plate cells, 272 x 136 (pitch 288 x 152): 8xx plates, 2:1 boards
+#   y 3336-3488  7 wide cells, 560 x 136 (pitch 576 x 152): town boards, chevron boards, crossbucks
+#   y 3488-3760  256 px aux cells (pitch 272): the same backs / swatches as page A (one material per plate)
+BANDS_B = {
+    "sq": (32, 0, 272, 272, 288, 288, 14, 10),
+    "sub": (32, 2880, 272, 136, 288, 152, 14, 3),
+    "wide": (32, 3336, 560, 136, 576, 152, 7, 1),
+    "aux": (8, 3488, 256, 256, 272, 272, 15, 1),
+}
+PAGE_PREFIX = {"a": "lt_signs", "b": "lt_signs_b"}
 GUT = 8
 FONT_BOLD = ["/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
              "/usr/share/fonts/liberation/LiberationSans-Bold.ttf", "C:/Windows/Fonts/arialbd.ttf",
@@ -145,6 +158,65 @@ def gen_speed(svg_dir, kmh, size):
     p.im.alpha_composite(lay, (x, y))
     p.text_boxes.append([x / SS, y / SS, (x + lay.width) / SS, (y + lay.height) / SS])
     return p
+
+
+def gen_speed_end(kmh, size):
+    """KET 330 with its own digits: white disc, thin black rim, grey squeezed digits, the five black diagonal bars."""
+    p = Plate(size, size, (0, 0, 0, 0))
+    c, r = size / 2, size / 2 - 1
+    p.d.ellipse([(c - r) * SS, (c - r) * SS, (c + r) * SS, (c + r) * SS], fill=(255, 255, 255, 255))
+    rim = size * 0.035
+    p.d.ellipse([(c - r + rim * 0.6) * SS, (c - r + rim * 0.6) * SS, (c + r - rim * 0.6) * SS, (c + r - rim * 0.6) * SS],
+                outline=(25, 25, 25, 255), width=int(rim * 0.55 * SS))
+    s_ = str(kmh)
+    inner = size * 0.62
+    f = font(size * 0.5 * SS)
+    tw = p.d.textbbox((0, 0), s_, font=f)
+    lay = Image.new("RGBA", (tw[2] + 4, tw[3] + 4), (0, 0, 0, 0))
+    ImageDraw.Draw(lay).text((2 - tw[0], 2 - tw[1]), s_, font=f, fill=(128, 128, 128, 255))
+    lay = lay.crop(lay.getbbox())
+    sx = min(inner * SS / lay.width, 0.78 if len(s_) < 3 else 0.62)
+    lay = lay.resize((max(1, int(lay.width * sx)), lay.height), Image.LANCZOS)
+    x, y = int(c * SS - lay.width / 2), int(c * SS - lay.height / 2)
+    p.im.alpha_composite(lay, (x, y))
+    p.text_boxes.append([x / SS, y / SS, (x + lay.width) / SS, (y + lay.height) / SS])
+    bars = Image.new("L", p.im.size, 0)
+    bd = ImageDraw.Draw(bars)
+    for k in range(-2, 3):                      # five thin bars, lower left to upper right
+        o = k * size * 0.055
+        bd.line([((c - r * 0.75 + o) * SS, (c + r * 0.75 + o) * SS), ((c + r * 0.75 + o) * SS, (c - r * 0.75 + o) * SS)],
+                fill=255, width=int(size * 0.018 * SS))
+    disc = Image.new("L", p.im.size, 0)
+    ImageDraw.Draw(disc).ellipse([(c - r + rim) * SS, (c - r + rim) * SS, (c + r - rim) * SS, (c + r - rim) * SS], fill=255)
+    from PIL import ImageChops
+    m = ImageChops.multiply(bars, disc)
+    p.im.paste(Image.new("RGBA", p.im.size, (25, 25, 25, 255)), (0, 0), m)
+    return p
+
+
+def mask_bands(img, w_m, h_m, n=40):
+    """A cut-out plate's outline from its drawing's alpha: n horizontal bands, each a list of convex trapezoids
+    [xa0, xa1, xb0, xb1] (m, x right from the centre) between the band's bottom z0 and top z1 (m, z up from the centre)."""
+    a = np.asarray(img.getchannel("A")) > 96
+    H, W = a.shape
+    out = []
+
+    def runs(row):
+        r = np.flatnonzero(np.diff(np.concatenate([[0], row.astype(np.int8), [0]])))
+        return [(r[i], r[i + 1]) for i in range(0, len(r), 2)]
+    for b in range(n):
+        yt, yb = int(round(b * (H - 1) / n)), int(round((b + 1) * (H - 1) / n))      # image rows (top, bottom)
+        ym = (yt + yb) // 2
+        rt, rb, rm = runs(a[yt]), runs(a[yb]), runs(a[ym])
+        z1, z0 = h_m / 2 - yt / (H - 1) * h_m, h_m / 2 - yb / (H - 1) * h_m
+        sx = lambda px: (px / W - 0.5) * w_m
+        if rt and len(rt) == len(rb) == len(rm):
+            tr = [[sx(p0), sx(p1), sx(q0), sx(q1)] for (p0, p1), (q0, q1) in zip(rt, rb)]   # [top run, bottom run]
+        else:
+            tr = [[sx(p0), sx(p1), sx(p0), sx(p1)] for p0, p1 in rm]
+        if tr:
+            out.append([round(z0, 4), round(z1, 4), [[round(v, 4) for v in t] for t in tr]])
+    return out
 
 
 def gen_zone(kmh, ended, w, h):
@@ -401,8 +473,8 @@ def gen_tip(colour, size):
 
 
 # ---------------------------------------------------------------- the atlas
-def cell_origin(band, i):
-    x0, y0, cw, ch, px, py, cols, rows = BANDS[band]
+def cell_origin(band, i, bands=None):
+    x0, y0, cw, ch, px, py, cols, rows = (bands or BANDS)[band]
     if i >= cols * rows:
         raise SystemExit("atlas band %s is full (%d cells)" % (band, cols * rows))
     return x0 + (i % cols) * px + GUT, y0 + (i // cols) * py + GUT, cw, ch
@@ -432,15 +504,18 @@ def flood(rgba, iters):
     return np.clip(col, 0, 255).astype(np.uint8)
 
 
-def build(svg_dir, out, previews=None, seed=49):
+def build(svg_dir, out, previews=None, seed=49, page="a"):
+    """One atlas page: page "a" (bne_lt_signs, the Pass 3 set, unchanged) or "b" (bne_lt_signs_b, round all-KET)."""
     rng = np.random.default_rng(seed)
+    bands = BANDS if page == "a" else BANDS_B
+    pre = PAGE_PREFIX[page]
     alb = np.zeros((N, N, 3), np.uint8)
     alb[:] = (128, 128, 128)
     rough = np.full((N, N), 0.5, np.float32)
     metal = np.zeros((N, N), np.float32)
     kind = np.zeros((N, N), np.uint8)        # 1 face, 2 back / galv, 3 black, 4 fluoro
     layout = {"size": N, "cells": {}}
-    counters = {b: 0 for b in BANDS}
+    counters = {b: 0 for b in bands}
     lic = {}
     lp = os.path.join(svg_dir, "licences.json")
     if os.path.exists(lp):
@@ -450,7 +525,7 @@ def build(svg_dir, out, previews=None, seed=49):
     def place(key, img, band, meta, k=1, text_boxes=()):
         i = counters[band]
         counters[band] += 1
-        cx, cy, cw, ch = cell_origin(band, i)
+        cx, cy, cw, ch = cell_origin(band, i, bands)
         ox, oy = cx + (cw - img.width) // 2, cy + (ch - img.height) // 2
         cell = np.zeros((ch + 2 * GUT, cw + 2 * GUT, 4), np.uint8)
         cell[oy - cy + GUT:oy - cy + GUT + img.height, ox - cx + GUT:ox - cx + GUT + img.width] = np.asarray(img)
@@ -461,18 +536,23 @@ def build(svg_dir, out, previews=None, seed=49):
         r = [ox + 0.5, oy + 0.5, ox + img.width - 0.5, oy + img.height - 0.5]
         meta.update(rect_px=[ox, oy, img.width, img.height], cell_px=[cx, cy, cw, ch],
                     uv=[r[0] / N, 1 - r[3] / N, r[2] / N, 1 - r[1] / N], band=band,
-                    text_boxes=[[b[0] + ox, b[1] + oy, b[2] + ox, b[3] + oy] for b in text_boxes])
+                    text_boxes=[[b[0] + ox, b[1] + oy, b[2] + ox, b[3] + oy] for b in text_boxes], page=page)
         layout["cells"][key] = meta
 
     for key, s in C.SIGNS.items():
+        if s.get("page", "a") != page:
+            continue
         band = s["band"]
-        _, _, cw, ch, _, _, _, _ = BANDS[band]
+        _, _, cw, ch, _, _, _, _ = bands[band]
         g = s["gen"]
         tb = ()
         if s["src"]:
             img = render_svg(os.path.join(svg_dir, s["src"]), cw, ch)
         elif g[0] == "speed":
             pl = gen_speed(svg_dir, g[1], cw)
+            img, tb = pl.done(), pl.text_boxes
+        elif g[0] == "speed_end":
+            pl = gen_speed_end(g[1], cw)
             img, tb = pl.done(), pl.text_boxes
         elif g[0] == "zone":
             pl = gen_zone(g[1], g[2], int(ch * 0.66), ch)
@@ -507,6 +587,8 @@ def build(svg_dir, out, previews=None, seed=49):
         meta = dict(code=s["code"], shape=s["shape"], role=s["role"], w_m=s["w"],
                     h_m=round(s["w"] * img.height / img.width, 4), mly=s["mly"], source=src,
                     generated=None if s["src"] else g[0])
+        if s["shape"] == "mask":
+            meta["mask"] = mask_bands(img, s["w"], meta["h_m"])
         if src and src in lic:
             meta["licence"] = {k: lic[src].get(k) for k in ("licence", "artist", "page")}
         place(key, img, band, meta, 1, tb)
@@ -519,7 +601,7 @@ def build(svg_dir, out, previews=None, seed=49):
     finish = {}
     for name in C.BACKS + C.FLUORO + C.SWATCHES + C.TIPS:
         i = counters["aux"]
-        cx, cy, cw, ch = cell_origin("aux", i)
+        cx, cy, cw, ch = cell_origin("aux", i, bands)
         counters["aux"] += 1
         H, W = ch + 2 * GUT, cw + 2 * GUT
         if name.startswith("back"):
@@ -564,7 +646,7 @@ def build(svg_dir, out, previews=None, seed=49):
             k, finish[name] = 2, (ro, me)
         alb[cy - GUT:cy + ch + GUT, cx - GUT:cx + cw + GUT] = px.astype(np.uint8)
         kind[cy - GUT:cy + ch + GUT, cx - GUT:cx + cw + GUT] = k
-        layout["cells"][name] = dict(role="aux", band="aux", px_per_cell=[cw, ch], cell_px=[cx, cy, cw, ch], rect_px=[cx, cy, cw, ch],
+        layout["cells"][name] = dict(role="aux", band="aux", page=page, px_per_cell=[cw, ch], cell_px=[cx, cy, cw, ch], rect_px=[cx, cy, cw, ch],
                                      uv=[(cx + 4) / N, 1 - (cy + ch - 4) / N, (cx + cw - 4) / N, 1 - (cy + 4) / N])
 
     # ---- roughness / metallic / normal from the cell kinds
@@ -599,13 +681,14 @@ def build(svg_dir, out, previews=None, seed=49):
     nrm_img = ((nrm * 0.5 + 0.5) * 255).astype(np.uint8)
 
     os.makedirs(out, exist_ok=True)
-    Image.fromarray(alb).save(os.path.join(out, "lt_signs_albedo.png"), optimize=True)
-    Image.fromarray(nrm_img).save(os.path.join(out, "lt_signs_normal.png"), optimize=True)
-    Image.fromarray((np.clip(rough, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, "lt_signs_roughness.png"))
-    Image.fromarray((np.clip(metal, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, "lt_signs_metallic.png"))
-    with open(os.path.join(out, "lt_signs_layout.json"), "w", encoding="utf-8") as fh:
+    Image.fromarray(alb).save(os.path.join(out, pre + "_albedo.png"), optimize=True)
+    Image.fromarray(nrm_img).save(os.path.join(out, pre + "_normal.png"), optimize=True)
+    Image.fromarray((np.clip(rough, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, pre + "_roughness.png"))
+    Image.fromarray((np.clip(metal, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, pre + "_metallic.png"))
+    with open(os.path.join(out, pre + "_layout.json"), "w", encoding="utf-8") as fh:
         json.dump(layout, fh, indent=1, ensure_ascii=False)
-    write_credits(layout, lic, out)
+    if page == "a":
+        write_credits(layout, lic, out)
     if previews:
         os.makedirs(previews, exist_ok=True)
         prev = Image.fromarray(alb).resize((2048, 2048), Image.LANCZOS)
@@ -615,14 +698,17 @@ def build(svg_dir, out, previews=None, seed=49):
             x, y, w, h = [v / 2 for v in c["cell_px"]]
             d.rectangle([x, y, x + w, y + h], outline=(255, 0, 255))
             d.text((x + 2, y + 1), key[1:] if key.startswith("k") else key, font=f, fill=(255, 0, 255))
-        prev.save(os.path.join(previews, "sign_atlas_preview.png"))
+        prev.save(os.path.join(previews, "sign_atlas_preview.png" if page == "a" else "sign_atlas_b_preview.png"))
     return layout, counters
 
 
-def write_credits(layout, lic, out):
+def write_credits(layout, lic, out, extra=None):
     """lt_signs_CREDITS.md: author and licence of every Wikimedia drawing the atlas uses (CC BY / BY-SA need it)."""
     used = {}
-    for key, c in layout["cells"].items():
+    cells = dict(layout["cells"])
+    for k, c in (extra or {}).get("cells", {}).items():
+        cells["b:" + k] = c
+    for key, c in cells.items():
         src = c.get("source")
         if src:
             used.setdefault(src, []).append(key)
@@ -634,7 +720,7 @@ def write_credits(layout, lic, out):
     for src in sorted(used):
         r = lic.get(src, {})
         lines.append("| %s | %s | %s | %s | %s |" % (r.get("title", src).replace("File:", ""),
-                     ", ".join(k.lstrip("k") for k in used[src]), (r.get("artist") or "unknown").replace("|", "/"),
+                     ", ".join(k.replace("b:", "").lstrip("k") for k in used[src]), (r.get("artist") or "unknown").replace("|", "/"),
                      r.get("licence") or "unknown", r.get("page", "")))
     with open(os.path.join(out, "lt_signs_CREDITS.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -645,9 +731,22 @@ def main(argv=None):
     ap.add_argument("--svg-dir", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--previews")
+    ap.add_argument("--page", default="b", choices=("a", "b", "all"),
+                    help="a: the Pass 3 page (bne_lt_signs); b: the all-KET page (bne_lt_signs_b, default); all: both")
     a = ap.parse_args(argv)
-    layout, counters = build(a.svg_dir, a.out, a.previews)
-    print("[lt signs atlas] %d cells: %s -> %s" % (len(layout["cells"]), counters, a.out))
+    for page in ("a", "b") if a.page == "all" else (a.page,):
+        layout, counters = build(a.svg_dir, a.out, a.previews, page=page)
+        print("[lt signs atlas] page %s: %d cells: %s -> %s" % (page, len(layout["cells"]), counters, a.out))
+    # the credits cover both pages' drawings
+    la = json.load(open(os.path.join(a.out, "lt_signs_layout.json"), encoding="utf-8"))
+    pb = os.path.join(a.out, "lt_signs_b_layout.json")
+    lb = json.load(open(pb, encoding="utf-8")) if os.path.exists(pb) else None
+    lic = {}
+    lp = os.path.join(a.svg_dir, "licences.json")
+    if os.path.exists(lp):
+        with open(lp, encoding="utf-8") as fh:
+            lic = {r["file"]: r for r in json.load(fh)["files"] if r.get("file")}
+    write_credits(la, lic, a.out, lb)
 
 
 if __name__ == "__main__":

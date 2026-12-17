@@ -127,6 +127,99 @@ VILNIUS_LOD2_PLUS_5KM_BBOX = (54.5300, 24.9455, 54.8533, 25.5594)  # entire viln
 POWERLINES_BBOX = (54.4800, 24.8600, 54.9030, 25.6450)           # vilnius_lod2 + 10 km buffer for HV lines
 BLOCK_SIZE = 512      # 512 x 2 m = 1024 m (--near-visual detail)
 MAX_ANCHOR_DIST_M = 15500.0
+WORKER_RAM_GB = 1.5   # peak RSS of one block worker on a cold Vilnius corridor build: 1.1 GB measured 2026-12-16, + headroom
+RAM_RESERVE_GB = 3.0  # left free for the OS, the game or a browser while baking
+MIN_PIECE = 4         # fewest contiguous blocks per build job: each job's first block computes all 64 chunks
+
+
+def default_workers() -> int:
+    """One block worker per physical core, fewer if free RAM cannot hold them.
+
+    A block build is mostly single-threaded Python (grading, paint) with bursts of
+    native kernels that already fan out over up to 8 threads each, so the SMT
+    siblings are best left to those kernels rather than to more Python workers."""
+    logical = os.cpu_count() or 4
+    phys = max(1, logical // 2)
+    avail_gb = None
+    try:
+        import psutil
+        phys = psutil.cpu_count(logical=False) or phys
+    except Exception:
+        pass
+    avail_gb = available_ram_gb()
+    n = phys
+    if avail_gb is not None:
+        n = min(n, max(1, int((avail_gb - RAM_RESERVE_GB) // WORKER_RAM_GB)))
+    return max(1, min(n, logical))
+
+
+ROAD_WORKER_RAM_GB = 1.4   # RAM budget of one road geotile worker (prebuild_geo): lighter than a block worker
+ROAD_TILE_PAD_M = 200.0    # a z17 tile farther than this from every mapped road, rail or waterway line is skipped
+PLAN_CELL_SHIFT = 3        # z17 geotile -> its z14 map cell, the cell grading._Planner plans roads by (17 - 14)
+
+
+def available_ram_gb():
+    """Free physical RAM in GB: psutil when installed, else the Windows API (the project venv has no psutil,
+    so the RAM caps silently did nothing there), else None."""
+    try:
+        import psutil
+        return psutil.virtual_memory().available / 1e9
+    except Exception:
+        pass
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            class _MemStat(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = _MemStat()
+            st.dwLength = ctypes.sizeof(_MemStat)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return st.ullAvailPhys / 1e9
+        except Exception:
+            pass
+    return None
+
+
+def default_road_workers() -> int:
+    """Road geotile workers: up to one per logical CPU, capped by free RAM at ROAD_WORKER_RAM_GB a worker.
+
+    A geotile build waits on shared plans and on disk far more than a block build does, so the
+    SMT siblings are worth a worker each when the RAM is there (e.g. 10 on a 12-thread, 32 GB PC
+    with LM Studio closed). RAM_RESERVE_GB stays free for the OS and the game."""
+    logical = os.cpu_count() or 4
+    avail_gb = available_ram_gb()
+    if avail_gb is None:
+        return default_workers()
+    return max(1, min(logical, int(max(0.0, avail_gb - RAM_RESERVE_GB) // ROAD_WORKER_RAM_GB)))
+
+
+def split_pieces(
+    sections: Sequence[Tuple[str, Sequence[Tuple[float, float]]]], workers: int
+) -> List[Tuple[str, List[Tuple[float, float]]]]:
+    """Cut each section's ordered blocks into contiguous pieces of about total / (2 * workers) blocks.
+
+    Pieces keep neighbours together (consecutive blocks at 256 m share most of their
+    128 m chunks in the worker's ChunkCache), while giving every worker work and a
+    short tail. Largest first, so the pool's last jobs are its smallest."""
+    total = sum(len(b) for _, b in sections)
+    if total == 0:
+        return []
+    piece = max(MIN_PIECE, int(math.ceil(total / float(2 * max(1, workers)))))
+    out: List[Tuple[str, List[Tuple[float, float]]]] = []
+    for name, blocks in sections:
+        blocks = list(blocks)
+        n = max(1, int(round(len(blocks) / float(piece))))
+        for k in range(n):
+            part = blocks[(k * len(blocks)) // n:((k + 1) * len(blocks)) // n]
+            if part:
+                out.append((name if n == 1 else f"{name}#{k + 1}", part))
+    out.sort(key=lambda t: -len(t[1]))
+    return out
 
 
 def apply_live_env() -> None:
@@ -164,7 +257,7 @@ def apply_live_env() -> None:
     if os.path.isfile(os.path.join(GAME_DIR, "content", "assets", "materials", "terrain.zip")):
         os.environ.setdefault("BNGEARTH_GAME_DIR", GAME_DIR)
     # Match blockcache.configure(80e9) -> 4000 MB ceiling, and allow headless RAM headroom
-    os.environ["BNGE_BLOCKCACHE_MB"] = "4000"
+    os.environ["BNGE_BLOCKCACHE_MB"] = "12000"   # full 256 m all-lod2 bake without mid-run LRU eviction
     os.environ["BNGE_MAX_RAM_GB"] = "24"
 
     if SERVER_DIR not in sys.path:
@@ -378,47 +471,77 @@ def _worker_init(cache_dir: str, offline: bool, roads_in_ground: bool) -> None:
     )
 
 
+def _probe_setup(aid: int, anchor_lat: float, anchor_lon: float):
+    """(frame, blockcache setting, with_surface) of this worker's state at an anchor (sets the anchor up)."""
+    import blockcache
+    import blockworker
+    import geodesy
+    s = blockworker._s
+    g, _chunks = s.anchor(aid, anchor_lat, anchor_lon)
+    setting = blockcache.settings(
+        g is not None,
+        getattr(s, "md", None),
+        s.widths,
+        s.surface,
+        getattr(s, "sea", None),
+        s.airports,
+        getattr(s, "lids", None),
+    )
+    return geodesy.EnuFrame(anchor_lat, anchor_lon), setting, s.surface is not None
+
+
+def _probe_cached(frame, setting, ws: bool, hm_zoom: int, q: float, cx: float, cy: float) -> bool:
+    """Whether block (cx, cy) is already whole in cache/blocks (its entry and every chunk); nothing is built."""
+    import blockcache
+    import blockworker
+    import heightmap
+    import revisit
+    s = blockworker._s
+    bc = blockcache.begin(
+        s.cache_dir, frame, hm_zoom, cx, cy, BLOCK_SIZE, q,
+        setting, getattr(s, "md", None), s.surface, heightmap.ChunkCache(), probe=True,
+    )
+    if bc is None:
+        return False
+    try:
+        return bc._read(bc.block_key, None, bc.disk, ws) is not None
+    finally:
+        revisit.end(bc.scope)
+
+
+def _worker_probe(
+    task: Tuple[int, str, float, float, int, float, List[Tuple[float, float]]]
+) -> List[Tuple[str, float, float, bool]]:
+    """Phase 1: which of the task's blocks are already cached (cheap: keys + a disk lookup, no build)."""
+    aid, name, anchor_lat, anchor_lon, hm_zoom, q, blocks = task
+    frame, setting, ws = _probe_setup(aid, anchor_lat, anchor_lon)
+    out = []
+    for cname, cx, cy in blocks:
+        try:
+            hit = _probe_cached(frame, setting, ws, hm_zoom, q, cx, cy)
+        except Exception:
+            hit = False     # (a probe that fails builds: build() checks the cache itself anyway)
+        out.append((cname, cx, cy, hit))
+    return out
+
+
 def _worker_run_corridor(
     task: Tuple[int, str, float, float, int, float, List[Tuple[float, float]], bool]
 ) -> List[Tuple[str, float, float, str, float]]:
     aid, corridor_name, anchor_lat, anchor_lon, hm_zoom, q, blocks, skip_cached = task
-    import blockcache
     import blockworker
-    import geodesy
-    import heightmap
 
     results = []
     tmp_dir = tempfile.mkdtemp(prefix=f"bnge_prewarm_{corridor_name}_")
     try:
-        frame = geodesy.EnuFrame(anchor_lat, anchor_lon)
-        s = blockworker._s
-        g, _chunks = s.anchor(aid, anchor_lat, anchor_lon)
-        setting = blockcache.settings(
-            g is not None,
-            getattr(s, "md", None),
-            s.widths,
-            s.surface,
-            getattr(s, "sea", None),
-            s.airports,
-            getattr(s, "lids", None),
-        )
-        ws = s.surface is not None
+        if skip_cached:
+            frame, setting, ws = _probe_setup(aid, anchor_lat, anchor_lon)
 
         for idx, (cx, cy) in enumerate(blocks):
             t0 = time.perf_counter()
-            if skip_cached:
-                bc = blockcache.begin(
-                    s.cache_dir, frame, hm_zoom, cx, cy, BLOCK_SIZE, q,
-                    setting, getattr(s, "md", None), s.surface, heightmap.ChunkCache(), probe=True,
-                )
-                if bc is not None:
-                    try:
-                        if bc._read(bc.block_key, None, bc.disk, ws) is not None:
-                            results.append((corridor_name, cx, cy, "hit", time.perf_counter() - t0))
-                            continue
-                    finally:
-                        import revisit
-                        revisit.end(bc.scope)
+            if skip_cached and _probe_cached(frame, setting, ws, hm_zoom, q, cx, cy):
+                results.append((corridor_name, cx, cy, "hit", time.perf_counter() - t0))
+                continue
 
             name = f"hm_pre_{idx}.png"
             ter_name = f"hm_pre_{idx}.ter"
@@ -446,29 +569,172 @@ def parse_bbox(spec: str) -> Tuple[float, float, float, float]:
     return (parts[0], parts[1], parts[2], parts[3])
 
 
-def sample_road_geotiles(bbox: Tuple[float, float, float, float], n_bands: int = 4) -> Dict[str, List[Tuple[int, int]]]:
-    """Enumerate all z17 (geotiles.Z) (gx, gy) road geotiles covering bbox, split into bands."""
+def sample_road_geotiles(bbox: Tuple[float, float, float, float], n_bands: int = 4) -> List[Tuple[int, int]]:
+    """Enumerate all z17 (geotiles.Z) (gx, gy) road geotiles covering bbox, sorted center-outward."""
     import geotiles
     s, w, n, e = bbox
     x0, y0 = geotiles.tile_of(n, w)
     x1, y1 = geotiles.tile_of(s, e)
     xmin, xmax = min(x0, x1), max(x0, x1)
     ymin, ymax = min(y0, y1), max(y0, y1)
-    rows: List[List[Tuple[int, int]]] = []
-    for r_idx, gy in enumerate(range(ymin, ymax + 1)):
-        row = [(gx, gy) for gx in range(xmin, xmax + 1)]
-        if r_idx % 2 == 1:
-            row.reverse()
-        rows.append(row)
-    n_bands = max(1, min(n_bands, len(rows)))
-    out: Dict[str, List[Tuple[int, int]]] = {}
-    for b in range(n_bands):
-        i0 = (b * len(rows)) // n_bands
-        i1 = ((b + 1) * len(rows)) // n_bands
-        tiles = [pt for r in rows[i0:i1] for pt in r]
-        if tiles:
-            out[f"roads_band_{b + 1}"] = tiles
-    return out
+    cx, cy = geotiles.tile_of(54.69, 25.28)
+    tiles = [(gx, gy) for gy in range(ymin, ymax + 1) for gx in range(xmin, xmax + 1)]
+    tiles.sort(key=lambda pt: (pt[0] - cx) ** 2 + (pt[1] - cy) ** 2)
+    return tiles
+
+
+def _lonlat_to_tile_f(lon: np.ndarray, lat: np.ndarray, z: int) -> Tuple[np.ndarray, np.ndarray]:
+    """Fractional Web-Mercator (x, y) at zoom z (floor = geotiles.tile_of / mapcells.tile_xy)."""
+    n = float(1 << z)
+    lat_r = np.radians(np.clip(lat, -85.0511287798066, 85.0511287798066))
+    x = (lon + 180.0) / 360.0 * n
+    y = (1.0 - np.log(np.tan(lat_r) + 1.0 / np.cos(lat_r)) / math.pi) / 2.0 * n
+    return x, y
+
+
+def road_presence_filter(
+    cache_dir: str, tiles: Sequence[Tuple[int, int]], pad_m: float = ROAD_TILE_PAD_M
+) -> Tuple[List[Tuple[int, int]], List[Tuple[int, int]], Dict[str, float]]:
+    """(kept, skipped, stats): tiles split by whether any mapped line of the cached "roads" layer (roads,
+    rails, waterways: the z14 map cells' Overture lines) passes within pad_m of them.
+
+    Read-only and offline: a map cell whose roads layer is not on disk keeps every tile of it (and those
+    within pad_m), so nothing is skipped on missing data. Keys and tile contents are not touched: a skipped
+    tile is only not built ahead (the game builds it on demand, as before the prewarmer existed)."""
+    import geotiles
+    import mapcells
+    import mapdata
+    t0 = time.perf_counter()
+    stats: Dict[str, float] = {"cells": 0, "cells_missing": 0, "pad_tiles": 0}
+    if not tiles:
+        return [], [], stats
+    z = geotiles.Z
+    sh = z - mapcells.ZOOM
+    arr = np.asarray(tiles, dtype=np.int64)
+    lat_c = float(np.degrees(np.arctan(np.sinh(math.pi * (1.0 - 2.0 * (arr[:, 1].mean() + 0.5) / (1 << z))))))
+    tile_m = mapcells.EARTH_CIRC * math.cos(math.radians(lat_c)) / float(1 << z)
+    r = max(0, int(math.ceil(pad_m / tile_m)))     # square dilation of r tiles: covers the pad_m circle
+    stats["pad_tiles"] = r
+    x0, y0 = int(arr[:, 0].min()) - r, int(arr[:, 1].min()) - r
+    x1, y1 = int(arr[:, 0].max()) + r, int(arr[:, 1].max()) + r
+    W, H = x1 - x0 + 1, y1 - y0 + 1
+    hit = np.zeros((H, W), dtype=bool)
+
+    md = mapdata.MapData(cache_dir)
+    md.offline = True
+    for cy in range(y0 >> sh, (y1 >> sh) + 1):
+        for cx in range(x0 >> sh, (x1 >> sh) + 1):
+            stats["cells"] += 1
+            key = mapcells.CellKey(mapcells.ZOOM, cx, cy)
+            arrays = None
+            try:
+                if md.has(key, "roads"):
+                    arrays, _hit = md.layer_arrays(key, "roads", kind="prefetch")
+            except Exception:
+                arrays = None
+            ll = None if arrays is None else arrays.get("lonlat")
+            off = None if arrays is None else arrays.get("coord_off")
+            if ll is None or off is None:
+                # no roads layer on disk: keep the whole cell, as if roads covered it
+                stats["cells_missing"] += 1
+                ty0, tx0 = (cy << sh) - y0, (cx << sh) - x0
+                hit[max(0, ty0):max(0, ty0 + (1 << sh)), max(0, tx0):max(0, tx0 + (1 << sh))] = True
+                continue
+            ll = np.asarray(ll, dtype=np.float64)
+            if not len(ll):
+                continue
+            fx, fy = _lonlat_to_tile_f(ll[:, 0], ll[:, 1], z)
+            px, py = [fx], [fy]
+            # densify each feature's consecutive vertices to <= 1/4 tile (~45 m) so long straight lines mark
+            # every tile they cross; a step across two parts of one feature only marks more (conservative)
+            same = np.ones(len(ll), dtype=bool)
+            same[np.asarray(off, dtype=np.int64)[:-1].clip(0, len(ll) - 1)] = False   # first vertex of a feature
+            seg = np.nonzero(same[1:])[0]
+            if len(seg):
+                ax, ay, bx, by = fx[seg], fy[seg], fx[seg + 1], fy[seg + 1]
+                steps = np.ceil(np.hypot(bx - ax, by - ay) * 4.0).astype(np.int64)
+                long = steps > 1
+                if long.any():
+                    rep = steps[long]
+                    idx = np.repeat(np.arange(int(long.sum())), rep)
+                    t = (np.arange(int(rep.sum())) - np.repeat(np.cumsum(rep) - rep, rep)) / np.repeat(rep, rep)
+                    px.append(ax[long][idx] + (bx[long] - ax[long])[idx] * t)
+                    py.append(ay[long][idx] + (by[long] - ay[long])[idx] * t)
+            gx = np.floor(np.concatenate(px)).astype(np.int64) - x0
+            gy = np.floor(np.concatenate(py)).astype(np.int64) - y0
+            ok = (gx >= 0) & (gx < W) & (gy >= 0) & (gy < H)
+            hit[gy[ok], gx[ok]] = True
+
+    if r:
+        pad = np.pad(hit, r)
+        near = np.zeros_like(hit)
+        for dy in range(2 * r + 1):
+            for dx in range(2 * r + 1):
+                near |= pad[dy:dy + H, dx:dx + W]
+        hit = near
+    keep = hit[arr[:, 1] - y0, arr[:, 0] - x0]
+    kept = [t for t, k in zip(tiles, keep) if k]
+    skipped = [t for t, k in zip(tiles, keep) if not k]
+    stats["seconds"] = time.perf_counter() - t0
+    return kept, skipped, stats
+
+
+def group_tiles_by_plan_cell(
+    tiles: Sequence[Tuple[int, int]], chunk_max: int = 64
+) -> List[List[Tuple[int, int]]]:
+    """Chunks of tiles, each holding whole z14 plan cells (64 z17 tiles each), so a worker plans a cell's
+    roads once (plancache) and builds every geotile of it back to back. Cells keep the input's order (that
+    of their first tile: center-outward from sample_road_geotiles); small cells share a chunk up to chunk_max."""
+    cells: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}
+    for gx, gy in tiles:
+        cells.setdefault((gx >> PLAN_CELL_SHIFT, gy >> PLAN_CELL_SHIFT), []).append((gx, gy))
+    chunks: List[List[Tuple[int, int]]] = []
+    cur: List[Tuple[int, int]] = []
+    for members in cells.values():          # (dicts keep insertion order: first-seen = center-outward)
+        members.sort(key=lambda t: (t[1], t[0]))
+        if cur and len(cur) + len(members) > chunk_max:
+            chunks.append(cur)
+            cur = []
+        while len(members) > chunk_max:
+            chunks.append(members[:chunk_max])
+            members = members[chunk_max:]
+        cur.extend(members)
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def _prefetch_osm_fuel(cache_dir: str, tiles: Sequence[Tuple[int, int]], offline: bool, dry_run: bool) -> Tuple[int, int]:
+    """Prefetch OpenStreetMap fuel cells required by gasstations.tile_sites so prebuild_geo never faults."""
+    import areas
+    import mapdata
+    steps = areas.world_fuel_steps(tiles)
+    if not steps:
+        return 0, 0
+    md = mapdata.MapData(cache_dir)
+    md.offline = offline
+    cached_fn = getattr(md, "osm_fuel_cached", None)
+    fetch_fn = getattr(md, "osm_fuel_fetch", None)
+    if cached_fn is None or fetch_fn is None:
+        return len(steps), 0
+    cells = [st[1:] for st in steps]
+    missing = [ck for ck in cells if not cached_fn(ck)]
+    if not missing or dry_run or offline:
+        return len(cells), len(missing)
+    t0 = time.perf_counter()
+    print(f"  [osm_fuel] Prefetching {len(missing)}/{len(cells)} uncached fuel cells...", flush=True)
+    def _fetch_one(ck):
+        try:
+            fetch_fn(ck, kind="demand")
+        except TypeError:
+            fetch_fn(ck)
+        except Exception:
+            pass
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as tp:
+        list(tp.map(_fetch_one, missing))
+    rem = sum(1 for ck in missing if not cached_fn(ck))
+    print(f"  [osm_fuel] {len(missing) - rem}/{len(missing)} fetched ({time.perf_counter() - t0:.1f}s)", flush=True)
+    return len(cells), rem
 
 
 def _worker_init_roads(cache_dir: str, offline: bool, roads_in_ground: bool) -> None:
@@ -482,7 +748,7 @@ def _worker_init_roads(cache_dir: str, offline: bool, roads_in_ground: bool) -> 
 
 
 def _worker_run_roads(task) -> List[Tuple[int, int, str, float]]:
-    band_name, cache_dir, gzoom, tiles = task
+    chunk_name, cache_dir, gzoom, buried, lamp_region, tiles = task
     import blockworker
     import geotiles
     import revisit
@@ -494,18 +760,24 @@ def _worker_run_roads(task) -> List[Tuple[int, int, str, float]]:
             t0 = time.perf_counter()
             tile_key = geotiles.geobox(gx, gy).key
             k = blockworker._geo_content_key(
-                tile_key, gzoom, True, False, False, True, 0.0, None, "LT",
+                tile_key, gzoom, True, False, False, True, buried, lamp_region, "LT",
                 pole_profile=None, models_dir=os.path.dirname(scratch),
                 de_junctions=False, towns_on=True, wear=None,
             )
             if revisit.has(cache_dir, "roadsg", k):
                 out.append((gx, gy, "hit", time.perf_counter() - t0))
                 continue
-            got = blockworker.prebuild_geo(
-                gx, gy, gzoom, scratch, True, False, False, True, 0.0, None, "LT",
-                "/temp/beamngEarth/areas_scratch", pole_profile=None,
-                wait_gaps=True, de_junctions=False, towns_on=True, wear=None,
-            )
+            try:
+                got = blockworker.prebuild_geo(
+                    gx, gy, gzoom, scratch, True, False, False, True, buried, lamp_region, "LT",
+                    "/temp/beamngEarth/areas_scratch", pole_profile=None,
+                    wait_gaps=True, de_junctions=False, towns_on=True, wear=None,
+                )
+            except Exception as exc:
+                # (e.g. dem.DemUnavailable under --offline: one tile's missing input used to end the whole run;
+                # nothing was kept for it, so it is simply a miss, built on demand or by a later online run)
+                print(f"  [roads] {gx},{gy}: {type(exc).__name__}: {exc}", flush=True)
+                got = None
             out.append((gx, gy, "built" if got is not None else "miss", time.perf_counter() - t0))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
@@ -605,23 +877,39 @@ def _worker_run_farfin(task) -> List[Tuple[int, int, int, str, float]]:
 
 def _run_roads_mode(args, cache_dir: str, workers: int, bbox: Tuple[float, float, float, float]) -> int:
     import dem as demmod
+    import furniture as furnituremod
     import roads as roadsmod
-    by_band = sample_road_geotiles(bbox, n_bands=workers)
+    all_tiles = sample_road_geotiles(bbox, n_bands=workers)
+    if args.limit > 0:
+        all_tiles = all_tiles[:args.limit]
+    pad_m = getattr(args, "road_pad_m", ROAD_TILE_PAD_M)
+    if not getattr(args, "no_road_filter", False) and pad_m >= 0:
+        n_in = len(all_tiles)
+        all_tiles, skipped, fst = road_presence_filter(cache_dir, all_tiles, pad_m)
+        print(f"  road filter: {len(skipped)}/{n_in} tiles farther than {pad_m:.0f} m from any mapped line skipped "
+              f"({int(fst['cells'])} map cells read, {int(fst['cells_missing'])} not on disk kept whole, "
+              f"{fst.get('seconds', 0.0):.1f}s)")
+    if getattr(args, "workers", None) is None:
+        workers = default_road_workers()
+    total_tiles = len(all_tiles)
     gzoom = demmod.zoom_for(0.5 * (bbox[0] + bbox[2]), 1.25, demmod.FINE_ZOOM)
-    all_tasks = []
-    total_tiles = 0
-    for bname, tiles in by_band.items():
-        if args.limit > 0:
-            rem = args.limit - total_tiles
-            if rem <= 0:
-                break
-            tiles = tiles[:rem]
-        total_tiles += len(tiles)
-        print(f"  {bname:24s}: {len(tiles):4d} z17 road geotiles")
-        all_tasks.append((bname, cache_dir, gzoom, tiles))
-    print(f"\nTotal planned road geotiles (bbox={bbox}): {total_tiles}")
-    if args.dry_run or total_tiles == 0:
+    buried = furnituremod.buried_share("LT")
+    lamp_region = furnituremod.lamp_region("LT", None)
+    print(f"Total planned road geotiles (bbox={bbox}, buried={buried}, lamps={lamp_region}): {total_tiles}")
+    if total_tiles == 0:
         return 0
+    fuel_tot, fuel_miss = _prefetch_osm_fuel(cache_dir, all_tiles, offline=args.offline, dry_run=args.dry_run)
+    print(f"  osm_fuel  : {fuel_tot} cells ({fuel_miss} uncached)")
+    if args.dry_run:
+        return 0
+    chunk_sz = 64
+    chunks = group_tiles_by_plan_cell(all_tiles, chunk_sz)
+    all_tasks = [
+        (f"chunk_{i + 1}", cache_dir, gzoom, buried, lamp_region, tiles)
+        for i, tiles in enumerate(chunks)
+    ]
+    workers = max(1, min(workers, len(all_tasks)))
+    print(f"  schedule  : {len(all_tasks)} chunks grouped by z14 plan cell, {workers} workers")
     t_start = time.perf_counter()
     done, hits, built, misses = 0, 0, 0, 0
     ctx = multiprocessing.get_context("spawn")
@@ -631,14 +919,16 @@ def _run_roads_mode(args, cache_dir: str, workers: int, bbox: Tuple[float, float
     ) as pool:
         futs = {pool.submit(_worker_run_roads, t): t[0] for t in all_tasks}
         for fut in concurrent.futures.as_completed(futs):
-            bname = futs[fut]
+            cname = futs[fut]
             res = fut.result()
             c_h = sum(1 for r in res if r[2] == "hit")
             c_b = sum(1 for r in res if r[2] == "built")
             c_m = sum(1 for r in res if r[2] == "miss")
             done += len(res); hits += c_h; built += c_b; misses += c_m
             elapsed = time.perf_counter() - t_start
-            print(f"  [{done}/{total_tiles}] {bname:24s}: {c_h} hit, {c_b} built, {c_m} miss | elapsed {elapsed:.1f}s", flush=True)
+            rate = done / max(0.01, elapsed)
+            eta = (total_tiles - done) / max(0.01, rate)
+            print(f"  [{done}/{total_tiles}] {cname:12s}: {c_h} hit, {c_b} built, {c_m} miss | elapsed {elapsed:.1f}s | ETA {eta:.0f}s", flush=True)
     print(f"\nRoads done in {time.perf_counter() - t_start:.1f}s: {hits} hits, {built} newly built, {misses} incomplete -> revisit/roadsg")
     return 0
 
@@ -707,7 +997,13 @@ def main() -> int:
                     help="Optional s,w,n,e bbox for roads/farfin/all-lod2 (default: vilnius_lod2 + 5 km)")
     ap.add_argument("--levels", default="-1,0,1,2",
                     help="Comma-separated FarGrid levels for farfin mode (default: -1,0,1,2)")
-    ap.add_argument("--workers", type=int, default=4, help="Worker processes (1..6, default 4)")
+    ap.add_argument("--workers", type=int, default=None,
+                    help="Worker processes (default: one per physical core, capped by free RAM; roads mode: up to one "
+                         f"per logical CPU at {ROAD_WORKER_RAM_GB} GB free RAM each; max = logical CPUs)")
+    ap.add_argument("--no-road-filter", action="store_true",
+                    help="Roads mode: build every z17 tile of the bbox, also those far from any mapped road")
+    ap.add_argument("--road-pad-m", type=float, default=ROAD_TILE_PAD_M,
+                    help=f"Roads mode: keep tiles within this many metres of a mapped line (default {ROAD_TILE_PAD_M:.0f})")
     ap.add_argument("--step-m", type=int, default=128, help="Block grid step in metres (default 128)")
     ap.add_argument("--stride", type=int, default=None,
                     help="Grid stride multiplier of --step-m (default: 2=256m matching follow.lua M.GRID_512=256)")
@@ -748,9 +1044,18 @@ def _run(args) -> int:
     import roads as roadsmod
 
     cache_dir = os.environ["BNGE_CACHE_DIR"]
+    # One server run for all workers, as earthd sets before its pools start: without BNGE_PLAN_RUN
+    # plancache.for_grader() returns None, so every worker planned every road cell itself (a cold
+    # worker's first block spent ~15 s of its ~20 s there) and no plans reached the revisit cache.
+    # Both variables are in blockcache._ENV_IGNORED, so block keys and outputs are unchanged.
+    import plancache
+    import xproc
+    if not os.environ.get(plancache.RUN_ENV):
+        plancache.start_run(cache_dir)
+    os.environ.setdefault(xproc.RUN_ENV, f"{os.getpid()}.{int(time.time())}")
     anchors = parse_anchors(args.anchors)
     stride = args.stride if args.stride is not None else 2
-    workers = max(1, min(6, args.workers))
+    workers = default_workers() if args.workers is None else max(1, min(os.cpu_count() or 6, args.workers))
 
     print(f"=== Vilnius Blockcache Pre-Warmer (mode={args.mode}) ===")
     print(f"  cache_dir : {cache_dir}")
@@ -766,7 +1071,7 @@ def _run(args) -> int:
     if args.mode == "powerlines":
         return 0
 
-    bbox = parse_bbox(args.bbox) if args.bbox else VILNIUS_LOD2_PLUS_5KM_BBOX
+    bbox = parse_bbox(args.bbox) if args.bbox else VILNIUS_LOD2_BBOX
     if args.mode == "roads":
         return _run_roads_mode(args, cache_dir, workers, bbox)
     if args.mode == "farfin":
@@ -820,6 +1125,7 @@ def _run(args) -> int:
     done_blocks = 0
     hits = 0
     built = 0
+    skip_cached = not args.no_skip_cached
     ctx = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(
         max_workers=workers,
@@ -827,25 +1133,99 @@ def _run(args) -> int:
         initializer=_worker_init,
         initargs=(cache_dir, args.offline, roadsmod.ROADS_IN_GROUND),
     ) as pool:
-        futs = {pool.submit(_worker_run_corridor, t): t[1] for t in all_tasks}
-        for fut in concurrent.futures.as_completed(futs):
-            cname = futs[fut]
-            res = fut.result()
-            c_hits = sum(1 for r in res if r[3] == "hit")
-            c_built = sum(1 for r in res if r[3] == "built")
-            c_sec = sum(r[4] for r in res)
-            done_blocks += len(res)
-            hits += c_hits
-            built += c_built
-            elapsed = time.perf_counter() - t_start
-            rate = done_blocks / max(0.01, elapsed)
-            eta = (total_blocks - done_blocks) / max(0.01, rate)
-            print(
-                f"  [{done_blocks}/{total_blocks}] {cname:24s}: "
-                f"{c_hits} hit, {c_built} built ({c_sec:.1f}s worker) | "
-                f"elapsed {elapsed:.1f}s | ETA {eta:.0f}s",
-                flush=True,
-            )
+        # Phase 1: find the blocks already cached (all workers, a few ms a block), so phase 2
+        # spreads only the real builds evenly instead of one corridor per worker.
+        def probe(aid, alat, alon, hm_zoom, q, flat):
+            n_probe = max(1, min(workers, len(flat) // 16))   # (~16+ blocks a probe job: spawns aren't free)
+            jobs = [
+                (aid, f"probe_{k + 1}", alat, alon, hm_zoom, q,
+                 flat[(k * len(flat)) // n_probe:((k + 1) * len(flat)) // n_probe])
+                for k in range(n_probe)
+            ]
+            got = set()
+            for res in pool.map(_worker_probe, jobs):
+                got.update((c, cx, cy) for c, cx, cy, hit in res if hit)
+            return got
+
+        def pieces(aid, alat, alon, hm_zoom, q, todo):
+            sections: Dict[str, List[Tuple[float, float]]] = {}
+            for cname, cx, cy in todo:
+                sections.setdefault(cname, []).append((cx, cy))
+            return [(aid, pname, alat, alon, hm_zoom, q, blks, False)
+                    for pname, blks in split_pieces(list(sections.items()), workers)]
+
+        def run_builds(tasks):
+            nonlocal_counts = [0, 0]
+            futs = {pool.submit(_worker_run_corridor, t): t[1] for t in tasks}
+            for fut in concurrent.futures.as_completed(futs):
+                cname = futs[fut]
+                res = fut.result()
+                c_hits = sum(1 for r in res if r[3] == "hit")
+                c_built = sum(1 for r in res if r[3] == "built")
+                c_sec = sum(r[4] for r in res)
+                nonlocal_counts[0] += len(res)
+                nonlocal_counts[1] += c_built
+                done = done_blocks + nonlocal_counts[0]
+                elapsed = time.perf_counter() - t_start
+                rate = done / max(0.01, elapsed)
+                eta = (total_blocks - done) / max(0.01, rate)
+                print(
+                    f"  [{done}/{total_blocks}] {cname:24s}: "
+                    f"{c_hits} hit, {c_built} built ({c_sec:.1f}s worker) | "
+                    f"elapsed {elapsed:.1f}s | ETA {eta:.0f}s",
+                    flush=True,
+                )
+            return nonlocal_counts
+
+        build_tasks = []
+        retry_of: Dict[int, tuple] = {}
+        by_anchor: Dict[int, list] = {}
+        for t in all_tasks:
+            by_anchor.setdefault(t[0], []).append(t)
+        for aid, tasks in by_anchor.items():
+            _, _, alat, alon, hm_zoom, q, _, _ = tasks[0]
+            flat = [(t[1], cx, cy) for t in tasks for cx, cy in t[6]]
+            if skip_cached:
+                t_probe = time.perf_counter()
+                cached = probe(aid, alat, alon, hm_zoom, q, flat)
+                todo = [b for b in flat if b not in cached]
+                hits += len(cached)
+                done_blocks += len(cached)
+                print(f"  probe     : {len(cached)}/{len(flat)} already cached, {len(todo)} to build "
+                      f"({time.perf_counter() - t_probe:.1f}s)", flush=True)
+            else:
+                todo = flat
+            build_tasks += pieces(aid, alat, alon, hm_zoom, q, todo)
+            retry_of[aid] = (alat, alon, hm_zoom, q, todo)
+
+        n_done, n_built = run_builds(build_tasks)
+        done_blocks += n_done
+        built += n_built
+
+        # Phase 3: a block whose build read something short (a plan cell another worker was
+        # still making, a fetch that failed) is built but not kept. Rebuild those once: by then
+        # the plans they waited on are in the shared run, and the rebuild keeps them.
+        if skip_cached:
+            retry_tasks, retry_n = [], 0
+            for aid, (alat, alon, hm_zoom, q, todo) in retry_of.items():
+                if not todo:
+                    continue
+                kept = probe(aid, alat, alon, hm_zoom, q, todo)
+                again = [b for b in todo if b not in kept]
+                retry_n += len(again)
+                retry_tasks += pieces(aid, alat, alon, hm_zoom, q, again)
+            if retry_n:
+                print(f"  retry     : {retry_n} built block(s) were not kept (short inputs), building again", flush=True)
+                total_blocks += retry_n
+                n_done, n_built = run_builds(retry_tasks)
+                done_blocks += n_done
+                still = 0
+                for aid, (alat, alon, hm_zoom, q, todo) in retry_of.items():
+                    if todo:
+                        still += len(todo) - len(probe(aid, alat, alon, hm_zoom, q, todo))
+                if still:
+                    print(f"  [warn] {still} block(s) still not kept: their inputs are missing or failing "
+                          f"(run again online, or check beamng.log)", flush=True)
 
     total_s = time.perf_counter() - t_start
     print(f"\nDone in {total_s:.1f}s: {hits} cache hits, {built} newly built -> {os.path.join(cache_dir, 'blocks')}")

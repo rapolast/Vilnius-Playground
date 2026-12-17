@@ -81,6 +81,70 @@ local dtSkipStreak = 0       -- consecutive dt > SPAWN_MAX_DT_S skips (prevents 
 M.LM_RADIUS_M = 1500
 local lm = { list = nil, loaded = {} }
 
+-- Night windows (2026-12-16): each baked chunk's material carries <mat>_e.dds (scripts/vilnius_night_mask.py: lit
+-- office strips, flats and stairwells, shopfronts, in the atlas's own UVs), dark by day (emissiveFactor 0 in
+-- main.materials.json). The stock time of day (core_environment.getTimeOfDay().time, 0 = noon) is polled every
+-- NIGHT_POLL_S: the glow ramps in from NIGHT_ON (~17:00) and out until NIGHT_OFF (~07:00), smoothstep over
+-- NIGHT_RAMP, in NIGHT_STEPS steps; a loaded chunk's material is set (flush + reload) only when its step changes, at
+-- most NIGHT_PER_UPDATE a frame, so a dusk costs a few dozen material reloads spread over the ramp. Both
+-- emissiveFactor (the map carries the warm / cool colour) and emissiveIntensityNits follow the level. Only materials
+-- whose emissiveMap is set are touched (a bare emissiveFactor would light the whole wall).
+M.NIGHT_POLL_S = 2.0
+M.NIGHT_ON = 0.21
+M.NIGHT_OFF = 0.79
+M.NIGHT_RAMP = 0.04          -- (of a day: ~58 min of dusk and of dawn)
+M.NIGHT_NITS = 60            -- (nightlights.lua: the French houses' lit glass 60, the facade sheet's windows 200)
+M.NIGHT_STEPS = 16
+M.NIGHT_PER_UPDATE = 2
+local night = { since = 1e9, q = 0, applied = {}, hasMap = {}, errors = 0 }
+
+-- Pure: the glow level (0 .. 1) at the stock time of day t (0 = noon, 0.5 = midnight).
+function M.nightLevel(t)
+  if type(t) ~= 'number' then return 0 end
+  t = t % 1
+  if t <= M.NIGHT_ON or t >= M.NIGHT_OFF then return 0 end
+  local function ss(x)
+    x = math.max(0, math.min(1, x))
+    return x * x * (3 - 2 * x)
+  end
+  return math.min(ss((t - M.NIGHT_ON) / M.NIGHT_RAMP), ss((M.NIGHT_OFF - t) / M.NIGHT_RAMP))
+end
+
+local function nightTarget()
+  local env = rawget(_G, 'core_environment')
+  if type(env) ~= 'table' or type(env.getTimeOfDay) ~= 'function' then return 0 end
+  local ok, tod = pcall(env.getTimeOfDay)
+  if not ok or type(tod) ~= 'table' then return 0 end
+  return math.floor(M.nightLevel(tod.time) * M.NIGHT_STEPS + 0.5) / M.NIGHT_STEPS
+end
+
+local function chunkMat(c)
+  if c.mat == nil then
+    local base = tostring(c.file):match('([^/]+)%.c?dae$') or ''
+    c.mat = (base:gsub('^vilnius_chunk', 'vilnius_baked'))
+  end
+  return c.mat
+end
+
+-- The level q onto one material; false when it is not there (yet).
+local function nightApply(name, q)
+  local m = scenetree.findObject(name)
+  if not m then return false end
+  local ok = pcall(function()
+    if night.hasMap[name] == nil then
+      local em = m:getField('emissiveMap', 0)
+      night.hasMap[name] = type(em) == 'string' and em ~= ''
+    end
+    if not night.hasMap[name] then return end
+    m:setField('emissiveFactor', 0, string.format('%.3f %.3f %.3f', q, q, q))
+    m:setField('emissiveIntensityNits', 0, tostring(q > 0 and M.NIGHT_NITS * q or -1))
+    m:flush()
+    m:reload()
+  end)
+  if not ok then night.errors = night.errors + 1 end
+  return true
+end
+
 local function getGroup(zoneName)
   local g = scenetree.findObject('BNE_VilniusLoD2')
   if not g then
@@ -476,9 +540,38 @@ local function farBehind(c, vx, vy, hx, hy)
   return (cx * hx + cy * hy) / l < M.BEHIND_COS and boxDist(c, vx, vy) > cfg.behindR
 end
 
+-- Night windows: poll the time of day, then bring the loaded chunks' materials to its step a few a frame.
+local function nightUpdate(fdt)
+  night.since = night.since + fdt
+  if night.since >= M.NIGHT_POLL_S then
+    night.since = 0
+    night.q = nightTarget()
+  end
+  local q, n = night.q, 0
+  for i in pairs(loaded) do
+    local name = chunks[i] and chunkMat(chunks[i]) or ''
+    if name ~= '' and (night.applied[name] or 0) ~= q then   -- (unset: its materials.json's 0)
+      nightApply(name, q)            -- (no such material: none will come, the materials load once)
+      night.applied[name] = q
+      n = n + 1
+      if n >= M.NIGHT_PER_UPDATE then break end
+    end
+  end
+end
+
+function M.nightState()
+  local lit, total = 0, 0
+  for name, has in pairs(night.hasMap) do
+    total = total + 1
+    if has then lit = lit + 1 end
+  end
+  return { level = night.q, withMap = lit, checked = total, errors = night.errors }
+end
+
 function M.update(dt)
   if not origin or not chunks then return end
   local fdt = dt or 0
+  nightUpdate(fdt)
   if spikeCooldown > 0 then spikeCooldown = math.max(0, spikeCooldown - fdt) end
   local spike = false
   if fdt > 0 then
@@ -616,6 +709,9 @@ function M.clear()
   spikeCooldown = 0
   dtSkipStreak = 0
   streamMode = false
+  night.applied = {}         -- (a new level loads the materials afresh: dark again)
+  night.hasMap = {}
+  night.since = 1e9
 end
 
 return M

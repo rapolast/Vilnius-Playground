@@ -65,6 +65,10 @@ LINK_SPEED = {"motorway": 70, "trunk": 60, "primary": 50}
 GRADE_MAX = {"motorway": 0.05, "trunk": 0.07, "primary": 0.09, "secondary": 0.11, "tertiary": 0.12}
 GRADE_DEFAULT = 0.14
 CAR_CLASSES = set(SPEED)
+# footways, paths, cycleways, pedestrian streets: a non-car category (painted on the ground, server/vilniuscity.walk_paint),
+# counted per class but never bump / grade / deck checked as car roads (their grades and steps are not a car's)
+NON_CAR_CLASSES = ("footway", "path", "cycleway", "pedestrian", "bridleway", "steps")
+NON_CAR_STATS = {}
 
 BUMP_MS2 = 2.5
 STEP_M = 0.08
@@ -613,6 +617,15 @@ def load_roads(args, fr, heights):
             co = Z["coord_off"]
             for i in range(len(ids)):
                 cls = str(cls_all[i])
+                if cls in NON_CAR_CLASSES and ids[i] not in seen:
+                    seen.add(ids[i])
+                    ll = Z["lonlat"][co[i]:co[i + 1]]
+                    if len(ll) >= 2:
+                        E, N = fr.to_enu(ll[:, 1], ll[:, 0])
+                        st = NON_CAR_STATS.setdefault(cls, [0, 0.0])
+                        st[0] += 1
+                        st[1] += float(np.hypot(np.diff(E), np.diff(N)).sum()) / 1000.0
+                    continue
                 if cls not in CAR_CLASSES or ids[i] in seen:
                     continue
                 seen.add(ids[i])
@@ -631,6 +644,9 @@ def load_roads(args, fr, heights):
                                   bridge=[(a, b) for v, a, b in flags if str(v) == "is_bridge"],
                                   tunnel=[(a, b) for v, a, b in flags if str(v) in ("is_tunnel", "is_covered")]))
     log(f"roads: {len(roads)} car road parts in the measured area (cells {base})")
+    if NON_CAR_STATS:
+        log("non-car ways (not car-checked): " + ", ".join(f"{c} {n} / {km:.1f} km" for c, (n, km) in
+                                                          sorted(NON_CAR_STATS.items(), key=lambda kv: -kv[1][1])))
     return roads
 
 

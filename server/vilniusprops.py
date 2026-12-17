@@ -31,7 +31,7 @@ import numpy as np
 log = logging.getLogger("earthd.vilniusprops")
 
 ENV = "BNE_VILNIUS_PROPS"
-VERSION = "vprops-v1"
+VERSION = "vprops-v2"          # v2 (2026-12-16): + the Mapillary street props (vilniusmly.py)
 _REL = ("data", "lithuania", "city", "vilnius_street_points.json")
 LT_BOX = (54.57, 25.02, 54.83, 25.48)
 PREFIX = "ltp_"
@@ -55,6 +55,10 @@ MODELS = {
     "scooter_lime_tipped": (0.41, 150), "scooter_green_tipped": (0.41, 150), "scooter_black_tipped": (0.41, 150),
     "cone": (0.70, 150), "cone_tipped": (0.37, 150), "barrier": (0.80, 220),
     "guardrail_galv": (1.00, 300), "guardrail_black": (1.00, 300),
+    # the Mapillary street props (vilniusmly.py, 2026-12-16)
+    "hydrant": (0.82, 160), "judu_meter": (1.55, 180),
+    "lamp_banner": (5.45, 300), "lamp_banner_city": (5.45, 300), "lamp_banner_event": (5.45, 300),
+    "shop_sign_iron": (3.56, 220), "shop_sign_lit": (3.40, 220),
 }
 LIFT = {"bench_soviet": -0.05, "bench_modern": -0.05}      # legs end on z 0: a little into a slope
 # nothing places these two yet (Pass 2 owns the median railings)
@@ -125,10 +129,15 @@ def key():
     if not _on():
         return ""
     try:
+        import vilniusmly                           # (its Mapillary points file: road tiles' props and road spots)
+        mly = vilniusmly.key()
+    except Exception:
+        mly = ""
+    try:
         with open(path(), "rb") as fh:
-            return VERSION + hashlib.sha1(fh.read()).hexdigest()[:16]
+            return VERSION + hashlib.sha1(fh.read()).hexdigest()[:16] + mly
     except OSError:
-        return VERSION + "-nopoints"
+        return VERSION + "-nopoints" + mly
 
 
 _LOCK = threading.Lock()
@@ -314,12 +323,13 @@ class Out:
         b = self.box
         return b[0] <= x < b[2] and b[1] <= y < b[3]
 
-    def add(self, model, x, y, yaw, own=None):
+    def add(self, model, x, y, yaw, own=None, free=False):
+        """free: mounted on something already placed (a lamp post's banner, a wall's sign): not moved by the mask."""
         ox, oy = own if own is not None else (x, y)
         if model in NOT_PLACED or not self.owns(ox, oy):
             return False
         fx, fy = float(x), float(y)
-        if self.mask is not None:
+        if self.mask is not None and not free:
             status, rx, ry = self.mask.relocate_to_curb(fx, fy, margin_m=0.40, target_offset_m=0.55, max_shift_m=3.5)
             if status == "dropped" or rx is None or ry is None:
                 return False
@@ -750,7 +760,14 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
         la, lo, _ = frame.enu_to_geodetic(np.array([x]), np.array([y]), np.zeros(1))
         return district(float(la[0]), float(lo[0]))
     props[:], stock = localize(props, dist_of, rd)
-    if not len(data["pts"]):
+    mpts = {}
+    try:                        # (the Mapillary street props: hydrants, pay stations, lamp banners, shop signs)
+        import vilniusmly
+        mpts = vilniusmly.near(frame, box, pad_m=5.0, classes=(vilniusmly.HYDRANT, vilniusmly.METER,
+                                                                vilniusmly.BANNER, vilniusmly.STORE_SIGN))
+    except Exception as ex:
+        log.warning("vilnius mapillary props: %s: %s", type(ex).__name__, ex)
+    if not len(data["pts"]) and not mpts:
         return 0
     pad = 0.0004
     m = ((data["lat"] >= np.min(la_c) - pad) & (data["lat"] <= np.max(la_c) + pad)
@@ -772,7 +789,14 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
     rings = rings_fn() if rings_fn is not None else []
     import carriagewaymask
     mask = carriagewaymask.CarriagewayMask.from_roads(near_roads or (), margin_m=0.40)
-    items = place(pts, cyc, rd, rings, box, stock, dist_of, mask=mask)
+    items = place(pts, cyc, rd, rings, box, stock, dist_of, mask=mask) if len(data["pts"]) else []
+    if mpts:
+        try:
+            mout = Out(box, mask=mask)
+            vilniusmly.props(mpts, rd, rings, mout, props, dist_of, mask=mask)
+            items = list(items) + mout.items
+        except Exception as ex:
+            log.warning("vilnius mapillary props: %s: %s", type(ex).__name__, ex)
     if not items:
         return 0
     xs = np.array([i[1] for i in items])

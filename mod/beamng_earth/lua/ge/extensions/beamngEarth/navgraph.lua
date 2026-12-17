@@ -452,6 +452,22 @@ M.SIGNAL_TYPE = 'lightsBasic'
 -- the switchable head (the stock boom, instanced_trafficlight material): one TSStatic per approach where the
 -- road tile's static boom stands (trees.lua's signal group is hidden while these exist)
 M.SIGNAL_SHAPE = '/art/shapes/objects/s_trafficlight_boom_sn.dae'
+-- Vilnius heads (round_lt_traffic_lights): the server's variant per LT approach (app[13]; vilniustrafficlights.variant),
+-- each a TSStatic with the stock instanced_trafficlight lens mesh (tools/build_lt_traffic_lights.py)
+M.LT_DIR = '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/'
+M.LT_SHAPES = { [1] = M.LT_DIR .. 'lt_tl_pole_plain.dae', [2] = M.LT_DIR .. 'lt_tl_pole_arrow.dae',
+                [3] = M.LT_DIR .. 'lt_tl_cantilever_plain.dae', [4] = M.LT_DIR .. 'lt_tl_cantilever_backplate.dae' }
+local ltReady = nil
+local function ltShape(v)
+  local path = M.LT_SHAPES[tonumber(v) or 0]
+  if not path then return nil end
+  if ltReady == nil then
+    ltReady = true
+    if loadJsonMaterialsFile then pcall(loadJsonMaterialsFile, M.LT_DIR .. 'main.materials.json') end
+  end
+  if FS and not FS:fileExists(path) then return nil end
+  return path
+end
 local heads = {}        -- instance name -> {id, x, y}: the heads in the scene (kept across applies)
 local seenHeads = {}
 
@@ -469,7 +485,7 @@ end
 -- the instance's name, which stays the same: setupSignals finds it again), so a new graph costs only the new ones.
 local function makeHead(inst, a)
   if not a[8] or not inst.createSignalObject then return end
-  local shape = M.SIGNAL_SHAPE
+  local shape = ltShape(a[13]) or M.SIGNAL_SHAPE
   if a[12] == 1 then
     local left = require('beamngEarth/signalshape').ensureLeft()
     if not left then return end

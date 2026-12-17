@@ -22,12 +22,17 @@ def road(cls="residential", width=7.0, pts=((-200.0, 0.0), (200.0, 0.0))):
     return vp.Roads([(None, Spec(cls, width), np.array(pts, float))])
 
 
-SIGNS = {"k123": {"code": "123", "h_m": 0.8}, "k203": {"code": "203", "h_m": 0.8}, "k528": {"code": "528", "h_m": 0.6},
+SIGNS = {"k846": {"code": "846", "h_m": 0.3, "role": "sub"}, "k151": {"code": "151", "h_m": 0.8},
+         "k329_50": {"code": "329", "h_m": 0.6}, "k103": {"code": "103", "h_m": 0.8}, "k303": {"code": "303", "h_m": 0.6},
+         "post_galv": {}, "k123": {"code": "123", "h_m": 0.8}, "k203": {"code": "203", "h_m": 0.8}, "k528": {"code": "528", "h_m": 0.6},
          "kjudu_raudona": {"role": "judu", "h_m": 0.3}, "kjudu_geltona": {"role": "judu", "h_m": 0.3},
          "k533a": {"code": "533", "h_m": 0.6}, "k534a": {"code": "534", "h_m": 0.6}, "k507": {"code": "507", "h_m": 1.0},
          "k405": {"code": "405", "h_m": 0.6}, "k409": {"code": "409", "h_m": 0.6}, "k401": {"code": "401", "h_m": 0.6},
          "k402": {"code": "402", "h_m": 0.6}}
-HEIGHTS = {k: v["h_m"] / 2 for k, v in SIGNS.items()}
+HEIGHTS = {k: v["h_m"] / 2 for k, v in SIGNS.items() if "h_m" in v}
+HEIGHTS.update({"post_galv": 3.04, "post_black": 3.04, "post_tall_galv": 4.445, "post_tall_black": 4.445,
+                "post_xtall_galv": 5.245, "post_xtall_black": 5.245})
+del SIGNS["post_galv"]
 
 
 def run(cands, rd=None, poles=(), dist="soviet"):
@@ -185,15 +190,15 @@ def test_sign_far_from_every_road_is_dropped():
     assert len(plates(rows)) == 1
 
 
-def test_merge_radius_is_5_m():
-    lat = np.array([54.69, 54.69 + 4.0 / 110574.0])
+def test_merge_radius_is_cluster_m():
+    lat = np.array([54.69, 54.69 + (vs.CLUSTER_M - 0.5) / 110574.0])          # (CLUSTER_M is 3.5 m since the hotfix)
     lon = np.array([25.28, 25.28])
     assert len(vs.cluster(lat, lon, np.array(["k1", "k1"], dtype=object), np.array([10.0, 10.0]))) == 1
-    lat = np.array([54.69, 54.69 + 6.0 / 110574.0])
+    lat = np.array([54.69, 54.69 + (vs.CLUSTER_M + 2.5) / 110574.0])
     assert len(vs.cluster(lat, lon, np.array(["k1", "k1"], dtype=object), np.array([10.0, 10.0]))) == 2
 
 
-def test_strap_radius_4_5_m():
+def test_strap_radius_5_m():
     rows, st = run([(10.0, 6.0, "k123", 180.0, 1)], poles=[(13.5, 7.0, "streetlight")])    # 3.6 m: strapped now
     assert st["mount_pole"] == 1 and not any(r[0].startswith("lts_post") for r in rows)
     rows, st = run([(10.0, 6.0, "k123", 180.0, 1)], poles=[(16.0, 7.0, "streetlight")])    # 6.1 m: a post, no strap
@@ -224,3 +229,69 @@ def run_r(cands, rings, poles=(), dist="soviet"):
     st = vs.Stats()
     rows = vs.place(cands, road(), list(poles), lambda x, y: dist, SIGNS, HEIGHTS, st, rings=rings)
     return rows, st
+
+
+# ---------------------------------------------------------------- v2 (2026-12-16): 4-plate poles, along-road grouping
+def test_four_plates_on_one_post_clear_two_metres():
+    c = [(10.0, 6.0, "k203", 180.0, 1), (11.5, 6.0, "k123", 180.0, 2), (12.5, 6.0, "k329_50", 180.0, 3),
+         (13.5, 6.0, "k528", 180.0, 4)]
+    rows, st = run(c, dist="soviet")
+    posts = [r for r in rows if r[0].startswith("lts_post")]
+    pl = plates(rows)
+    assert len(posts) == 1 and len(pl) == 4
+    bottom = min(r[3] - SIGNS[r[0][4:]]["h_m"] / 2 for r in pl)
+    assert bottom >= vs.MIN_CLEAR_M - 1e-6
+    top = max(r[3] + SIGNS[r[0][4:]]["h_m"] / 2 for r in pl)
+    cap = HEIGHTS[posts[0][0][4:]]
+    assert top <= cap - vs.POST_CAP_M + 1e-6                   # the plates stay below the chosen post's cap
+
+
+def test_ket_order_and_subplate_under_its_parent():
+    c = [(10.0, 6.0, "k528", 180.0, 1), (10.2, 6.0, "k846", 180.0, 2), (11.0, 6.0, "k303", 180.0, 3),
+         (12.0, 6.0, "k103", 180.0, 4)]
+    rows, st = run(c, dist="soviet")
+    order = [r[0][4:] for r in sorted(plates(rows), key=lambda r: -r[3])]
+    assert order == ["k103", "k303", "k528", "k846"]           # 1xx > 3xx > 5xx, 846 right under its 528
+    z = {r[0][4:]: r[3] for r in plates(rows)}
+    gap = (z["k528"] - 0.3) - (z["k846"] + 0.15)
+    assert abs(gap - vs.GAP_SUB_M) < 1e-3
+
+
+def test_along_road_duplicate_is_one_sign():
+    rows, st = run([(10.0, 6.0, "k123", 180.0, 1), (19.0, 6.0, "k123", 180.0, 2)])      # 9 m along the same kerb
+    assert len(plates(rows)) == 1 and st["dropped_along_duplicate"] == 1
+    rows, st = run([(10.0, 6.0, "k123", 180.0, 1), (24.0, 6.0, "k123", 180.0, 2)])      # 14 m: two signs
+    assert len(plates(rows)) == 2
+
+
+def test_cluster_within_five_metres_along_is_one_post():
+    rows, st = run([(10.0, 6.0, "k203", 180.0, 1), (14.5, 6.0, "k123", 180.0, 2)])
+    assert len([r for r in rows if r[0].startswith("lts_post")]) == 1
+    rows, st = run([(10.0, 6.0, "k203", 180.0, 1), (17.0, 6.0, "k123", 180.0, 2)])
+    assert len([r for r in rows if r[0].startswith("lts_post")]) == 2
+
+
+def test_more_than_four_splits_without_losing_priority_signs():
+    c = [(10.0 + i, 6.0, k, 180.0, i + 1) for i, k in enumerate(["k203", "k123", "k103", "k329_50", "k303", "k528"])]
+    rows, st = run(c, dist="soviet")
+    pl = {r[0][4:] for r in plates(rows)}
+    assert {"k203", "k329_50"} <= pl and len(pl) == 6
+    assert len([r for r in rows if r[0].startswith("lts_post")]) == 2
+
+
+def test_stacks_near_one_pole_merge_onto_it():
+    rows, st = run([(10.0, 6.0, "k203", 180.0, 1), (16.5, 6.0, "k123", 180.0, 2)], poles=[(13.0, 6.6, "streetlight")])
+    assert not any(r[0].startswith("lts_post") for r in rows)
+    assert len({(r[1], r[2]) for r in rows if r[0].startswith("lts_clamp")}) == 1 and len(plates(rows)) == 2
+
+
+def test_bump_sign_fallback():
+    rd = road()
+    box = (-50.0, -50.0, 50.0, 50.0)
+    got = vs.bump_cands([(0.0, 0.0, "n1")], [], rd, box)
+    assert len(got) == 2 and all(c[2] == vs.BUMP_KEY and c[5] for c in got)
+    assert all(abs(abs(c[0]) - vs.BUMP_AHEAD_M) < 1e-6 and abs(abs(c[1]) - (3.5 + vs.KERB_MIN_M)) < 1e-6 for c in got)
+    near = [(5.0, 4.5, "k151", 0.0, 7, True)]                    # a Mapillary 151 within 20 m: none added
+    assert vs.bump_cands([(0.0, 0.0, "n1")], near, rd, box) == []
+    rows, st = run(got)
+    assert len(plates(rows)) == 2

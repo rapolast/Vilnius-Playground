@@ -878,5 +878,145 @@
   "height_m": 1.0,
   "glass_tris": 0,
   "placed": false
+ },
+ "hydrant": {
+  "file": "bne_ltp_hydrant.dae",
+  "tris_lod0": 240,
+  "tris_lod1": 128,
+  "collision": true,
+  "collision_boxes": 1,
+  "bbox_min": [
+   -0.215,
+   -0.225,
+   -0.15
+  ],
+  "bbox_max": [
+   0.215,
+   0.14,
+   0.815
+  ],
+  "height_m": 0.815,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "judu_meter": {
+  "file": "bne_ltp_judu_meter.dae",
+  "tris_lod0": 74,
+  "tris_lod1": 50,
+  "collision": true,
+  "collision_boxes": 1,
+  "bbox_min": [
+   -0.17,
+   -0.15,
+   -0.16
+  ],
+  "bbox_max": [
+   0.17,
+   0.13,
+   1.55
+  ],
+  "height_m": 1.55,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "lamp_banner": {
+  "file": "bne_ltp_lamp_banner.dae",
+  "tris_lod0": 100,
+  "tris_lod1": 28,
+  "collision": false,
+  "collision_boxes": 0,
+  "bbox_min": [
+   0.0,
+   -0.035,
+   3.75
+  ],
+  "bbox_max": [
+   0.69,
+   0.035,
+   5.45
+  ],
+  "height_m": 5.45,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "lamp_banner_city": {
+  "file": "bne_ltp_lamp_banner_city.dae",
+  "tris_lod0": 100,
+  "tris_lod1": 28,
+  "collision": false,
+  "collision_boxes": 0,
+  "bbox_min": [
+   0.0,
+   -0.035,
+   3.75
+  ],
+  "bbox_max": [
+   0.69,
+   0.035,
+   5.45
+  ],
+  "height_m": 5.45,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "lamp_banner_event": {
+  "file": "bne_ltp_lamp_banner_event.dae",
+  "tris_lod0": 100,
+  "tris_lod1": 28,
+  "collision": false,
+  "collision_boxes": 0,
+  "bbox_min": [
+   0.0,
+   -0.035,
+   3.75
+  ],
+  "bbox_max": [
+   0.69,
+   0.035,
+   5.45
+  ],
+  "height_m": 5.45,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "shop_sign_iron": {
+  "file": "bne_ltp_shop_sign_iron.dae",
+  "tris_lod0": 144,
+  "tris_lod1": 72,
+  "collision": false,
+  "collision_boxes": 0,
+  "bbox_min": [
+   0.0,
+   -0.05,
+   2.9
+  ],
+  "bbox_max": [
+   0.938,
+   0.05,
+   3.56
+  ],
+  "height_m": 3.56,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "shop_sign_lit": {
+  "file": "bne_ltp_shop_sign_lit.dae",
+  "tris_lod0": 48,
+  "tris_lod1": 48,
+  "collision": false,
+  "collision_boxes": 0,
+  "bbox_min": [
+   0.0,
+   -0.06,
+   2.9
+  ],
+  "bbox_max": [
+   0.74,
+   0.06,
+   3.4
+  ],
+  "height_m": 3.4,
+  "glass_tris": 0,
+  "placed": true
  }
 }

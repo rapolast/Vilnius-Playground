@@ -37,6 +37,7 @@ Tiers (the settings' road detail, BNE_ROAD_WEAR overrides): 0 none, 1 tyre polis
 (earthd.Server.wear_arg) or a tier alone.
 """
 import hashlib
+import math
 import os
 
 import numpy as np
@@ -301,6 +302,158 @@ def tile_chunks(roads, seen, box, tier, exclude=None, aisles=(), skip=(), leaves
         out.append({"m": look["m"], "p": look["p"], "layer": look["layer"], "wear": 1, "w": 0.0, "tl": 1.0, "n": [],
                     "poly": spots[kind][0], "uvq": spots[kind][1], "quads": 1})
     return out
+
+
+# Mapped manholes and storm grates (Vilnius, 2026-12-16: vilniusmly.spots, Mapillary's object--manhole and
+# object--catch-basin): quads of the manhole sheet in the "spot" layer of the road mesh, like the native ones (flat, a few
+# mm over the asphalt by roadmesh.LIFT, no object and no collision: no lip for a low car to catch). A manhole stays where
+# it was seen when that is inside a carriageway; a catch basin becomes a grate GRATE_IN_M inside the nearer kerb edge,
+# along the road. The native (seeded) manholes within MAPPED_CLEAR_M of a mapped one give way.
+MAPPED_MANHOLE_IN_M = 0.55
+MAPPED_GRATE_IN_M = 0.35
+MAPPED_GRATE_REACH = (2.0, 2.5)         # m inside / outside the edge a catch basin belongs to that kerb
+MAPPED_CLEAR_M = 25.0
+MANHOLE_LOOKS = ((0.70, 1, 0.95), (0.90, 0, 0.90), (1.01, 2, 1.0))    # (cumulative share, atlas cell, size m)
+GRATE_LOOKS = ((0.75, 3, 0.55), (1.01, 5, 0.50))                       # the grid grate, the slotted one
+
+
+def _quad(c, t, size):
+    """corners front left, front right, back right, back left (emit_quad's order) of a size x size quad along t."""
+    (x, y, z), (tx, ty), a = c, t, size / 2.0
+    vx, vy = -ty, tx
+    return [[round(x + tx * fa + vx * fb, 3), round(y + ty * fa + vy * fb, 3), round(z, 3)]
+            for fa, fb in ((a, a), (a, -a), (-a, -a), (-a, a))]
+
+
+def _hash01(*vals):
+    h = hashlib.blake2b(repr(vals).encode(), digest_size=8).digest()
+    return int.from_bytes(h, "little") / 2.0 ** 64
+
+
+def _pick(looks, u):
+    for acc, cell, size in looks:
+        if u < acc:
+            return cell, size
+    return looks[-1][1], looks[-1][2]
+
+
+def mapped_spots(chunks, roads, box, spots, tier, skip=()):
+    """chunks (tile_chunks's) with the mapped manholes / storm grates added to the bne_spot_manhole chunk (made when
+    there is none) and the native manholes near them taken out. roads: build_tile's (fid, spec, centreline (k, 3), lon);
+    box: x0 y0 x1 y1 (a spot's centre owned: one tile draws it); spots: vilniusmly.spots() {'manhole': [(x, y, id)],
+    'catch_basin': [...]}; skip: roads without wear (a piece inside a junction). Returns (chunks, {stat: n})."""
+    st = {"manhole": 0, "grate": 0, "manhole_off_road": 0, "grate_no_kerb": 0, "overpass": 0, "native_dropped": 0}
+    if tier < 2 or not spots or not roads:
+        return chunks, st
+    A, B, H, U, F, E0, E1 = [], [], [], [], [], [], []
+    for fid, spec, p, _lon in roads:
+        p = np.asarray(p, np.float64)
+        if spec.kind != "paved" or fid in skip or len(p) < 2 or getattr(spec, "tunnel", False):
+            continue
+        A.append(p[:-1, :3])
+        B.append(p[1:, :3])
+        H.append(np.full(len(p) - 1, float(spec.width) / 2))
+        U.append(np.full(len(p) - 1, bool(spec.urban)))
+        F.extend([fid] * (len(p) - 1))
+        first, last = np.zeros(len(p) - 1, bool), np.zeros(len(p) - 1, bool)
+        first[0], last[-1] = True, True
+        E0.append(first)
+        E1.append(last)
+    if not A:
+        return chunks, st
+    A, B, H, U = np.vstack(A), np.vstack(B), np.concatenate(H), np.concatenate(U)
+    E0, E1 = np.concatenate(E0), np.concatenate(E1)
+    F = np.array(F, dtype=object)
+    AB = B[:, :2] - A[:, :2]
+    L2 = np.maximum((AB ** 2).sum(1), 1e-9)
+
+    def at(x, y):
+        """(edge distance, (cx, cy, cz), (tx, ty), half, side unit (nx, ny), urban) of the nearest carriageway edge;
+        None when two roads overlap there at different heights (a bridge over a street: which deck is unknown)."""
+        t0 = ((np.array([x, y]) - A[:, :2]) * AB).sum(1) / L2
+        t = np.clip(t0, 0.0, 1.0)
+        c = A + t[:, None] * (B - A)
+        d = np.hypot(c[:, 0] - x, c[:, 1] - y)
+        # past a road's first / last node is off it (its mesh and the CarriagewayMask end square there, not round)
+        e = np.where((E0 & (t0 < 0.0)) | (E1 & (t0 > 1.0)), np.inf, d - H)
+        if not np.isfinite(e).any():
+            return None
+        k = int(np.argmin(e))
+        inside = np.flatnonzero(e < 0.5)
+        if len(inside) and np.ptp(c[inside, 2]) > 2.0:
+            return None
+        span = math.sqrt(float(L2[k]))
+        tx, ty = float(AB[k, 0]) / span, float(AB[k, 1]) / span
+        side = 1.0 if ((x - c[k, 0]) * -ty + (y - c[k, 1]) * tx) >= 0 else -1.0
+        return float(e[k]), (float(c[k, 0]), float(c[k, 1]), float(c[k, 2])), (tx, ty), float(H[k]), \
+            (-ty * side, tx * side), bool(U[k])
+
+    def owns(x, y):
+        return box[0] <= x < box[2] and box[1] <= y < box[3]
+
+    corners, uvs, mapped = [], [], []
+    cells = CELLS[K_MANHOLE]
+    for x, y, fid in spots.get("manhole", ()):
+        if not owns(x, y):
+            continue
+        n = at(x, y)
+        if n is None:
+            st["overpass"] += 1
+            continue
+        e, c, t, half, _, _ = n
+        if e > -MAPPED_MANHOLE_IN_M:
+            st["manhole_off_road"] += 1          # (a sidewalk's or a yard's lid: not in the road mesh)
+            continue
+        cell, size = _pick(MANHOLE_LOOKS, _hash01(fid, "mh"))
+        z = c[2]
+        corners.extend(_quad((x, y, z), t, size))
+        u0, v0, u1, v1 = cells[cell]
+        uvs.extend([[u0, v1], [u1, v1], [u1, v0], [u0, v0]])
+        mapped.append((x, y))
+        st["manhole"] += 1
+    for x, y, fid in spots.get("catch_basin", ()):
+        if not owns(x, y):
+            continue
+        n = at(x, y)
+        if n is None:
+            st["overpass"] += 1
+            continue
+        e, c, t, half, (nx, ny), urban = n
+        if not urban or not (-MAPPED_GRATE_REACH[0] <= e <= MAPPED_GRATE_REACH[1]) or half < 1.5:
+            st["grate_no_kerb"] += 1
+            continue
+        off = half - MAPPED_GRATE_IN_M
+        gx, gy = c[0] + nx * off, c[1] + ny * off
+        cell, size = _pick(GRATE_LOOKS, _hash01(fid, "gr"))
+        corners.extend(_quad((gx, gy, c[2]), t, size))
+        u0, v0, u1, v1 = cells[cell]
+        uvs.extend([[u0, v1], [u1, v1], [u1, v0], [u0, v0]])
+        mapped.append((gx, gy))
+        st["grate"] += 1
+    if not mapped:
+        return chunks, st
+    look = LOOKS[K_MANHOLE]
+    mp = np.asarray(mapped, np.float64)
+    target = None
+    for ch in chunks:
+        if ch.get("m") == look["m"] and ch.get("quads"):
+            target = ch
+            q = np.asarray(ch["poly"], np.float64).reshape(-1, 4, 3)
+            ctr = q[:, :, :2].mean(1)
+            d2 = ((ctr[:, None, :] - mp[None, :, :]) ** 2).sum(-1).min(1)
+            keep = d2 >= MAPPED_CLEAR_M ** 2
+            st["native_dropped"] += int((~keep).sum())
+            uvq = np.asarray(ch["uvq"], np.float64).reshape(-1, 4, 2)
+            ch["poly"] = q[keep].reshape(-1, 3).tolist()
+            ch["uvq"] = uvq[keep].reshape(-1, 2).tolist()
+            break
+    if target is None:
+        target = {"m": look["m"], "p": look["p"], "layer": look["layer"], "wear": 1, "w": 0.0, "tl": 1.0, "n": [],
+                  "poly": [], "uvq": [], "quads": 1}
+        chunks.append(target)
+    target["poly"].extend(corners)
+    target["uvq"].extend(uvs)
+    return chunks, st
 
 
 # Puddles (the 2026-11-26 playtest: "theres no puddles either. remember this game has physicly based textures"): where

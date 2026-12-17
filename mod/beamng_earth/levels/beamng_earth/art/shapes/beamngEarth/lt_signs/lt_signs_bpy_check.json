@@ -655,6 +655,702 @@
   "tris": 20,
   "winding_mismatch": 0
  },
+ "bne_lts_k103": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k104": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k105": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k107": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k108": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k109": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k115": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k116": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k117": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k118": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k121": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k122": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k128": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k130": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k132": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k133": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k134": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k135": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k136": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k138": {
+  "tris": 264,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k139": {
+  "tris": 256,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k140": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k141": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k142": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k143": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k144": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k145": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k148": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k149": {
+  "tris": 320,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k150": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k152": {
+  "tris": 56,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k305": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k306": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k307": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k308": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k311": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k312": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k313": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k315": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k317": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k318": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k319": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k320": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k320a": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k320b": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k321": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k326": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k327": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k328": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k331": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k334": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k335": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k337": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k338": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k339": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k340": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k341": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k410b": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k414": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k415": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k416": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k417": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k418": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k504": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k509": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k510": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k513": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k514": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k517": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k518": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k519": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k520": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k521": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k522": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k522a": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k523": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k524": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k525": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k526": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k530": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k531": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k532": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k535": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k536": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k537": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k538": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k539": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k540": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k541": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k543": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k546": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k547": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k549": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k550": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k550a": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k550b": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k551": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k551a": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k551b": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k554": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k556": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k557": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k558": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k559": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k560": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k703": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k704": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k707": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k708": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k711": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k712": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k714": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k715": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k716": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k717": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k719": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k720": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k721": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k722": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k723": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k724": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k725": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k726": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k727": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k728": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k729": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k730": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k731": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k732": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k733": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k734": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k735": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k736": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k802": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k803": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k804": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k805": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k806": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k809": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k810": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k811": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k820": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k824": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k825": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k826": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k827": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k828": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k829": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k841": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k842": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k843": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k847": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k849": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k849a": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k850": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k850a": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k851": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k852": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k854": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k855": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k856": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k857": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k901": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k902": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k903": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k636": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k636a": {
+  "tris": 76,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k329_5": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k329_15": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k330_30": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k330_40": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k330_60": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k330_70": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
+ "bne_lts_k330_80": {
+  "tris": 156,
+  "winding_mismatch": 0
+ },
  "bne_lts_post_galv": {
   "tris": 128,
   "winding_mismatch": 0
@@ -692,6 +1388,14 @@
   "winding_mismatch": 0
  },
  "bne_lts_post_tall_black": {
+  "tris": 128,
+  "winding_mismatch": 0
+ },
+ "bne_lts_post_xtall_galv": {
+  "tris": 128,
+  "winding_mismatch": 0
+ },
+ "bne_lts_post_xtall_black": {
   "tris": 128,
   "winding_mismatch": 0
  },

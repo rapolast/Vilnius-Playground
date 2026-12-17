@@ -5481,14 +5481,30 @@ def _path_curve(lines, order, ground_fn, crossings, spans, clear, lift, max_grad
     t0 = (P[0] - P[1]) / max(dnp.hypot(*(P[0] - P[1])), 1e-9)
     t1 = (P[-1] - P[-2]) / max(dnp.hypot(*(P[-1] - P[-2])), 1e-9)
     out_pts = np.array([P[0] + t0 * 12.0, P[-1] + t1 * 12.0])
-    gz = np.asarray(ground_fn(np.r_[xy, out_pts]), np.float64)
-    g, go = gz[:len(s)], gz[len(s):]
+    # (ABUT_SAG: each abutment's approach read past a lidar hole's feather, with the rest: one ground call)
+    sag_rays = []
+    if ABUT_SAG_ON:
+        for i_, (end_, at_) in enumerate(((ends[0], True), (ends[1], False))):
+            if end_ is None:
+                u_ = _dir_at(P, at_)
+                sag_rays.append((i_,) + abut_sag_ray(P[0] if at_ else P[-1], -u_ if at_ else u_))
+    gz = np.asarray(ground_fn(np.concatenate([xy, out_pts] + [r_[1] for r_ in sag_rays])), np.float64)
+    g, go = gz[:len(s)], gz[len(s):len(s) + 2]
+    sag = [None, None]
+    o_ = len(s) + 2
+    for i_, pts_, d_ in sag_rays:
+        sag[i_] = abut_sag_line(d_, gz[o_:o_ + len(d_)])
+        o_ += len(d_)
     if ends[0] is None:
         z0, g0 = float(g[0]), float(np.clip((g[0] - go[0]) / 12.0, -APPROACH_GRADE, APPROACH_GRADE))
+        if sag[0] is not None and sag[0][0] > z0:       # (the approach's line, d out from the start: grade -b in)
+            z0, g0 = sag[0][0], float(np.clip(-sag[0][1], -APPROACH_GRADE, APPROACH_GRADE))
     else:
         z0, g0 = ends[0]
     if ends[1] is None:
         zL, gL = float(g[-1]), float(np.clip((go[1] - g[-1]) / 12.0, -APPROACH_GRADE, APPROACH_GRADE))
+        if sag[1] is not None and sag[1][0] > zL:
+            zL, gL = sag[1][0], float(np.clip(sag[1][1], -APPROACH_GRADE, APPROACH_GRADE))
     else:
         zL, gL = ends[1]
     req = g + lift
@@ -5542,6 +5558,101 @@ FAST_DECK_ENDS = os.environ.get("BNE_FAST_DECK_ENDS", "off") == "on"
 FAST_DECK_CLASSES = ("motorway", "trunk")
 TURN_BACK_COS = 0.0         # a path turning more than 90 degrees at a joint turns back
 TURN_LOOK_M = 10.0          # m along each part its direction at the joint is read over
+
+
+# Bridge ends at the edge of a lidar hole (Lazdynai bridge's west abutment, Vilnius, 54.6709 N 25.2278 E, 2026-12-16):
+# a bare-earth lidar has no ground under a deck, and the DEM blend feathers the hole's edge into the coarse model over
+# ~33 m (dem._blend, HRDEM_FEATHER_M capped at 48 px), so the last 20-35 m of each approach sagged 2.0-2.3 m toward the
+# river valley's coarse heights while the real street is flat (lidar 101.4 m, the physics DEM 99.4 m at the abutment).
+# The deck end took that sagged point (_path_curve: z0 = the ground at the end) and the road its smoothed sag: a dip
+# and a 0.8 m lip between them at 60 km/h. Both now read the approach past the feather: the straight grade of the
+# ground ABUT_SAG_FIT_M..ABUT_SAG_FAR_M out along the approach (robust to cuts and openings), carried to the end where
+# the ground there lies ABUT_SAG_MIN_M or more under it (grading.plan_roads / _end_filled for the road, _path_curve
+# for the deck: one line, so they meet). A straight, constant-grade or flat approach without a sag is untouched.
+# BNE_ABUT_SAG=off for the old ends.
+ABUT_SAG_ON = os.environ.get("BNE_ABUT_SAG", "on") != "off"
+ABUT_SAG_STEP_M = 2.0       # m between the samples read out along an approach
+ABUT_SAG_FIT_M = 36.0       # m from the end the fit starts (past the feather: 48 px of 0.69 m at z16 in Vilnius)
+ABUT_SAG_FAR_M = 70.0       # ... and ends
+ABUT_SAG_LOW_M = 0.5        # m: a sample this far under the fit is an opening (a cut, a road under), refitted without
+ABUT_SAG_RMS_M = 0.12       # m: the fit's kept samples this close to a straight line (a straight approach), else none
+ABUT_SAG_MIN_KEPT = 8
+ABUT_SAG_CURV = 0.0004      # 1/m: ... and no vertical curve tighter than R 2500 m (Laisves pr.'s approaches: 0.0002)
+ABUT_SAG_GRADE = 0.10       # an approach steeper than this is left alone (a hill road, not a sag)
+ABUT_SAG_MIN_M = 0.3        # m: the end this far under the line at least ...
+ABUT_SAG_MAX_M = 3.0        # ... and nowhere more than this (a real valley or embankment: fill_abutment's, not this)
+ABUT_SAG_JOIN_M = 10.0      # m before the fit starts the ground must be back on the line ...
+ABUT_SAG_JOIN_TOL_M = 0.2   # ... within this (else a crest off the bridge, not a sag)
+
+
+def abut_sag_ray(p, u):
+    """(points (n, 2), distances (n,)) every ABUT_SAG_STEP_M from p (2,) along unit direction u (2,) out onto an
+    approach, to ABUT_SAG_FAR_M. Pure."""
+    d = np.arange(0.0, ABUT_SAG_FAR_M + 1e-6, ABUT_SAG_STEP_M)
+    p = np.asarray(p, np.float64)[:2]
+    u = np.asarray(u, np.float64)[:2]
+    return p[None] + d[:, None] * u[None], d
+
+
+def abut_sag_line(d, z):
+    """(a, b): the approach z = a + b d (d m out from a bridge end) read past a lidar hole's feather, when the ground
+    near the end (d < ABUT_SAG_FIT_M) sags ABUT_SAG_MIN_M to ABUT_SAG_MAX_M under it at the end itself, else None.
+    The line is fitted on ABUT_SAG_FIT_M..ABUT_SAG_FAR_M without samples ABUT_SAG_LOW_M under it (refitted), and must
+    be straight (ABUT_SAG_RMS_M) and no steeper than ABUT_SAG_GRADE. None when ABUT_SAG_ON is off. Pure."""
+    if not ABUT_SAG_ON:
+        return None
+    d = np.asarray(d, np.float64)
+    z = np.asarray(z, np.float64)
+    if len(d) != len(z) or len(z) < 2 or not np.isfinite(z[0]):
+        return None
+    use = (d >= ABUT_SAG_FIT_M) & (d <= ABUT_SAG_FAR_M) & np.isfinite(z)
+    if use.sum() < ABUT_SAG_MIN_KEPT:
+        return None
+    for _ in range(3):
+        b, a = dnp.polyfit(d[use], z[use], 1)
+        keep = use & (z >= a + b * d - ABUT_SAG_LOW_M)
+        if keep.sum() < ABUT_SAG_MIN_KEPT:
+            return None
+        if np.array_equal(keep, use):
+            break
+        use = keep
+    b, a = dnp.polyfit(d[use], z[use], 1)
+    a, b = float(a), float(b)
+    if abs(b) > ABUT_SAG_GRADE or float(np.sqrt(np.mean((z[use] - (a + b * d[use])) ** 2))) > ABUT_SAG_RMS_M:
+        return None
+    # (a vertical curve, not a straight: the quadratic term of the kept samples, by plain sums: dnp.polyfit is linear)
+    x = d[use] - float(np.mean(d[use]))
+    r = z[use] - (a + b * d[use])
+    q = x * x - float(np.mean(x * x))
+    q = q - float(np.sum(q * x)) / max(float(np.sum(x * x)), 1e-12) * x
+    if abs(2.0 * float(np.sum(r * q)) / max(float(np.sum(q * q)), 1e-12)) > ABUT_SAG_CURV:
+        return None
+    near = (d < ABUT_SAG_FIT_M) & np.isfinite(z)
+    lack = a + b * d[near] - z[near]
+    if a - float(z[0]) < ABUT_SAG_MIN_M or float(lack.max()) > ABUT_SAG_MAX_M:
+        return None
+    # (a feather's sag is the end's alone: the ground has rejoined the line before the fit starts. A road climbing
+    # over a crest just off the bridge lies under the far line's extension all the way in, and is no sag)
+    join = (d >= ABUT_SAG_FIT_M - ABUT_SAG_JOIN_M) & (d < ABUT_SAG_FIT_M) & np.isfinite(z)
+    if not join.any() or float(np.max(a + b * d[join] - z[join])) > ABUT_SAG_JOIN_TOL_M:
+        return None
+    return a, b
+
+
+def abut_sag_fill(z, at_end, step, line):
+    """A road's profile z (a sample every step m) leading onto a bridge at its first (at_end False) or last sample,
+    raised to the approach line (abut_sag_line's (a, b), d m from that end) within ABUT_SAG_FIT_M of it, by
+    ABUT_SAG_MAX_M at most, never lowered. Pure."""
+    z = np.asarray(z, np.float64)
+    if line is None or not len(z):
+        return z
+    a, b = line
+    p = z[::-1] if at_end else z
+    d = np.arange(len(p)) * float(step)
+    m = d < ABUT_SAG_FIT_M
+    q = p.copy()
+    q[m] = np.minimum(np.maximum(p[m], a + b * d[m]), p[m] + ABUT_SAG_MAX_M)
+    return q[::-1] if at_end else q
 
 
 def _dir_at(ln, start):
@@ -16348,6 +16459,14 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
             roadwear.tier_of(wear), aisles=lot_aisles, skip=jinternal, leaves=leaves,
             exclude=lambda a, b: ((a, b) in straight or rampmerges.related(a, b, merge_layouts)
                                   or rampmerges.continuation(a, spec_of[a], b, spec_of[b], paint_joins))))
+        try:                                    # (Vilnius: the manholes and storm grates Mapillary saw, vilniusmly.py)
+            import vilniusmly
+            mspots = vilniusmly.spots(frame, own_box)
+            if mspots:
+                chunks, _mst = roadwear.mapped_spots(chunks, roads, own_box, mspots, roadwear.tier_of(wear),
+                                                     skip=jinternal)
+        except Exception as ex:
+            log.warning("vilnius mapped manholes: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
     if roads:                                   # puddles (roadwear.puddle_chunks): a mesh of the skin's own, drawn wet
         import roadwear
         spec_of = {f: sp for f, sp, _, _ in roads}

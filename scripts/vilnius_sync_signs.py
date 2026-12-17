@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Put the Vilnius KET street signs (tools/build_lt_signs.py: 176 models, one atlas, main.materials.json) and their
+"""Put the Vilnius KET street signs (tools/build_lt_signs.py: 350 models on two atlas pages, main.materials.json) and their
 catalog into the game's unpacked mod (run_vilnius.bat runs it at each start; it does nothing once they are there and
 unchanged).
 
 - copies mod/.../art/shapes/beamngEarth/lt_signs/ into the unpacked mod's same folder;
-- adds the lts_* catalog block (the repo trees.lua's, from "-- Vilnius KET street signs" to its closing "end") to the
-  unpacked mod's trees.lua before its barn line, when it is not there yet (a copy of the file before that goes beside it
-  as trees.lua.before_vilnius_signs).
+- converts the atlas pages to mipmapped DDS first when texconv.exe is there (scripts/vilnius_lt_signs_dds.py; PNG
+  otherwise) and points main.materials.json at them;
+- puts the lts_* catalog block (the repo trees.lua's, from "-- Vilnius KET street signs" to its closing "end") into the
+  unpacked mod's trees.lua before its barn line: an older block (an earlier catalogue) or any duplicate is REPLACED, so
+  exactly one current block is there (a copy of the file before the first change goes beside it as
+  trees.lua.before_vilnius_signs).
 
 Usage:  venv\\Scripts\\python.exe scripts\\vilnius_sync_signs.py [--mod <unpacked beamng_earth>]
 """
@@ -34,10 +37,55 @@ def catalog_block(repo_trees):
     return text[i:j]
 
 
+def _blocks(text):
+    """[(i, j)] of every KET sign block in text (START .. its closing END)."""
+    out, k = [], 0
+    while True:
+        i = text.find(START, k)
+        if i < 0:
+            return out
+        j = text.index(END, i) + len(END)
+        out.append((i, j))
+        k = j
+
+
+def patch_trees(trees, block):
+    """Put exactly one copy of the repo's KET sign block into trees: every older copy (an earlier catalogue, or a
+    duplicate) is taken out, the current one goes in before the barn line. Returns "already there" / "replaced" /
+    "added"."""
+    with open(trees, "rb") as fh:
+        raw = fh.read().decode("utf-8")
+    crlf = "\r\n" in raw
+    text = raw.replace("\r\n", "\n")
+    found = _blocks(text)
+    if len(found) == 1 and text[found[0][0]:found[0][1]] == block:
+        return "already there"
+    for i, j in reversed(found):
+        text = text[:i] + text[j:]
+    if ANCHOR not in text:
+        raise SystemExit(f"  {trees}: the barn catalog line is not there; nothing changed")
+    backup = trees + ".before_vilnius_signs"
+    if not os.path.isfile(backup):
+        shutil.copy2(trees, backup)
+    text = text.replace(ANCHOR, block + ANCHOR, 1)
+    if len(_blocks(text)) != 1:
+        raise SystemExit(f"  {trees}: the KET sign block is not there exactly once after patching; nothing changed")
+    with open(trees, "wb") as fh:
+        fh.write((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
+    return "replaced" if found else "added"
+
+
 def sync(mod):
     src_mod = os.path.join(REPO, "mod", "beamng_earth")
     src = os.path.join(src_mod, *SHAPES_REL)
     dst = os.path.join(mod, *SHAPES_REL)
+    try:                            # the atlas pages as mipmapped DDS (texconv), the materials file pointed at them
+        import vilnius_lt_signs_dds
+        vilnius_lt_signs_dds.main(["--shapes", src])
+    except SystemExit:
+        pass
+    except Exception as ex:
+        print(f"  KET sign atlases stay PNG: {type(ex).__name__}: {ex}")
     os.makedirs(dst, exist_ok=True)
     copied = 0
     for name in sorted(os.listdir(src)):
@@ -46,26 +94,7 @@ def sync(mod):
             shutil.copy2(a, b)
             copied += 1
     trees = os.path.join(mod, *TREES_REL)
-    with open(trees, "rb") as fh:
-        raw = fh.read().decode("utf-8")
-    crlf = "\r\n" in raw
-    text = raw.replace("\r\n", "\n")
-    block = catalog_block(os.path.join(src_mod, *TREES_REL))
-    patched = "already there"
-    if block not in text:
-        if START in text:           # an older block: take it out first
-            i = text.index(START)
-            j = text.index(END, i) + len(END)
-            text = text[:i] + text[j:]
-        if ANCHOR not in text:
-            raise SystemExit(f"  {trees}: the barn catalog line is not there; nothing changed")
-        backup = trees + ".before_vilnius_props"
-        if not os.path.isfile(backup):
-            shutil.copy2(trees, backup)
-        text = text.replace(ANCHOR, block + ANCHOR, 1)
-        with open(trees, "wb") as fh:
-            fh.write((text.replace("\n", "\r\n") if crlf else text).encode("utf-8"))
-        patched = "added"
+    patched = patch_trees(trees, catalog_block(os.path.join(src_mod, *TREES_REL)))
     print(f"  Vilnius KET signs in the game mod: {copied} files copied, catalog {patched}")
 
 

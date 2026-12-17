@@ -31,6 +31,10 @@ SWATCHES = {
     "wood": ((150, 106, 62), 0.7, 0.0), "rubber": ((30, 30, 31), 0.9, 0.0), "reflect": ((236, 236, 236), 0.3, 0.0),
     "yellow_ind": ((250, 200, 0), 0.5, 0.0), "rust": ((128, 70, 40), 0.85, 0.2), "ad_light": ((240, 242, 236), 0.35, 0.0),
     "salt_dkgreen": ((34, 70, 50), 0.6, 0.0), "scoot_green": ((38, 150, 70), 0.45, 0.0), "scoot_black": ((26, 27, 29), 0.5, 0.2),
+    # (2026-12-16, the Mapillary street props: appended, so the swatches above keep their places on the sheet)
+    "hydrant_red": ((168, 26, 28), 0.5, 0.15), "hydrant_cap": ((150, 24, 26), 0.6, 0.2), "judu_blue": ((0, 88, 166), 0.4, 0.1),
+    "anthracite": ((50, 53, 58), 0.45, 0.35), "solar": ((18, 26, 46), 0.12, 0.3), "iron": ((22, 22, 23), 0.65, 0.55),
+    "brass": ((168, 128, 58), 0.35, 0.9), "sign_white": ((242, 242, 238), 0.3, 0.0),
 }
 SW_NAMES = list(SWATCHES)
 
@@ -47,7 +51,11 @@ CELLS = {
     "cabinet_front_b": (0, 6), "cabinet_front_c": (1, 6), "ad_poster_b": (2, 6), "ad_poster_c": (3, 6),
     "ad_poster_d": (4, 6), "salt_body_y": (5, 6), "salt_body_g": (6, 6), "salt_body_d": (7, 6),
     "salt_lid_g": (0, 7), "salt_lid_d": (1, 7),
+    # (2026-12-16, the Mapillary street props)
+    "judu_screen": (2, 7), "banner_flag": (3, 7), "banner_city": (4, 7), "banner_event": (5, 7), "sign_iron": (6, 7),
+    "sign_lit": (7, 7),
 }
+STREET_CELLS = ("judu_screen", "banner_flag", "banner_city", "banner_event", "sign_iron", "sign_lit")
 PAD = 6  # px: inset of a face's UVs inside its cell
 
 
@@ -347,6 +355,7 @@ def build(out_dir):
         d = ImageDraw.Draw(im)
         d.text((26, 108), "SMĖLIS-DRUSKA", font=_font(22), fill=(30, 30, 30) if rgb[0] > 150 else (214, 214, 206))
         S.put(nm, im)
+    paint_street_props(S)
 
     # ---- normal map (DirectX green)
     hm = S.h
@@ -388,6 +397,163 @@ def build(out_dir):
     for r in range(8):
         pass
     prev.resize((1024, 1024), Image.LANCZOS).save(os.path.join(out_dir, "trim_layout_preview.png"))
+    return paths
+
+
+# ---- the Mapillary street props' cells (2026-12-16): drawn at the face's own aspect, then squeezed into the square cell
+# (a face's UVs span its whole cell: build_lt_props._face_uv)
+def _canvas(w_m, h_m, bg, px=420):
+    k = px / max(w_m, h_m)
+    return Image.new("RGB", (max(8, int(w_m * k)), max(8, int(h_m * k))), bg)
+
+
+def _stacked(d, im, text, top, bottom, font_px, fill):
+    """Letters stacked one over another, centred (a tall banner's lettering)."""
+    n = len(text)
+    step = (bottom - top) / max(n, 1)
+    f = _font(int(min(font_px, step * 0.92)))
+    for i, ch in enumerate(text):
+        bb = d.textbbox((0, 0), ch, font=f)
+        d.text(((im.width - (bb[2] - bb[0])) / 2 - bb[0], top + i * step + (step - (bb[3] - bb[1])) / 2 - bb[1]), ch,
+               font=f, fill=fill)
+
+
+def paint_street_props(S):
+    sq = lambda im: im.resize((CELL, CELL), Image.LANCZOS)
+    # JUDU-style pay station front (colour scheme only, no logo): blue head with a P, dark screen, keypad, card slot
+    im = _canvas(0.24, 0.62, (50, 53, 58))
+    d = ImageDraw.Draw(im)
+    w, h = im.size
+    d.rectangle([0, 0, w, int(h * 0.20)], fill=(0, 88, 166))
+    d.rounded_rectangle([int(w * .30), int(h * .03), int(w * .70), int(h * .17)], 10, fill=(255, 255, 255))
+    f = _font(int(h * .12))
+    bb = d.textbbox((0, 0), "P", font=f)
+    d.text(((w - (bb[2] - bb[0])) / 2 - bb[0], int(h * .10) - (bb[3] - bb[1]) / 2 - bb[1]), "P", font=f, fill=(0, 88, 166))
+    d.rectangle([int(w * .12), int(h * .25), int(w * .88), int(h * .50)], fill=(14, 22, 30))
+    d.rectangle([int(w * .16), int(h * .29), int(w * .84), int(h * .34)], fill=(40, 120, 190))
+    d.text((int(w * .17), int(h * .38)), "APMOKĖTI", font=_font(int(h * .035)), fill=(200, 210, 220))
+    for r in range(4):
+        for c in range(3):
+            x0, y0 = int(w * (.20 + c * .22)), int(h * (.55 + r * .055))
+            d.rectangle([x0, y0, x0 + int(w * .16), y0 + int(h * .04)], fill=(150, 154, 160))
+    d.rectangle([int(w * .25), int(h * .80), int(w * .75), int(h * .82)], fill=(10, 10, 12))
+    d.rectangle([int(w * .30), int(h * .88), int(w * .70), int(h * .93)], fill=(36, 38, 42))
+    S.put("judu_screen", sq(im))
+    S.rough[S.box("judu_screen")[1]:S.box("judu_screen")[1] + CELL, S.box("judu_screen")[0]:S.box("judu_screen")[0] + CELL] = 0.3
+    # lamp-post banners 0.55 x 1.60 m: the tricolour, the city's, an event's
+    im = _canvas(0.55, 1.60, (253, 185, 19))
+    d = ImageDraw.Draw(im)
+    w, h = im.size
+    d.rectangle([0, h // 3, w, 2 * h // 3], fill=(0, 106, 68))
+    d.rectangle([0, 2 * h // 3, w, h], fill=(193, 39, 45))
+    S.put("banner_flag", sq(im))
+    im = _canvas(0.55, 1.60, (160, 28, 36))
+    d = ImageDraw.Draw(im)
+    w, h = im.size
+    d.rectangle([int(w * .06), int(h * .02), int(w * .94), int(h * .98)], outline=(255, 255, 255), width=3)
+    _stacked(d, im, "VILNIUS", int(h * .06), int(h * .80), int(w * .42), (255, 255, 255))
+    d.rectangle([int(w * .2), int(h * .84), int(w * .8), int(h * .845)], fill=(253, 185, 19))
+    d.text((int(w * .18), int(h * .88)), "1323", font=_font(int(w * .20)), fill=(253, 185, 19))
+    S.put("banner_city", sq(im))
+    im = _canvas(0.55, 1.60, (58, 30, 98))
+    d = ImageDraw.Draw(im)
+    w, h = im.size
+    d.ellipse([int(-w * .3), int(h * .02), int(w * 1.3), int(h * .40)], fill=(232, 74, 120))
+    d.ellipse([int(w * .15), int(h * .10), int(w * .85), int(h * .30)], fill=(250, 210, 60))
+    _stacked(d, im, "FESTIVALIS", int(h * .41), int(h * .905), int(w * .40), (255, 255, 255))
+    d.text((int(w * .14), int(h * .92)), "06.21", font=_font(int(w * .18)), fill=(250, 210, 60))
+    S.put("banner_event", sq(im))
+    # projecting shop signs 0.60 x 0.50 m: an Old Town wrought-iron plate (a cup, KAVINĖ), a backlit pharmacy box
+    im = _canvas(0.60, 0.50, (24, 24, 26))
+    d = ImageDraw.Draw(im)
+    w, h = im.size
+    gold = (196, 156, 72)
+    d.rounded_rectangle([6, 6, w - 7, h - 7], 18, outline=gold, width=6)
+    d.rounded_rectangle([18, 18, w - 19, h - 19], 12, outline=gold, width=2)
+    cx, cy = w // 2, int(h * .40)
+    d.rounded_rectangle([cx - 40, cy - 30, cx + 30, cy + 30], 14, fill=gold)
+    d.ellipse([cx + 18, cy - 18, cx + 52, cy + 14], outline=gold, width=8)
+    d.rectangle([cx - 56, cy + 34, cx + 46, cy + 40], fill=gold)
+    for k in range(3):
+        d.arc([cx - 30 + k * 22, cy - 72, cx - 12 + k * 22, cy - 36], 90, 270, fill=gold, width=4)
+    f = _font(int(h * .14))
+    bb = d.textbbox((0, 0), "KAVINĖ", font=f)
+    d.text(((w - (bb[2] - bb[0])) / 2 - bb[0], int(h * .70)), "KAVINĖ", font=f, fill=gold)
+    S.put("sign_iron", sq(im))
+    x, y = S.box("sign_iron")
+    a = S.alb[y:y + CELL, x:x + CELL]
+    gilt = (a[..., 0] > 0.5)
+    S.rough[y:y + CELL, x:x + CELL] = np.where(gilt, 0.35, 0.7)
+    S.metal[y:y + CELL, x:x + CELL] = np.where(gilt, 0.9, 0.5)
+    S.h[y:y + CELL, x:x + CELL] = np.where(gilt, 0.6, 0.0)
+    im = _canvas(0.60, 0.50, (244, 246, 242))
+    d = ImageDraw.Draw(im)
+    w, h = im.size
+    d.rectangle([0, 0, w, 10], fill=(60, 64, 68))
+    d.rectangle([0, h - 10, w, h], fill=(60, 64, 68))
+    g = (0, 150, 70)
+    cx, cy, a_, b_ = w // 2, int(h * .40), int(h * .24), int(h * .085)
+    d.rectangle([cx - b_, cy - a_, cx + b_, cy + a_], fill=g)
+    d.rectangle([cx - a_, cy - b_, cx + a_, cy + b_], fill=g)
+    f = _font(int(h * .13))
+    bb = d.textbbox((0, 0), "VAISTINĖ", font=f)
+    d.text(((w - (bb[2] - bb[0])) / 2 - bb[0], int(h * .72)), "VAISTINĖ", font=f, fill=g)
+    S.put("sign_lit", sq(im))
+    x, y = S.box("sign_lit")
+    S.rough[y:y + CELL, x:x + CELL] = 0.25
+    S.metal[y:y + CELL, x:x + CELL] = 0.0
+    for nm in ("banner_flag", "banner_city", "banner_event"):
+        x, y = S.box(nm)
+        S.rough[y:y + CELL, x:x + CELL] = 0.85
+        S.metal[y:y + CELL, x:x + CELL] = 0.0
+        S.h[y:y + CELL, x:x + CELL] = _noise(S.rng, (CELL, CELL), 2) * 0.08     # (the fabric's weave)
+
+
+def extend(out_dir):
+    """Add the swatches and STREET_CELLS to the sheet ALREADY in out_dir (its other pixels are kept byte for byte: a
+    rebuild on another machine draws the lettering with another font), and rewrite trim_layout.json."""
+    S = Sheet(seed=1216)
+    rd = lambda f: np.asarray(Image.open(os.path.join(out_dir, f)), np.float32) / 255.0
+    S.alb = rd("lt_props_albedo.png")[..., :3].copy()
+    nrm = rd("lt_props_normal.png")[..., :3].copy()
+    S.rough = rd("lt_props_roughness.png").copy()
+    S.metal = rd("lt_props_metallic.png").copy()
+    if S.rough.ndim == 3:
+        S.rough = S.rough[..., 0].copy()
+    if S.metal.ndim == 3:
+        S.metal = S.metal[..., 0].copy()
+    with open(os.path.join(out_dir, "trim_layout.json"), encoding="utf-8") as fh:
+        layout = json.load(fh)
+    had = set(layout["swatches"]["names"])
+    for i, nm in enumerate(SW_NAMES):
+        if nm in had:                   # (the sheet's own swatches stay as they are)
+            continue
+        rgb, ro, me = SWATCHES[nm]
+        col, s = i // 16, i % 16
+        x0, y0 = col * CELL + (s % 4) * 64, (s // 4) * 64
+        S.alb[y0:y0 + 64, x0:x0 + 64] = np.array(rgb, np.float32) / 255.0
+        S.rough[y0:y0 + 64, x0:x0 + 64] = ro
+        S.metal[y0:y0 + 64, x0:x0 + 64] = me
+        nrm[y0:y0 + 64, x0:x0 + 64] = (0.5, 0.5, 1.0)
+    paint_street_props(S)
+    for nm in STREET_CELLS:             # (the normal map of the new cells only, as build()'s)
+        x, y = S.box(nm)
+        hs = S.h[y:y + CELL, x:x + CELL]
+        dx, dy = np.gradient(hs, axis=1), np.gradient(hs, axis=0)
+        nx, ny, nz = -dx * 2.2, dy * 2.2, np.ones_like(dx)
+        ln = np.sqrt(nx * nx + ny * ny + nz * nz)
+        nrm[y:y + CELL, x:x + CELL] = np.stack([nx / ln, ny / ln, nz / ln], -1) * 0.5 + 0.5
+    u8 = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
+    paths = {"albedo": "lt_props_albedo.png", "normal": "lt_props_normal.png", "roughness": "lt_props_roughness.png",
+             "metallic": "lt_props_metallic.png"}
+    u8(S.alb).save(os.path.join(out_dir, paths["albedo"]), optimize=True)
+    u8(nrm).save(os.path.join(out_dir, paths["normal"]), optimize=True)
+    u8(S.rough).save(os.path.join(out_dir, paths["roughness"]), optimize=True)
+    u8(S.metal).save(os.path.join(out_dir, paths["metallic"]), optimize=True)
+    layout["swatches"]["names"] = SW_NAMES
+    layout["cells"] = {k: list(v) for k, v in CELLS.items()}
+    with open(os.path.join(out_dir, "trim_layout.json"), "w", encoding="utf-8") as fh:
+        json.dump(layout, fh, indent=1)
     return paths
 
 

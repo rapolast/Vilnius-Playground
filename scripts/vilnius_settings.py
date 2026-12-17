@@ -226,6 +226,8 @@ def server_env(vals, root, repo, user_dir):
         "BNE_FAST_DECK_ENDS": "on",
         "BNE_FAST_GAP": "on",
         "BNE_FAST_DECK_GROUND": "on",
+        # round_courtyard_ground (2026-12-16, as run_vilnius.bat): mapped speed bumps; part of the road tiles' key
+        "BNE_CALMING": "on",
         "BNGE_CACHE_DIR": j(root, "cache"),
         "BNE_REVISIT_MB": str(int(vals["revisit_gb"] * 1000)),
         "BNGEARTH_RESTARTABLE": "1",

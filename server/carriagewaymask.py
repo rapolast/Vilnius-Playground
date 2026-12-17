@@ -41,6 +41,23 @@ LOCAL_Z_TOL_M = 0.35
 MIN_POLY_AREA_M2 = 0.05
 SLIVER_AREA_CUTOFF_M2 = 0.25
 SLIVER_COMPACTNESS_MIN = 0.015
+# Opt-in for callers that place furniture on the kerb (vilniussigns: from_roads(close_gaps_m=..., floor_halves=True)):
+# - MEDIAN_CLOSE_M: a morphological closing (mitre buffer +r then -r) of the ground carriageways' union; what it adds
+#   (a divider narrower than 2 r between two parallel one-way carriageways, the notch of a junction corner) counts as
+#   carriageway for contains() / clearance_m(), so no sign stands on a sliver of "kerb" between the lanes. Off by
+#   default: the trolleybus masts of Vilnius do stand in narrow central reservations (vilniustrolley's own mask).
+# - URBAN_LANE_MIN_M: the narrowest lane of a trunk / primary / secondary; its carriageway is at least
+#   URBAN_DEFAULT_LANES x this wide (fewer where its lanes say fewer), so a road whose width came out too narrow (a
+#   two-way primary of 4 lanes measured 4.0 m: the 2026-12-16 audit) still covers its outer lanes and bus bays. The
+#   mapped lanes only lower it: a one-way half of a divided road often carries the whole road's count (Pilaitės pr.:
+#   lanes 6 on a 10 m one-way carriageway), which would push the floor past the kerb.
+MEDIAN_CLOSE_M = 1.0
+MIN_GAP_AREA_M2 = 0.5
+URBAN_LANE_MIN_M = 3.0
+URBAN_FLOOR_CLASSES = frozenset({"trunk", "primary", "secondary"})
+# (two-way, one-way): a safety net under a width that came out absurd, not a second guess of the measured ones (a
+# two-way trunk access road of 6.25 m, lanes unmapped, is real: 4 lanes there pushed its signs 3 m into the verge)
+URBAN_DEFAULT_LANES = {"trunk": (2, 2), "primary": (2, 2), "secondary": (2, 1)}
 
 OVERHEAD_EXEMPT_GROUPS = frozenset({
     "lamplens", "lampglow", "high_mast_light", "fr_lantern_light",
@@ -79,6 +96,21 @@ SURFACE_PRIORITY = {
 }
 
 DRIVEABLE_MIN_PRIORITY = 50
+
+
+def floored_half_width(cls: str, half_width: float, lanes=None, oneway: bool = False) -> float:
+    """half_width, at least half of n x URBAN_LANE_MIN_M for a trunk / primary / secondary carriageway (not their
+    links: a slip road's one lane is its width); n: URBAN_DEFAULT_LANES, or lanes where that is fewer."""
+    c = str(cls or "").lower()
+    if c not in URBAN_FLOOR_CLASSES:
+        return float(half_width)
+    try:
+        n = int(lanes or 0)
+    except (TypeError, ValueError):
+        n = 0
+    d = URBAN_DEFAULT_LANES[c][1 if oneway else 0]
+    n = d if n <= 0 else min(n, d)
+    return max(float(half_width), 0.5 * n * URBAN_LANE_MIN_M)
 
 
 def surface_priority(cls: str, is_bridge: bool = False) -> int:
@@ -221,19 +253,67 @@ class CarriagewayMask:
     Uses shapely.STRtree over individual polygons (no upfront unary_union).
     """
 
-    def __init__(self, features: Sequence[SurfaceFeature], default_prop_margin_m: float = PROP_MARGIN_M):
+    def __init__(self, features: Sequence[SurfaceFeature], default_prop_margin_m: float = PROP_MARGIN_M,
+                 close_gaps_m: float = 0.0):
         self.features: list[SurfaceFeature] = list(features)
         self.default_prop_margin_m = float(default_prop_margin_m)
         self._polys = [f.poly for f in self.features]
         self._tree = STRtree(self._polys) if self._polys else None
+        self.close_gaps_m = float(close_gaps_m or 0.0)
+        self._gaps = None           # (polygons, their z, STRtree): made on the first query (_gap_index)
+
+    def _gap_index(self):
+        """The closed gaps (MEDIAN_CLOSE_M's): what a closing of the ground carriageways' union adds to it, with the
+        local z of the carriageway beside each; ([], [], None) when close_gaps_m is 0."""
+        if self._gaps is not None:
+            return self._gaps
+        self._gaps = ([], [], None)
+        r = self.close_gaps_m
+        ground = [f for f in self.features if f.priority >= DRIVEABLE_MIN_PRIORITY and not f.is_bridge]
+        if r <= 0.0 or len(ground) < 2:
+            return self._gaps
+        from shapely.ops import unary_union
+        try:
+            u = unary_union([f.poly for f in ground])
+            closed = u.buffer(r, join_style="mitre", mitre_limit=2.0).buffer(-r, join_style="mitre", mitre_limit=2.0)
+            polys = _extract_clean_polygons(closed.difference(u), min_area_m2=MIN_GAP_AREA_M2)
+        except Exception:
+            return self._gaps
+        if not polys:
+            return self._gaps
+        gtree = STRtree([f.poly for f in ground])
+        zs = []
+        for p in polys:
+            c = p.representative_point()
+            near = [ground[int(i)] for i in gtree.query(c.buffer(r + 0.5))]
+            f = min(near, key=lambda f: f.poly.distance(c)) if near else None
+            zs.append(f.local_z(float(c.x), float(c.y)) if f is not None else None)
+        self._gaps = (polys, zs, STRtree(polys))
+        return self._gaps
+
+    def _gaps_near(self, geom, z: float | None, layer: int | None, z_tol: float) -> list:
+        polys, zs, tree = self._gap_index() if self.close_gaps_m > 0.0 else ([], [], None)
+        if tree is None or (z is None and layer not in (None, 0)):
+            return []
+        out = []
+        for i in tree.query(geom):
+            i = int(i)
+            if z is not None and zs[i] is not None and abs(zs[i] - z) >= z_tol:
+                continue
+            out.append(polys[i])
+        return out
 
     @classmethod
     def from_roads(
         cls,
         roads_out: Iterable,
         margin_m: float = PROP_MARGIN_M,
+        close_gaps_m: float = 0.0,
+        floor_halves: bool = False,
     ) -> "CarriagewayMask":
-        """Build a CarriagewayMask from BeamNG.Earth road tuples/dicts.
+        """Build a CarriagewayMask from BeamNG.Earth road tuples/dicts. close_gaps_m: MEDIAN_CLOSE_M's closing (0: off);
+        floor_halves: trunk / primary / secondary half-widths floored (floored_half_width), where neither an explicit
+        polygon nor width says otherwise.
 
         Accepts either:
           - SurfaceFeature instances
@@ -249,6 +329,9 @@ class CarriagewayMask:
                 rcls = str(item.get("cls", "residential"))
                 is_br = bool(item.get("is_bridge", False))
                 hw = float(item.get("half_width", 0.0) or (float(item.get("width", 0.0) or 0.0) * 0.5))
+                if floor_halves and not item.get("poly") and "width" not in item and "half_width" not in item \
+                        and not item.get("lanes"):
+                    hw = floored_half_width(rcls, hw, None, bool(item.get("oneway", False)))
                 pts = np.asarray(item.get("xy", item.get("pts", ())), dtype=np.float64)
                 if pts.ndim != 2 or len(pts) < 2 or hw <= 0.0:
                     continue
@@ -278,6 +361,8 @@ class CarriagewayMask:
                     continue
                 rcls = str(getattr(spec, "cls", getattr(spec, "kind", "residential")) or "residential")
                 hw = float(getattr(spec, "width", 0.0) or 0.0) * 0.5
+                if floor_halves and hw > 0.0:
+                    hw = floored_half_width(rcls, hw, getattr(spec, "lanes", None), bool(getattr(spec, "oneway", False)))
                 is_br = bool(getattr(spec, "bridge", False))
                 layer = int(getattr(spec, "layer", 0) or 0)
                 if hw <= 0.0:
@@ -300,7 +385,7 @@ class CarriagewayMask:
                         fid=str(fid),
                     )
                 )
-        return cls(feats, default_prop_margin_m=margin_m)
+        return cls(feats, default_prop_margin_m=margin_m, close_gaps_m=close_gaps_m)
 
     def _driveable_candidates(self, geom, z: float | None, layer: int | None, z_tol: float) -> list[SurfaceFeature]:
         if self._tree is None:
@@ -337,6 +422,9 @@ class CarriagewayMask:
         for feat in self._driveable_candidates(query_geom, z=z, layer=layer, z_tol=z_tol):
             if feat.poly.distance(pt) <= m:
                 return True
+        for gap in self._gaps_near(query_geom, z, layer, z_tol):
+            if gap.distance(pt) <= m:
+                return True
         return False
 
     def clearance_m(
@@ -355,16 +443,18 @@ class CarriagewayMask:
         """
         m = self.default_prop_margin_m if margin_m is None else float(margin_m)
         pt = Point(float(x), float(y))
-        cands = self._driveable_candidates(pt.buffer(float(search_m)), z=z, layer=layer, z_tol=z_tol)
+        q = pt.buffer(float(search_m))
+        cands = [f.poly for f in self._driveable_candidates(q, z=z, layer=layer, z_tol=z_tol)]
+        cands += self._gaps_near(q, z, layer, z_tol)
         if not cands:
             return float("inf")
         best = float("inf")
-        for feat in cands:
-            if feat.poly.contains(pt):
+        for poly in cands:
+            if poly.contains(pt):
                 # negative distance to boundary
-                d = -float(feat.poly.exterior.distance(pt))
+                d = -float(poly.exterior.distance(pt))
             else:
-                d = float(feat.poly.distance(pt))
+                d = float(poly.distance(pt))
             if d < best:
                 best = d
         return best - m

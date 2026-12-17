@@ -26,6 +26,14 @@ and thin_poles, so only surviving poles carry signs):
      back-to-back with every 533a;
   6. standalone microdistrict posts get a +-1..3 deg blake2b yaw jitter (rigid elsewhere).
 
+v2 (Rapolas 2026-12-16, the all-KET round): ket_map.json carries ~320 keys on two atlas pages; the same code seen again
+within ALONG_DEDUP_M along the same kerb is one sign; same-side, same-facing signs within CLUSTER_ALONG_M along the
+kerb share one mount of up to MAX_STACK (4) plates, ranked 2xx/1xx > 3xx/4xx > 5xx/7xx with each 8xx plate directly
+under its own sign; stacks whose nearest pole (STRAP_M) is the same go onto it together; the top plate rises so the
+lowest plate's bottom stays >= MIN_CLEAR_M (tall post when the regular one is too short, a second post SPLIT_M along
+when even the tall one is); KET 151 is added BUMP_AHEAD_M before each mapped bump / table (BNE_CALMING) that has no
+151 within BUMP_NEAR_M.
+
 Stock signs: signstream skips roadsigns / speedsigns inside the box while this is on (replaces()); highwaysigns,
 dirsigns and townsigns stay (Rapolas: keep the OSM destination boards).
 
@@ -43,7 +51,7 @@ import numpy as np
 log = logging.getLogger("earthd.vilniussigns")
 
 ENV = "BNE_VILNIUS_SIGNS"
-VERSION = "vsigns-v1"
+VERSION = "vsigns-v2"        # (v2 2026-12-16: all-KET catalogue, 4-plate poles, along-road grouping, bump signs)
 PREFIX = "lts_"
 LT_BOX = (54.57, 25.02, 54.83, 25.48)
 _NPZ = ("data", "lithuania", "city", "vilnius_mapillary_signs.npz")
@@ -64,7 +72,16 @@ KERB_MIN_M, SNAP_MAX_M, OFF_ROAD_M = 0.55, 3.5, 15.0
 FACING_WARN_DEG = 25.0
 GHOST_M = 30.0                # the neighbour tiles' signs this near the border are seen (not emitted) so no pair doubles
 ALIGN_REACH_M = 10.0          # how far a corner sign may belong to the crossing street
-STRAP_M, STACK_M, MAX_STACK = 4.5, 2.2, 3         # stack nearby sidewalk signs within 2.2 m on one post
+STRAP_M, STACK_M, MAX_STACK = 5.0, 2.2, 4         # (v2: 4 plates per face, poles within 5 m take the stack)
+# v2 grouping (Rapolas 2026-12-16): realistic 2-4 plate Vilnius poles instead of lines of single posts along the kerb
+ALONG_DEDUP_M, ALONG_LAT_M = 11.0, 2.5    # the same KET code again this far along the kerb (same side, +-35 deg): one sign
+CLUSTER_ALONG_M, CLUSTER_LAT_M = 5.0, 2.0  # same side + facing within this along / across the kerb: one pole
+MIN_CLEAR_M = 2.0                  # the lowest plate's bottom edge at least this high (the top plate goes up to make room)
+SPLIT_M = 1.2                      # a stack too tall for the tallest post: the rest on a second post this far along
+POST_CAP_M = 0.05                  # the top plate's top edge at least this far below the post's cap
+# bump signs (v2): KET 151 ahead of each mapped bump / hump / table / cushion (BNE_CALMING) with no 151 seen within 20 m
+BUMP_KEY, BUMP_NEAR_M, BUMP_AHEAD_M = "k151", 20.0, 12.0
+BUMP_KINDS = ("bump", "hump", "table", "cushion", "yes")
 POST_POLE_M = 3.05                 # no standalone post within this of a pole (3.0 m + the rows' 1 cm rounding)
 SUB_REACH_M = 3.0                  # a lone sub-plate joins a main plate this near
 BUILDING_BUF_M, SNAP_BACK_M, OFF_ROAD_MAX_M = 0.30, 4.0, 4.5
@@ -72,16 +89,21 @@ PAIR_M, PAIR_DEG = 2.0, 25.0       # opposite-facing stacks this near share one 
 TOP_Z, TOP_Z_TALL = 2.35, 3.60
 GAP_M, GAP_SUB_M = 0.06, 0.03
 MIN_BOTTOM_M = 0.9
-CLEAR_WARN_M = 0.35
+CLEAR_WARN_M = 0.35               # a post nearer than this to a carriageway's edge is dropped (dropped_clearance)
+MASK_MARGIN_M = 0.45              # CarriagewayMask margin: relocate_to_curb's, and the final spot's re-check
 ARTERIAL = {"primary", "trunk", "motorway", "primary_link", "trunk_link", "motorway_link"}
 OVERHEAD_KEYS = {"k507", "k508", "k511", "k512"}
 OVERHEAD_HALF_M = 5.0             # a carriageway at least this half-wide (>= 3 lanes) gets the overhead arm
 STRAP_BIG = ("lt_trolley_pole",)  # (prefix) Pass 1 poles: r 0.17-0.19 -> clamp; others -> clamp_s
-STRAP_GROUPS = {"lt_trolley_pole", "lt_trolley_pole_lamp", "lt_trolley_pole_lamp2", "lt_tl_pole_straight",
+STRAP_GROUPS = {"lt_tl_live", "lt_trolley_pole", "lt_trolley_pole_lamp", "lt_trolley_pole_lamp2", "lt_tl_pole_straight",
                 "lt_tl_pole_cantilever", "lt_tl_pole_cantilever_r", "streetlight", "eu_lamp_steel",
                 "eu_lamp_concrete", "pole", "pole_concrete_recessed", "eu_wood_pole", "fr_wood_pole", "polelamp", "fr_lantern",
                 "trolley_pole"}
 STRAP_PREFIXES = ("eu_pole_",)
+# the live traffic-light heads' masts (vilniustrafficlights.tile -> streetscape -> tile(extra_poles)): plates strapped
+# there hang above the signal head (round_lt_traffic_lights): bottom >= TL_SIGN_FLOOR_Z, top <= TL_SIGN_CEIL_Z
+TL_POLE = "lt_tl_live"
+TL_SIGN_FLOOR_Z, TL_SIGN_CEIL_Z = 3.35, 5.15       # (vilniustrafficlights.SIGN_FLOOR_Z / SIGN_CEIL_Z)
 CLAMP = {"clamp": 0.215, "clamp_s": 0.13}          # the pole axis behind the plate's back (m)
 HEAVY_HANG = ((3.5, -0.08), (6.0, -0.08))          # cantilever_heavy: plate spots (local x, y), z HEAVY_Z
 HEAVY_Z, GANTRY_Z, GANTRY_Y, GANTRY_SPAN = 6.0, 6.2, -0.36, 11.0
@@ -409,11 +431,29 @@ def _rot(yaw, lx, ly):
 
 
 def _order(key, signs):
+    """Top-to-bottom rank on a pole (v2, KET hierarchy): 2xx / 1xx, then 3xx / 4xx, then 5xx / 7xx, then the rest;
+    8xx plates (and JUDU) 9: they hang directly under the plate they belong to."""
     code = str(signs.get(key, {}).get("code", "9"))
     role = signs.get(key, {}).get("role", "sign")
     if role in ("sub", "judu"):
         return 9
-    return {"2": 0, "3": 1, "1": 2, "4": 3, "5": 4}.get(code[:1], 5)
+    return {"2": 0, "1": 1, "3": 2, "4": 3, "5": 4, "7": 4}.get(code[:1], 5)
+
+
+def _along_lat(p, q):
+    """(|along|, |across|) of q from p along p's kerb (Euclid distance and 0 without a kerb)."""
+    dx, dy = q["x"] - p["x"], q["y"] - p["y"]
+    k = p.get("kerb")
+    if k is None:
+        return math.hypot(dx, dy), 0.0
+    nx, ny = k[2], k[3]
+    return abs(dx * ny - dy * nx), abs(dx * nx + dy * ny)
+
+
+def _overhead_ok(p):
+    return p["kerb"] is not None and p["cls"] in ARTERIAL and p["half"] >= OVERHEAD_HALF_M \
+        and (p["k"] in OVERHEAD_KEYS or p["k"] == "k533a")
+
 
 
 MOUNT_PREFIXES = (PREFIX + "post_", PREFIX + "clamp", PREFIX + "frame_", PREFIX + "cantilever", PREFIX + "gantry")
@@ -574,7 +614,8 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
             continue
         x, y, n, moved = got
         if mask is not None:
-            status, mx, my = mask.relocate_to_curb(x, y, margin_m=0.40, target_offset_m=KERB_MIN_M, max_shift_m=SNAP_MAX_M)
+            status, mx, my = mask.relocate_to_curb(x, y, margin_m=MASK_MARGIN_M, target_offset_m=KERB_MIN_M,
+                                                   max_shift_m=SNAP_MAX_M)
             if status == "dropped" or mx is None or my is None:
                 _bump(st, own, "dropped_unsnappable")
                 continue
@@ -594,13 +635,20 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
             x, y, n = back
             moved = True
             _bump(st, own, "snapped_back_from_building")
+        # the spot as it stands now (after the kerb snap, the mask's relocation and the snap back from a house): still in
+        # a carriageway or a closed median gap, or nearer than CLEAR_WARN_M to an edge, is no place for a post
+        if mask is not None and mask.contains(x, y, margin_m=MASK_MARGIN_M):
+            _bump(st, own, "dropped_in_carriageway")
+            continue
+        near = roads.nearest(x, y, 2.0) if roads is not None else None
+        if near is not None and near[0] < CLEAR_WARN_M:
+            _bump(st, own, "dropped_clearance")
+            continue
         if moved:
             _bump(st, own, "snapped")
         cls, half, kerb, fac = "", 0.0, None, fac0
         if n is not None:
             e, cx, cy, tx, ty, half, cls, side = n
-            if roads.nearest(x, y, 2.0) is not None and roads.nearest(x, y, 2.0)[0] < CLEAR_WARN_M:
-                _bump(st, own, "clearance_warn")
             h1 = math.degrees(math.atan2(ty, tx)) % 360.0
             fac = min((h1, (h1 + 180.0) % 360.0), key=lambda a: _adiff(a, fac0))
             if _adiff(fac, fac0) > FACING_WARN_DEG:
@@ -625,12 +673,28 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
             continue
         keep2.append(p)
     keep = keep2
-    # stacks: same facing within STACK_M share a mount
+    # v2: the same code seen again further along the same kerb (Mapillary's repeated detections of one sign): one sign
+    keep2 = []
+    for p in sorted(keep, key=lambda q: q["id"]):
+        if any(q["k"] == p["k"] and _adiff(q["f"], p["f"]) <= FACING_DEG
+               and (lambda al: al[0] <= ALONG_DEDUP_M and al[1] <= ALONG_LAT_M)(_along_lat(q, p)) for q in keep2):
+            st.bump("dropped_along_duplicate")
+            continue
+        keep2.append(p)
+    keep = keep2
+    # stacks (v2): same side and facing within CLUSTER_ALONG_M along / CLUSTER_LAT_M across the kerb share a mount, at
+    # most MAX_STACK plates; the highest-ranked signs claim first, a full stack makes the next sign start its own
     stacks = []
     for p in sorted(keep, key=lambda q: (_order(q["k"], signs), q["id"])):
+        ovh = _overhead_ok(p)
         for s in stacks:
             a = s[0]
-            if math.hypot(a["x"] - p["x"], a["y"] - p["y"]) <= STACK_M and _adiff(a["f"], p["f"]) <= FACING_DEG:
+            if _adiff(a["f"], p["f"]) > FACING_DEG or _overhead_ok(a) != ovh or len(s) >= MAX_STACK:
+                continue
+            al, la = _along_lat(a, p)
+            near = (al <= CLUSTER_ALONG_M and la <= CLUSTER_LAT_M) if a.get("kerb") is not None \
+                else math.hypot(a["x"] - p["x"], a["y"] - p["y"]) <= STACK_M
+            if near:
                 s.append(p)
                 break
         else:
@@ -666,6 +730,26 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
                 stacks.remove(b_)
                 _bump(st, pa["own"], "shared_back_to_back_post")
                 break
+    # v2: stacks whose nearest usable pole is the same (and that face the same way) become one stack on it (<= MAX_STACK)
+    by_pole = {}
+    for s in stacks:
+        if s[0].get("back") or _overhead_ok(s[0]):
+            continue
+        pi = _pick_pole(s[0], poles, roads)
+        if pi is not None:
+            by_pole.setdefault(pi[1], []).append(s)
+    for group in by_pole.values():
+        group.sort(key=lambda s: (min(_order(p["k"], signs) for p in s), s[0]["id"]))
+        merged = []
+        for s in group:
+            for m in merged:
+                if _adiff(m[0]["f"], s[0]["f"]) <= FACING_DEG and len(m) + len(s) <= MAX_STACK:
+                    m.extend(s)
+                    stacks.remove(s)
+                    st.bump("merged_onto_pole") if s[0]["own"] else None
+                    break
+            else:
+                merged.append(s)
     rows = []
     used_poles = {}
     seen = {}
@@ -696,6 +780,82 @@ def _row(model, x, y, dz, yaw, heights):
             float(heights.get(model, 1.0)), 0.0]
 
 
+def _pick_pole(a, poles, roads, skip=()):
+    """(distance, index, x, y, group) of the nearest pole within STRAP_M of sign a whose strap spot stays off the
+    carriageway (None: none)."""
+    x, y = a["x"], a["y"]
+    yaw = front_yaw(a["f"])
+    near_p = sorted((math.hypot(px - x, py - y), i, px, py, grp) for i, (px, py, grp) in enumerate(poles)
+                    if math.hypot(px - x, py - y) <= STRAP_M and i not in skip)
+    for d_, i, px, py, grp in near_p:
+        clamp = "clamp" if str(grp).startswith(STRAP_BIG) else "clamp_s"
+        bx, by = _rot(yaw, 0.0, CLAMP[clamp])
+        if roads is not None:
+            nn = roads.nearest(px - bx, py - by, KERB_MIN_M)
+            if nn is not None and nn[0] < KERB_MIN_M - 0.05:
+                continue
+        return d_, i, px, py, grp
+    return None
+
+
+def _plan(stack, signs, dist):
+    """The plate keys of a stack top to bottom (v2): the main plates by rank (then id), each followed directly by the
+    8xx plates that belong to it (the nearest main of the stack), JUDU under P 528 in its zone. Returns units
+    [[main, sub, ...]]."""
+    mains = sorted([p for p in stack if _order(p["k"], signs) < 9], key=lambda p: (_order(p["k"], signs), p["id"]))
+    subs = [p for p in stack if _order(p["k"], signs) >= 9]
+    units = [[m["k"]] for m in mains]
+    for sp in sorted(subs, key=lambda p: p["id"]):
+        if not mains:
+            break
+        j = min(range(len(mains)), key=lambda i: math.hypot(mains[i]["x"] - sp["x"], mains[i]["y"] - sp["y"]))
+        if sp["k"] not in units[j]:
+            units[j].append(sp["k"])
+    for u in units:
+        if u[0] == "k528" and dist in JUDU and JUDU[dist] not in u:
+            u.insert(1, JUDU[dist])
+    return units
+
+
+def _fit(units, limit, st=None):
+    """The first units whose plates add up to at most limit (whole units only), and the rest."""
+    out, n = [], 0
+    for i, u in enumerate(units):
+        if n + len(u) > limit:
+            return out, units[i:]
+        out.append(u)
+        n += len(u)
+    return out, []
+
+
+def _floor(grp):
+    """The lowest plate's bottom edge on a mount of group grp (a live signal mast: above its head)."""
+    return TL_SIGN_FLOOR_Z if str(grp) == TL_POLE else MIN_CLEAR_M
+
+
+def _stack_h(plates, signs, heights):
+    """Plates' height top edge to bottom edge, gaps included."""
+    hs = [_plate_h(k, signs, heights) for k in plates]
+    return sum(hs) + sum((GAP_SUB_M if signs.get(k, {}).get("role") in ("sub", "judu") else GAP_M) for k in plates[1:])
+
+
+def _layout(plates, signs, heights, top, floor=MIN_CLEAR_M):
+    """Centre heights of plates hung top to bottom: the top plate at top, or higher so the lowest plate's bottom stays at
+    floor (MIN_CLEAR_M; a signal mast's TL_SIGN_FLOOR_Z). Returns (zs, top edge, bottom edge)."""
+    hs = [_plate_h(k, signs, heights) for k in plates]
+    span = hs[0] / 2.0
+    for k, h in zip(plates[1:], hs[1:]):
+        span += (GAP_SUB_M if signs.get(k, {}).get("role") in ("sub", "judu") else GAP_M) + h
+    z = max(top, floor + span)
+    zs, prev = [], None
+    for k, h in zip(plates, hs):
+        if prev is not None:
+            z = prev - (GAP_SUB_M if signs.get(k, {}).get("role") in ("sub", "judu") else GAP_M) - h / 2.0
+        zs.append(z)
+        prev = z - h / 2.0
+    return zs, zs[0] + hs[0] / 2.0, prev
+
+
 def _mount(stack, poles, used_poles, district_of, signs, heights, st, roads=None):
     a = stack[0]
     x, y, fac = a["x"], a["y"], a["f"]
@@ -706,97 +866,142 @@ def _mount(stack, poles, used_poles, district_of, signs, heights, st, roads=None
     if a["kerb"] is not None and arterial and a["half"] >= OVERHEAD_HALF_M \
             and (a["k"] in OVERHEAD_KEYS or a["k"] == "k533a"):
         return _overhead(stack, a, signs, heights, st)
-    stack = sorted(stack, key=lambda p: _order(p["k"], signs))
-    plates = [p["k"] for p in stack]
-    if "k528" in plates and dist in JUDU and JUDU[dist] not in plates:
-        plates.insert(plates.index("k528") + 1, JUDU[dist])
-    if len(plates) > MAX_STACK:
-        st.bump("dropped_stack_overflow", len(plates) - MAX_STACK)
-        plates = plates[:MAX_STACK]
-    # ---- pole strap
-    # nearest surviving pole within STRAP_M whose strap spot stays off the carriageway; a pole already carrying a stack
-    # facing the same way takes this one's plates under those (one stack per pole and facing)
-    pole = None
-    near_p = sorted((math.hypot(px - x, py - y), i, px, py, grp) for i, (px, py, grp) in enumerate(poles)
-                    if math.hypot(px - x, py - y) <= STRAP_M)
-    for d_, i, px, py, grp in near_p:
-        clamp = "clamp" if str(grp).startswith(STRAP_BIG) else "clamp_s"
-        bx, by = _rot(yaw, 0.0, CLAMP[clamp])
-        if roads is not None:
-            nn = roads.nearest(px - bx, py - by, KERB_MIN_M)
-            if nn is not None and nn[0] < KERB_MIN_M - 0.05:
+    units = _plan(stack, signs, dist)
+    units, rest = _fit(units, MAX_STACK)
+    if rest:
+        st.bump("dropped_stack_overflow", sum(len(u) for u in rest))
+    if not units:
+        return []
+    plates = [k for u in units for k in u]
+    # ---- pole strap: the nearest usable pole within STRAP_M; one that already carries a stack facing this way takes
+    # these plates under it only while it stays within MAX_STACK and MIN_CLEAR_M (else the next pole)
+    pole, entry, tried = None, None, set()
+    while True:
+        cand = _pick_pole(a, poles, roads, tried)
+        if cand is None:
+            break
+        tried.add(cand[1])
+        floor = _floor(cand[4])
+        ent = next((e for e in used_poles.get(cand[1], ()) if _adiff(e[0], yaw) <= FACING_DEG), None)
+        if ent is not None:
+            prev = ent[1]
+            for k in plates:
+                prev -= (GAP_SUB_M if signs.get(k, {}).get("role") in ("sub", "judu") else GAP_M) + _plate_h(k, signs, heights)
+            if ent[2] + len(plates) > MAX_STACK or prev < floor - 1e-6:
                 continue
-        pole = (d_, i, px, py, grp)
+        elif str(cand[4]) == TL_POLE and floor + _stack_h(plates, signs, heights) > TL_SIGN_CEIL_Z + 1e-6:
+            st.bump("tl_pole_too_tall", len(plates))       # (above the head the stack would overtop the 5.2 m mast)
+            continue
+        pole, entry = cand, ent
         break
-    if pole is None and any(d_ <= POST_POLE_M for d_, _, _, _, _ in near_p):
-        st.bump("dropped_pole_blocked", len(stack))      # a pole within 3 m whose strap spot is in the street: no post beside it
+    near_any = any(math.hypot(px - x, py - y) <= POST_POLE_M for px, py, _ in poles)
+    if pole is None and near_any:
+        st.bump("dropped_pole_blocked", len(plates))      # a pole within 3 m whose strap spot is in the street / full
         return []
     rows = []
     top = TOP_Z_TALL if arterial else TOP_Z
     if pole is not None:
         _, i, px, py, grp = pole
         clamp = "clamp" if str(grp).startswith(STRAP_BIG) else "clamp_s"
+        if entry is not None:
+            yaw = entry[0]
         bx, by = _rot(yaw, 0.0, CLAMP[clamp])          # the pole axis is CLAMP m behind the plate (local +y)
         x, y = px - bx, py - by
-    else:
-        tall = arterial
-        jit = 0.0
-        if dist == "soviet":
-            jit = (1.0 + 2.0 * _h01(a["id"], "jit")) * (1 if _h01(a["id"], "sgn") < 0.5 else -1)
-        post = ("post_tall_" if tall else "post_") + ("black" if dist in ("heritage", "central") else "galv")
-        yaw += jit
-        rows.append(_row(post, x, y, 0.0, yaw, heights))
-    z = top
-    prev = None
-    entry = None
-    if pole is not None:                # a stack of this facing already on the pole: these plates go under it
-        for ent in used_poles.setdefault(pole[1], []):
-            if _adiff(ent[0], yaw) <= FACING_DEG:
-                entry = ent
-                break
-        if entry is not None:
-            prev, yaw = entry[1], entry[0]
-            bx, by = _rot(yaw, 0.0, CLAMP[clamp])
-            x, y = pole[2] - bx, pole[3] - by
-    for k in plates:
-        hm = _plate_h(k, signs, heights)
-        if prev is not None:
-            sub = signs.get(k, {}).get("role") in ("sub", "judu")
-            z = prev - (GAP_SUB_M if sub else GAP_M) - hm / 2.0
-        if z - hm / 2.0 < MIN_BOTTOM_M:
-            st.bump("dropped_too_low")
-            break
-        if pole is not None:
-            rows.append(_row(clamp, x, y, z, yaw, heights))
-        rows.append(_row(k, x, y, z, yaw, heights))
-        if k == "k533a":                               # its twin for the other direction, back to back
-            bx, by = _rot(yaw, 0.0, BACK_TO_BACK_Y if pole is None else 2 * CLAMP[clamp])
-            rows.append(_row("k534a", x + bx, y + by, z, yaw + 180.0, heights))
-        prev = z - hm / 2.0
-    if pole is not None:
         if entry is None:
-            used_poles[pole[1]].append([yaw, prev])
+            zs, _, bottom = _layout(plates, signs, heights, top, _floor(grp))
+        else:                                          # under the stack already there, the usual gaps
+            zs, prev = [], entry[1]
+            for k in plates:
+                hm = _plate_h(k, signs, heights)
+                zs.append(prev - (GAP_SUB_M if signs.get(k, {}).get("role") in ("sub", "judu") else GAP_M) - hm / 2.0)
+                prev = zs[-1] - hm / 2.0
+            bottom = prev
+        for k, z in zip(plates, zs):
+            rows.append(_row(clamp, x, y, z, yaw, heights))
+            rows.append(_row(k, x, y, z, yaw, heights))
+            if k == "k533a":                               # its twin for the other direction, back to back
+                tx_, ty_ = _rot(yaw, 0.0, 2 * CLAMP[clamp])
+                rows.append(_row("k534a", x + tx_, y + ty_, z, yaw + 180.0, heights))
+        if entry is None:
+            used_poles.setdefault(i, []).append([yaw, bottom, len(plates)])
         else:
-            entry[1] = prev
-    elif a.get("back"):                                  # the opposite-facing stack on the back of the same post
-        bplates = [p["k"] for p in sorted(a["back"], key=lambda p: _order(p["k"], signs))]
-        if "k528" in bplates and dist in JUDU and JUDU[dist] not in bplates:
-            bplates.insert(bplates.index("k528") + 1, JUDU[dist])
-        if len(bplates) > MAX_STACK:
-            st.bump("dropped_stack_overflow", len(bplates) - MAX_STACK)
-            bplates = bplates[:MAX_STACK]
-        bx, by = _rot(yaw, 0.0, BACK_TO_BACK_Y)
-        zb, pv = top, None
-        for k in bplates:
-            hm = _plate_h(k, signs, heights)
-            if pv is not None:
-                sub = signs.get(k, {}).get("role") in ("sub", "judu")
-                zb = pv - (GAP_SUB_M if sub else GAP_M) - hm / 2.0
-            if zb - hm / 2.0 < MIN_BOTTOM_M:
-                st.bump("dropped_too_low")
-                break
-            rows.append(_row(k, x + bx, y + by, zb, yaw + 180.0, heights))
-            pv = zb - hm / 2.0
+            entry[1], entry[2] = bottom, entry[2] + len(plates)
+        if str(grp) == TL_POLE:
+            st.bump("tl_pole_plates", len(plates))
+        return rows
+    # ---- standalone post(s): black in the heritage / central districts, galvanised elsewhere; tall where needed
+    jit = 0.0
+    if dist == "soviet":
+        jit = (1.0 + 2.0 * _h01(a["id"], "jit")) * (1 if _h01(a["id"], "sgn") < 0.5 else -1)
+    finish = "black" if dist in ("heritage", "central") else "galv"
+    yaw += jit
+    sides = [(units, yaw, 0.0)]
+    if a.get("back"):                                  # the opposite-facing stack on the back of the same post
+        bunits, brest = _fit(_plan(a["back"], signs, dist), MAX_STACK)
+        if brest:
+            st.bump("dropped_stack_overflow", sum(len(u) for u in brest))
+        front = {k for u in units for k in u}
+        back = {k for u in bunits for k in u}
+        if "k533a" in front and not back & {"k533a", "k534a"} and sum(len(u) for u in bunits) < MAX_STACK:
+            bunits.append(["k534a"])                   # the crossing's twin joins the back face (one 534a, not two)
+        if bunits:
+            sides.append((bunits, yaw + 180.0, BACK_TO_BACK_Y))
+    h_reg = float(heights.get("post_" + finish, 3.04))
+    h_tall = float(heights.get("post_tall_" + finish, 4.445))
+    h_max = float(heights.get("post_xtall_" + finish, h_tall))      # (5.2 m posts carry 4 plates above 2.0 m)
+    posts = []                                         # [(x, y, [(plates, yaw, back offset)])]
+    queue = [(x, y, sides)]
+    n_split = 0
+    while queue:
+        px_, py_, sd = queue.pop(0)
+        keep_sd, more = [], []
+        for us, yw, off in sd:
+            fit, over = list(us), []
+            while fit:
+                pl = [k for u in fit for k in u]
+                _, top_edge, _ = _layout(pl, signs, heights, top)
+                if top_edge <= h_max - POST_CAP_M:
+                    break
+                over.insert(0, fit.pop())              # the lowest-ranked unit goes to the next post
+            if fit:
+                keep_sd.append((fit, yw, off))
+            if over and off == 0.0:
+                more.extend(over)
+            elif over:                                 # the back side's overflow: not worth a post of its own
+                st.bump("dropped_stack_overflow", sum(len(u) for u in over))
+        if keep_sd:
+            posts.append((px_, py_, keep_sd))
+        if more:
+            if n_split >= 2:
+                st.bump("dropped_stack_overflow", sum(len(u) for u in more))
+            else:
+                n_split += 1
+                st.bump("split_second_post")
+                sx, sy = math.cos(math.radians(fac)), math.sin(math.radians(fac))
+                queue.append((px_ - sx * SPLIT_M, py_ - sy * SPLIT_M, [(more, yaw, 0.0)]))
+    for px_, py_, sd in posts:
+        top_edges, laid = [], []
+        common = max(_layout([k for u in us for k in u], signs, heights, top)[0][0] for us, _, _ in sd)
+        for us, yw, off in sd:                         # back-to-back faces start at one height
+            pl = [k for u in us for k in u]
+            zs, te, _ = _layout(pl, signs, heights, common)
+            top_edges.append(te)
+            laid.append((pl, zs, yw, off))
+        need = max(top_edges)
+        if need > h_tall - POST_CAP_M:
+            post = "post_xtall_" + finish
+        elif arterial or need > h_reg - POST_CAP_M:
+            post = "post_tall_" + finish
+        else:
+            post = "post_" + finish
+        rows.append(_row(post, px_, py_, 0.0, yaw, heights))
+        for pl, zs, yw, off in laid:
+            bx, by = _rot(yaw, 0.0, off)
+            for k, z in zip(pl, zs):
+                rows.append(_row(k, px_ + bx, py_ + by, z, yw, heights))
+                if k == "k533a" and off == 0.0 and len(laid) == 1:     # a back face takes the twin itself (above)
+                    tx_, ty_ = _rot(yaw, 0.0, BACK_TO_BACK_Y)
+                    rows.append(_row("k534a", px_ + tx_, py_ + ty_, z, yw + 180.0, heights))
     return rows
 
 
@@ -897,6 +1102,59 @@ def _overhead(stack, a, signs, heights, st):
     return rows
 
 
+def bump_cands(bumps, cands, roads, box, sid0=2_000_000_000):
+    """The v2 bump-sign fallback: KET 151 BUMP_AHEAD_M before each mapped bump / hump / table / cushion, on the right
+    kerb of each direction (right-hand traffic), facing the traffic that meets it, where no 151 (Mapillary) stands within
+    BUMP_NEAR_M of the bump. bumps: [(x, y, node id)] in the tile frame (and its ghost margin); cands: the tile's
+    Mapillary candidates; box: the tile's (x0, y0, x1, y1). Returns more candidates (x, y, key, facing, id, own):
+    own when the bump is inside the tile, so each sign is made by exactly one tile."""
+    seen = [(c[0], c[1]) for c in cands if c[2] == BUMP_KEY]
+    out = []
+    for bx, by, nid in bumps:
+        if any(math.hypot(sx - bx, sy - by) <= BUMP_NEAR_M for sx, sy in seen):
+            continue
+        n = roads.nearest(bx, by, 8.0) if roads is not None else None
+        if n is None:
+            continue
+        e, cx, cy, tx, ty, half, cls, side = n
+        own = box[0] <= bx < box[2] and box[1] <= by < box[3]
+        for d in (1.0, -1.0):                      # traffic moving along +d * tangent meets the bump
+            dx, dy = d * tx, d * ty
+            rx, ry = dy, -dx                           # its right-hand kerb
+            px = cx - dx * BUMP_AHEAD_M + rx * (half + KERB_MIN_M)
+            py = cy - dy * BUMP_AHEAD_M + ry * (half + KERB_MIN_M)
+            fac = math.degrees(math.atan2(-dy, -dx)) % 360.0
+            sid = sid0 + int(_h01(nid, d) * 1e8)
+            out.append((px, py, BUMP_KEY, fac, sid, own))
+    return out
+
+
+def bump_nodes(md, frame, box, margin=GHOST_M):
+    """[(x, y, node id)] of the mapped traffic calming nodes with a height (BUMP_KINDS) round the tile box (frame
+    metres), from the drive shards (BNE_CALMING); [] when calming is off or the shards are not there."""
+    try:
+        import drivefeat
+        if not drivefeat.CALMING:
+            return []
+        import drivetags
+        t = drivetags.of(md)
+        if t is None:
+            return []
+        la, lo, _ = frame.enu_to_geodetic(np.array([box[0] - margin, box[2] + margin], np.float64),
+                                          np.array([box[1] - margin, box[3] + margin], np.float64), np.zeros(2))
+        got = t.nodes(float(np.min(la)), float(np.min(lo)), float(np.max(la)), float(np.max(lo))) or []
+    except Exception as ex:
+        log.warning("vilnius signs: no calming nodes (%s: %s)", type(ex).__name__, ex)
+        return []
+    pts = [(g[0], g[1], g[2]) for g in got
+           if str((g[3] or {}).get("traffic_calming") or "").split(";")[0].strip().lower() in BUMP_KINDS]
+    if not pts:
+        return []
+    e, n, _ = frame.geodetic_to_enu(np.array([p[2] for p in pts], np.float64), np.array([p[1] for p in pts], np.float64),
+                                    np.zeros(len(pts)))
+    return [(float(x), float(y), str(p[0])) for x, y, p in zip(np.atleast_1d(e), np.atleast_1d(n), pts)]
+
+
 # ---------------------------------------------------------------- the tile glue
 _TOTALS = Stats()
 
@@ -916,8 +1174,18 @@ def replaces(frame, tx, ty, country):
         return False
 
 
-def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
-    """Append the tile's KET sign rows to props (after thin_poles). Returns how many rows."""
+def sign_mask(near_roads):
+    """The signs' CarriagewayMask of a tile's near_roads: MASK_MARGIN_M, the narrow dividers between carriageways closed
+    (MEDIAN_CLOSE_M) and the arterials' half-widths floored (floored_half_width): no post on a median sliver or in an
+    outer lane the road's width left out."""
+    import carriagewaymask
+    return carriagewaymask.CarriagewayMask.from_roads(near_roads or (), margin_m=MASK_MARGIN_M,
+                                                      close_gaps_m=carriagewaymask.MEDIAN_CLOSE_M, floor_halves=True)
+
+
+def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None, bumps=None, extra_poles=None):
+    """Append the tile's KET sign rows to props (after thin_poles). extra_poles: [(x, y, group)] of masts without a row
+    of their own (the live traffic-light heads': vilniustrafficlights.tile). Returns how many rows."""
     if country != "LT" or not _on():
         return 0
     import roads as roadsmod
@@ -928,20 +1196,27 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
     if np.max(la_c) < LT_BOX[0] or np.min(la_c) > LT_BOX[2] or np.max(lo_c) < LT_BOX[1] or np.min(lo_c) > LT_BOX[3]:
         return 0
     data = load()
-    if not len(data["lat"]):
+    if not len(data["lat"]) and not bumps:
         return 0
     mla, mlo = GHOST_M / 110574.0, GHOST_M / (111320.0 * math.cos(math.radians(54.69)))
-    idx = near(data, float(np.min(la_c)) - mla, float(np.min(lo_c)) - mlo, float(np.max(la_c)) + mla, float(np.max(lo_c)) + mlo)
-    if not len(idx):
-        return 0
-    e, n, _ = frame.geodetic_to_enu(data["lat"][idx], data["lon"][idx], np.zeros(len(idx)))
-    e, n = np.asarray(e, np.float64), np.asarray(n, np.float64)
-    inside = (e >= box[0]) & (e < box[2]) & (n >= box[1]) & (n < box[3])      # each sign in exactly one tile
-    cands = [(float(x), float(y), str(data["key"][i]), float(data["facing"][i]), int(i), bool(ok))
-             for x, y, i, ok in zip(e, n, idx, inside)]
+    idx = near(data, float(np.min(la_c)) - mla, float(np.min(lo_c)) - mlo, float(np.max(la_c)) + mla, float(np.max(lo_c)) + mlo) \
+        if len(data["lat"]) else np.zeros(0, int)
+    cands = []
+    if len(idx):
+        e, n, _ = frame.geodetic_to_enu(data["lat"][idx], data["lon"][idx], np.zeros(len(idx)))
+        e, n = np.atleast_1d(np.asarray(e, np.float64)), np.atleast_1d(np.asarray(n, np.float64))
+        inside = (e >= box[0]) & (e < box[2]) & (n >= box[1]) & (n < box[3])      # each sign in exactly one tile
+        cands = [(float(x), float(y), str(data["key"][i]), float(data["facing"][i]), int(i), bool(ok))
+                 for x, y, i, ok in zip(e, n, idx, inside)]
+    if bumps and BUMP_KEY in data["signs"]:
+        more = bump_cands(bumps, cands, vilniusprops.Roads(near_roads or ()), box)
+        cands += more
+        if more:
+            _TOTALS.bump("bump_sign_candidates", sum(1 for c in more if c[5]))
     if not cands:
         return 0
     poles = [(float(r[1]), float(r[2]), r[0]) for r in props if is_strap_pole(r[0])]
+    poles += [(float(x), float(y), str(g)) for x, y, g in (extra_poles or ())]
 
     def dist_of(x, y):
         la, lo, _ = frame.enu_to_geodetic(np.array([x]), np.array([y]), np.zeros(1))
@@ -963,8 +1238,7 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
     except Exception as ex:
         log.warning("vilnius signs: tile %s_%s: no building footprints (%s: %s)", tx, ty, type(ex).__name__, ex)
         rings = []
-    import carriagewaymask
-    mask = carriagewaymask.CarriagewayMask.from_roads(near_roads or (), margin_m=0.40)
+    mask = sign_mask(near_roads)
     rows = place(cands, vilniusprops.Roads(near_roads or ()), poles, dist_of, signs, heights, st, rings=rings, mask=mask)
     if not rows:
         return 0
@@ -992,20 +1266,20 @@ def streetscape(frame, tx, ty, md, elev, props, wires, near_roads, country):
             vilniustrolley.thin_poles(props, wires)
     except Exception as ex:
         log.warning("vilnius trolley: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
-    try:                # (P1-B2: Vilnius modular traffic lights before KET signs so signs can strap onto them)
+    tl_poles = []
+    try:                # (the live signal heads' masts, before the KET signs so signs strap onto them above the head)
         import vilniustrafficlights
-        vilniustrafficlights.tile(frame, tx, ty, props, elev, near_roads, country)
+        tl_poles = vilniustrafficlights.tile(frame, tx, ty, props, elev, near_roads, country)
     except Exception as ex:
         log.warning("vilnius traffic lights: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
     try:
         def rings_fn():             # the buildings' outer rings near the tile (and its ghost margin): no sign inside a house
             import buildings
             return buildings.near_rings(frame, tx, ty, md, margin=GHOST_M + 2.0)
-        tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=rings_fn)
+        bumps = []
+        if country == "LT" and _on():
+            import roads as roadsmod
+            bumps = bump_nodes(md, frame, roadsmod.tile_bbox(tx, ty))
+        tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=rings_fn, bumps=bumps, extra_poles=tl_poles)
     except Exception as ex:
         log.warning("vilnius signs: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
-    try:
-        import vilniustrafficlights
-        vilniustrafficlights.merge_sign_poles(props)
-    except Exception as ex:
-        log.warning("vilnius traffic light sign merge: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)

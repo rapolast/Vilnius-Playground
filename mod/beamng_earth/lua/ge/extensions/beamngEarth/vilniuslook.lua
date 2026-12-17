@@ -17,6 +17,8 @@ local M = {}
 M.ENABLED = true
 M.CHECK_S = 2
 M.LEVEL_ID = 'beamng_earth'
+M.PERSIST_ENV = true
+M.ENV_STATE_FILE = '/settings/vilnius_env_state.json'
 M.BOX = { 53.85, 20.90, 56.45, 26.85 }   -- lat0, lon0, lat1, lon1: Lithuania
 M.SKY = {
   sunScale = '1.000 0.955 0.905 1',
@@ -40,6 +42,8 @@ local timer = M.CHECK_S
 local active = false
 local saved = {}          -- key -> { obj id, field, original, written }
 local fogDepthOrig = nil
+local envRestored = false
+local lastEnvSig = nil
 
 local function findOne(cls)
   local names = scenetree.findClassObjects and scenetree.findClassObjects(cls)
@@ -141,9 +145,120 @@ function M.restore()
   active = false
 end
 
+local function isManualWeather()
+  local w = rawget(_G, 'beamngEarth_weather')
+  if w and w.getMode then
+    local ok, m = pcall(w.getMode)
+    if ok and m ~= nil then return m == 'manual' end
+  end
+  local st = rawget(_G, 'beamngEarth_settings')
+  if st and st.get then
+    local ok, m = pcall(st.get, 'weatherMode')
+    if ok and m ~= nil then return m == 'manual' end
+  end
+  return false
+end
+
+local function captureEnvState()
+  local env = rawget(_G, 'core_environment')
+  if not env then return nil end
+  local st = {}
+  if env.getTimeOfDay then
+    local ok, t = pcall(env.getTimeOfDay)
+    if ok and type(t) == 'table' then
+      st.tod = {
+        time = t.time, play = t.play, dayScale = t.dayScale,
+        nightScale = t.nightScale, dayLength = t.dayLength,
+        azimuthOverride = t.azimuthOverride,
+      }
+    end
+  end
+  if env.getCloudCover then
+    local ok, v = pcall(env.getCloudCover)
+    if ok and tonumber(v) then st.cloudCover = tonumber(v) end
+  end
+  if env.getFogDensity then
+    local ok, v = pcall(env.getFogDensity)
+    if ok and tonumber(v) then st.fogDensity = tonumber(v) end
+  end
+  if env.getWindSpeed then
+    local ok, v = pcall(env.getWindSpeed)
+    if ok and tonumber(v) then st.windSpeed = tonumber(v) end
+  end
+  if env.getWindDirection then
+    local ok, v = pcall(env.getWindDirection)
+    if ok and tonumber(v) then st.windDirection = tonumber(v) end
+  end
+  local precip = findOne('Precipitation')
+  if precip then
+    local ok, v = pcall(function() return tonumber(precip:getField('numDrops', 0)) end)
+    if ok and v ~= nil then st.rainDrops = v end
+  end
+  return st
+end
+
+local function envSig(st)
+  if type(st) ~= 'table' then return nil end
+  local t = st.tod or {}
+  local tStr = t.play and 'play' or string.format('%.4f', tonumber(t.time) or 0)
+  return string.format('%s|%s|%.3f|%.3f|%.1f|%.4f|%.4f|%.6f|%.3f|%.3f|%d',
+    tStr, tostring(t.play and true or false),
+    tonumber(t.dayScale) or 0, tonumber(t.nightScale) or 0,
+    tonumber(t.dayLength) or 0, tonumber(t.azimuthOverride) or 0,
+    tonumber(st.cloudCover) or -1, tonumber(st.fogDensity) or -1,
+    tonumber(st.windSpeed) or -1, tonumber(st.windDirection) or -1,
+    math.floor((tonumber(st.rainDrops) or -1) + 0.5))
+end
+
+local function saveEnvState(force)
+  if not M.PERSIST_ENV or not envRestored or not isManualWeather() then return end
+  local st = captureEnvState()
+  if not st then return end
+  local sig = envSig(st)
+  if not force and sig == lastEnvSig then return end
+  local ok, encoded = pcall(jsonEncode, st)
+  if ok and type(encoded) == 'string' and writeFile then
+    if writeFile(M.ENV_STATE_FILE, encoded) then
+      lastEnvSig = sig
+    end
+  end
+end
+
+local function restoreEnvState()
+  if not M.PERSIST_ENV or envRestored or not isManualWeather() then return end
+  local env = rawget(_G, 'core_environment')
+  if not env then return end
+  envRestored = true
+  if FS and FS.fileExists and FS:fileExists(M.ENV_STATE_FILE) and readFile then
+    local ok, st = pcall(jsonDecode, readFile(M.ENV_STATE_FILE) or '')
+    if ok and type(st) == 'table' then
+      if type(st.tod) == 'table' and env.getTimeOfDay and env.setTimeOfDay then
+        local okT, cur = pcall(env.getTimeOfDay)
+        if okT and type(cur) == 'table' then
+          for k, v in pairs(st.tod) do cur[k] = v end
+          pcall(env.setTimeOfDay, cur)
+        end
+      end
+      if st.cloudCover ~= nil and env.setCloudCover then pcall(env.setCloudCover, tonumber(st.cloudCover)) end
+      if st.fogDensity ~= nil and env.setFogDensity then pcall(env.setFogDensity, tonumber(st.fogDensity)) end
+      if st.windSpeed ~= nil and env.setWindSpeed then pcall(env.setWindSpeed, tonumber(st.windSpeed)) end
+      if st.windDirection ~= nil and env.setWindDirection then pcall(env.setWindDirection, tonumber(st.windDirection)) end
+      if st.rainDrops ~= nil then
+        local precip = findOne('Precipitation')
+        if precip then pcall(function() precip:setField('numDrops', 0, tostring(math.floor(tonumber(st.rainDrops) or 0))) end) end
+      end
+      log('I', 'vilniuslook', 'Restored saved time & weather from ' .. M.ENV_STATE_FILE)
+    end
+  end
+  lastEnvSig = envSig(captureEnvState())
+end
+
 function M.check()
   local inLevel = getCurrentLevelIdentifier and getCurrentLevelIdentifier() == M.LEVEL_ID
   local tod = (inLevel and findOne('TimeOfDay')) or nil
+  if inLevel and tod ~= nil then
+    if not envRestored then restoreEnvState() else saveEnvState(false) end
+  end
   local want = M.ENABLED and tod ~= nil and M.inBox(tod.latitude, tod.longitude)
   if want then
     apply()
@@ -163,8 +278,16 @@ function M.onUpdate(dtReal)
   if not ok then log('W', 'vilniuslook', tostring(err)) end
 end
 
-function M.onClientEndMission() pcall(M.restore) end
-function M.onExtensionUnloaded() pcall(M.restore) end
+function M.onClientEndMission()
+  pcall(saveEnvState, true)
+  envRestored, lastEnvSig = false, nil
+  pcall(M.restore)
+end
+function M.onExtensionUnloaded()
+  pcall(saveEnvState, true)
+  envRestored, lastEnvSig = false, nil
+  pcall(M.restore)
+end
 function M.status() return { active = active, saved = saved, fogDepthOrig = fogDepthOrig } end
 
 return M

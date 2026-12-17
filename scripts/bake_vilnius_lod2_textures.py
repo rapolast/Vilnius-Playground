@@ -58,6 +58,14 @@ GEN_RECORDS = []
 # full photo chunk (generator buildings still in) is kept as photo_full/<chunk>.dae before they are cut out.
 BAKE_STATS = []
 GEN_BLDS = set()
+# 2026-12-16: night windows. Each baked chunk also gets <mat>_e.dds, an emissive map of lit windows in the atlas's own
+# UV layout (scripts/vilnius_night_mask.py: office strips, flats and stairwells, shopfronts by building class), wired
+# into its material dark by day (emissiveFactor 0); the game's vilniuslod2.lua ramps it up from dusk to dawn.
+# BNE_VILNIUS_NIGHT=0: no map. BNE_VILNIUS_NIGHT_DIV: the map's size is the atlas's divided by this (2: a quarter of
+# the texels; window light needs no photo detail, and BC1 at 1024 px is ~0.7 MB a chunk).
+NIGHT_MAPS = os.environ.get("BNE_VILNIUS_NIGHT", "1").strip() != "0"
+NIGHT_DIV = max(1, int(os.environ.get("BNE_VILNIUS_NIGHT_DIV", "2") or 2))
+NIGHT_CLASS = {"business_curtain": 0}          # (vilnius_night_mask: 0 office, 1 residential, 2 low-rise, 3 mixed)
 
 
 def epsg3857_to_latlon(mx, my):
@@ -223,6 +231,8 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
                 "height_m": height_m,
                 "year": info.get("statybos_metai", info.get("year")),
                 "btype": info.get("building_type", info.get("paskirtis", "")),
+                "gz": ground_z,                 # (night windows: the facade's height above its own ground)
+                "tz": max(zs) + dz,
             }
             if LOOK_RULES:
                 try:
@@ -482,6 +492,97 @@ def apply_miss_fallback_and_collect_uv_tris(dst_obj, atlas_img, bld_meta):
     bm.free()
     dst_obj.data.update()
     return len(fallback_blds), len(bld_meta), baked_uv_tris
+
+
+def night_class(info):
+    """vilnius_night_mask class of a building: office, residential panel block, mixed city block (anything else >= 12 m
+    outside the Old Town) or low-rise / Old Town. Pastatai_3D carries no use type, so the classifier's archetype and height decide."""
+    cls = vc.classify_building(info["bid"], info["lat"], info["lon"], info["height_m"],
+                               year=info["year"], building_type=info["btype"])
+    arch = cls["archetype"]
+    if arch in NIGHT_CLASS:
+        return NIGHT_CLASS[arch]
+    bt = (info.get("btype") or "").lower()
+    if "office" in bt or "commercial" in bt:
+        return 0
+    if arch.startswith("soviet_panel"):
+        return 1
+    if arch != "oldtown_historic" and float(info["height_m"] or 0.0) >= 12.0:
+        return 3        # (city blocks, Gedimino pr.: shops on the street, flats above)
+    return 2
+
+
+def collect_night_tris(dst_obj, bld_meta):
+    """The baked wall triangles for the night mask: [bld, uv x3, (s, h) x3, facade id] and per building its class,
+    seed and height. s is metres along the wall (the face's horizontal tangent), h metres above the building's ground;
+    the facade id keeps windows of a building's different walls apart."""
+    bm = bmesh.new()
+    bm.from_mesh(dst_obj.data)
+    uv_layer = bm.loops.layers.uv.verify()
+    bld_layer = bm.faces.layers.int.get("bld_idx")
+    tris, blds = [], {}
+    if bld_layer is None:
+        bm.free()
+        return tris, blds
+    for face in bm.faces:
+        if face.material_index != 0 or abs(face.normal.z) >= 0.3 or len(face.loops) < 3:
+            continue        # (roofs, fallback buildings' faces: no windows)
+        b_idx = face[bld_layer]
+        info = bld_meta.get(b_idx)
+        if info is None:
+            continue
+        if b_idx not in blds:
+            blds[b_idx] = {"c": night_class(info), "seed": vc._hash_u32(info["bid"], "night") & 0x7FFFFFFF,
+                           "top": round(float(info.get("tz", 0.0)) - float(info.get("gz", 0.0)), 2)}
+        nx, ny = face.normal.x, face.normal.y
+        ln = math.hypot(nx, ny) or 1.0
+        nx, ny = nx / ln, ny / ln
+        tx, ty = -ny, nx
+        # facade: the wall's direction (5 deg steps) and its offset from the origin (0.5 m steps)
+        ang = int(round(math.degrees(math.atan2(ny, nx)) / 5.0)) % 72
+        off = int(round((face.verts[0].co.x * nx + face.verts[0].co.y * ny) / 0.5))
+        fac = (ang * 100003 + off) & 0x7FFFFFFF
+        gz = float(info.get("gz", 0.0))
+        loops = face.loops
+        def corner(lp):
+            co = lp.vert.co
+            uv = lp[uv_layer].uv
+            return (round(uv[0], 6), round(uv[1], 6)), (round(co.x * tx + co.y * ty, 3), round(co.z - gz, 3))
+        c0 = corner(loops[0])
+        for k in range(1, len(loops) - 1):
+            c1, c2 = corner(loops[k]), corner(loops[k + 1])
+            tris.append([b_idx, *c0[0], *c1[0], *c2[0], *c0[1], *c1[1], *c2[1], fac])
+    bm.free()
+    return tris, blds
+
+
+def write_night_map(dst_obj, bld_meta, mat_name, tex_dir, atlas_size, args):
+    """<mat>_e.dds beside the colour atlas; its VFS path, or None (no baked walls / switched off / failed)."""
+    if not NIGHT_MAPS:
+        return None
+    try:
+        tris, blds = collect_night_tris(dst_obj, bld_meta)
+        if not tris:
+            return None
+        size = max(256, atlas_size // NIGHT_DIV)
+        tri_json = os.path.join(tex_dir, f"{mat_name}_e.tris.json")
+        png = os.path.join(tex_dir, f"{mat_name}_e.png")
+        with open(tri_json, "w", encoding="utf-8") as f:
+            json.dump({"tris": tris, "blds": {str(k): v for k, v in blds.items()}}, f)
+        n_cls = collections.Counter(v["c"] for v in blds.values())
+        print(f"[bake] night windows: {len(tris)} wall tris, {n_cls.get(0, 0)} office / {n_cls.get(1, 0)} "
+              f"residential / {n_cls.get(3, 0)} mixed / {n_cls.get(2, 0)} low-rise buildings, {size} px", flush=True)
+        subprocess.run([args.venv_python, os.path.join(SCRIPT_DIR, "vilnius_night_mask.py"), tri_json, png,
+                        str(size)], check=True)
+        subprocess.run([args.texconv, "-f", "BC1_UNORM_SRGB", "-srgb", "-m", "0", "-y", "-o", tex_dir, png],
+                       check=True)
+        if os.environ.get("BNE_VILNIUS_NIGHT_KEEP", "").strip() != "1":      # (=1: keep both, to look at)
+            os.remove(tri_json)
+            os.remove(png)
+        return f"/levels/beamng_earth/art/shapes/vilnius_lod2/textures/baked/{mat_name}_e.dds"
+    except Exception as ex:  # noqa: BLE001
+        print(f"[bake] night window map not written ({ex!r}); no night lights for this chunk", flush=True)
+        return None
 
 
 def strip_gen_buildings(dst_obj):
@@ -980,6 +1081,8 @@ def main():
             except Exception as ex:  # noqa: BLE001
                 print(f"[bake] relief normal map not written ({ex!r}); colour only", flush=True)
 
+        night_vfs = write_night_map(dst_obj, bld_meta, mat_name, tex_dir, args.atlas_size, args)
+
         mat_json_path = os.path.join(args.output_dir, "main.materials.json")
         lock = _lock_file(mat_json_path + ".lock")   # two Blenders side by side: no lost entries
         mats_json = {}
@@ -1010,6 +1113,12 @@ def main():
             st0["normalMap"] = normal_vfs
             st0["normalMapStrength"] = 1.0
             st0["detailNormalMapStrength"] = 0.25    # the real relief carries the wall now; plaster grain stays faint
+        if night_vfs:
+            # (dark by day: vilniuslod2.lua sets emissiveFactor / emissiveIntensityNits from dusk to dawn. No legacy
+            # "emissive": true, which draws the whole material unlit.)
+            st0 = mats_json[mat_name]["Stages"][0]
+            st0["emissiveMap"] = night_vfs
+            st0["emissiveFactor"] = [0, 0, 0]
         tmp = f"{mat_json_path}.tmp.{os.getpid()}"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(mats_json, f, indent=2)

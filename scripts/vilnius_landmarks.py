@@ -15,8 +15,8 @@ vilnius_batch_pipeline.py runs it after each finished chunk and vilnius_skyline.
 re-bakes keep the look; run it by hand once for shapes made before this script existed.
 
 PLAIN_LOOKS (further down) are buildings the photomesh shows wrongly, e.g. Arterija (bld_324606, glass, newer than the
-flight): their triangles in the 500 m chunk move from the baked photo atlas to the plain classifier materials
-(vilnius_wall_glass_curtain + vilnius_roof_flat_dark), as the skyline shape already has them.
+flight): their triangles in the 500 m chunk move from the baked photo atlas to their own painted materials
+(Arterija: vilnius_arterija_glass PBR glass + vilnius_roof_flat_dark; 2026-12-16, was the generic glass curtain).
 
     python scripts\\vilnius_landmarks.py            (textures + patch)
     python scripts\\vilnius_landmarks.py --id arterija   (one landmark only)
@@ -297,6 +297,27 @@ def europa_crown_texture(seed=13):
     return np.clip(img, 0, 255).astype(np.uint8)
 
 
+# ---------------------------------------------------------------- Arterija facade
+# Arterija / Artery (Konstitucijos pr. 18B, Studio Libeskind, 2022): an all-glass tower, 84 m in Pastatai_3D. 2026-12-16:
+# its own reflective architectural glass instead of the generic vilnius_wall_glass_curtain trim (or the photo atlas a
+# re-bake puts back): dark blue-green tinted panes, thin dark mullions and floor transoms, a storefront base, glossy
+# (roughness 0.05) and part metallic so the level's global sky cubemap reads as reflections. No photo pixels.
+ART_TOTAL_H = 84.0     # ground to the main roof (Pastatai_3D z range of bld_324606)
+ART_FLOOR_M = 3.6
+ART_U_M = 12.0         # eight 1.5 m modules per texture width
+ART_GLASS = "#22333b"
+ART_BANDS = [
+    (0.0, 0.5, "stone", "#5d6063"),
+    (0.5, 5.2, "shop", "#3d4e58"),
+    (5.2, ART_TOTAL_H - 0.6, "flush", ART_GLASS),
+    (ART_TOTAL_H - 0.6, ART_TOTAL_H, "railing", ART_GLASS),
+]
+
+
+def arterija_texture(seed=21):
+    return _paint(ART_BANDS, ART_TOTAL_H, ART_FLOOR_M, seed, W=512, H=2048, u_m=ART_U_M)
+
+
 def _lin_lum(rgb):
     c = np.asarray(rgb, np.float64) / 255.0
     c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
@@ -567,6 +588,13 @@ def write_materials(lod2_dir):
                 e = material_entry({"material": mat, "texture": d["texture"]})
                 e["Stages"][0].update(roughnessFactor=d.get("rough", 0.45), metallicFactor=d.get("metal", 0.15))
                 data[mat] = e
+    for e in data.values():   # textures converted to .dds (the .cdae compile refuses .png albedo): point at those
+        st0 = (e.get("Stages") or [{}])[0]
+        m = st0.get("baseColorMap", "")
+        if m.lower().endswith(".png"):
+            dds = os.path.join(lod2_dir, m.split("/vilnius_lod2/", 1)[-1].replace("/", os.sep))[:-4] + ".dds"
+            if os.path.isfile(dds):
+                st0["baseColorMap"] = m[:-4] + ".dds"
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
@@ -595,10 +623,13 @@ PLAIN_LOOKS = [
         "id": "arterija",
         "bld": "bld_324606",
         "min_top_m": 70.0,                         # only patch if the selection really is the tower (84 m)
-        "wall_mat": "vilnius_wall_glass_curtain",
+        # 2026-12-16: own PBR glass (arterija_texture) instead of vilnius_wall_glass_curtain
+        "wall_mat": "vilnius_arterija_glass",
         "roof_mat": "vilnius_roof_flat_dark",
-        "tint": (0.86, 0.90, 0.88),                # vilnius_classifier's business_curtain tint (the skyline's)
+        "tint": (1.0, 1.0, 1.0),
         "cells": [(-1, 1)],
+        "facade": {"texture": "textures/landmarks/arterija_glass.png", "make": arterija_texture,
+                   "total_h": ART_TOTAL_H, "u_m": ART_U_M, "rough": 0.05, "metal": 0.3},
     },
     {
         # Europa tower: own banded facade (see europa_texture) instead of the photo atlas / generic glass
@@ -741,6 +772,9 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
         _, P = _positions(mesh)
         for tri in mesh.findall(Q + "triangles"):
             if tri.get("material") in taken:
+                continue
+            pe_ = tri.find(Q + "p")
+            if pe_ is None or not (pe_.text or "").strip():      # empty block (count 0) left by an earlier patch
                 continue
             inputs = tri.findall(Q + "input")
             stride = max(int(i.get("offset", "0")) for i in inputs) + 1
@@ -907,11 +941,64 @@ def patch_plain(path, pl, bmesh_, backup_dir=None, check=False):
     return "patched", n_total
 
 
+def patch_compiled(dae_path, pl, backup_dir=None, check=False, log=print):
+    """The chunk was compiled to .cdae and its .dae moved to _archive_vilnius_lod2_dae: patch the archived .dae in a
+    scratch folder, re-compile it with compile_vilnius_lod2_cdae and put the .cdae back (old one backed up). The
+    patched .dae replaces the archived one so later compiles keep the look."""
+    import tempfile
+    import compile_vilnius_lod2_cdae as cc
+    name = os.path.basename(dae_path)
+    lod2_dir = os.path.dirname(dae_path)
+    arch = os.path.join(cc.ARCHIVE_DIR, name)
+    if not os.path.isfile(arch):
+        log(f"[landmarks] {pl['id']}: {name[:-4]}.cdae has no archived .dae ({arch}); cannot patch, skipped")
+        return "no-source", 0
+    bm = building_mesh(pl["bld"])
+    if bm is None:
+        return "no-building", 0
+    with tempfile.TemporaryDirectory() as tmp:
+        work = os.path.join(tmp, name)
+        shutil.copy2(arch, work)
+        st, n = patch_plain(work, pl, bm, check=check)
+        if st != "patched":
+            return st, n
+        for fn in os.listdir(lod2_dir):
+            if fn.lower().endswith(".materials.json"):
+                shutil.copy2(os.path.join(lod2_dir, fn), tmp)
+        old = (cc.LOD2_DIR, cc.BNG_TEMP, cc.ARCHIVE_DIR)
+        cc.LOD2_DIR, cc.BNG_TEMP, cc.ARCHIVE_DIR = tmp, os.path.join(tmp, "-"), os.path.join(tmp, "-")
+        try:
+            rel, stats = cc.compile_one(name, cc.load_materials_map(), archive_dae=False, clear_temp=False)
+        finally:
+            cc.LOD2_DIR, cc.BNG_TEMP, cc.ARCHIVE_DIR = old
+        dst = dae_path[:-4] + ".cdae"
+        if backup_dir:
+            os.makedirs(backup_dir, exist_ok=True)
+            for src_ in (dst, arch):
+                b_ = os.path.join(backup_dir, os.path.basename(src_))
+                if not os.path.exists(b_):
+                    shutil.copy2(src_, b_)
+        shutil.copy2(os.path.join(tmp, rel), dst + ".tmp")
+        os.replace(dst + ".tmp", dst)
+        shutil.copy2(work, arch + ".tmp")
+        os.replace(arch + ".tmp", arch)
+    log(f"[landmarks] {pl['id']}: {name[:-4]}.cdae re-compiled ({stats['tris_cdae']} tris, parity ok)")
+    return "patched", n
+
+
 def apply_plain(lod2_dir, backup_dir=None, check=False, only=None, ids=None, log=print):
     res = []
     for pl in PLAIN_LOOKS:
         if ids and pl["id"] not in ids and pl.get("group") not in ids:
             continue
+        cdae_jobs = []
+        for cx, cy in pl["cells"]:   # chunks compiled to binary .cdae (compile_vilnius_lod2_cdae.py) have no .dae
+            d = os.path.join(lod2_dir, f"vilnius_chunk_{cx}_{cy}.dae")
+            if not os.path.isfile(d) and os.path.isfile(d[:-4] + ".cdae") and not only:
+                cdae_jobs.append(d)
+        for d in cdae_jobs:
+            st, n = patch_compiled(d, pl, backup_dir=backup_dir, check=check, log=log)
+            res.append((d[:-4] + ".cdae", st, n))
         paths = [os.path.join(lod2_dir, f"vilnius_chunk_{cx}_{cy}.dae") for cx, cy in pl["cells"]]
         paths = [p for p in paths if os.path.isfile(p)
                  and (not only or os.path.normcase(os.path.abspath(p)) in only)]

@@ -28,7 +28,9 @@ sys.path.insert(0, str(REPO_ROOT / "server"))
 import carriagewaymask as cm  # noqa: E402
 import citylamps  # noqa: E402
 import furniture  # noqa: E402
+import roadwear  # noqa: E402
 import vilniusads  # noqa: E402
+import vilniusmly  # noqa: E402
 import vilniusprops  # noqa: E402
 import vilniussigns  # noqa: E402
 import vilniustrolley  # noqa: E402
@@ -47,6 +49,10 @@ CLS_WIDTH = {
     "living_street": 4.5, "service": 4.0, "busway": 7.0, "track": 3.5,
 }
 DRIVEABLE = set(CLS_WIDTH.keys())
+# Footways, paths, cycleways, pedestrian streets: their own non-car category (qc_walks.py), never in the carriageway
+# mask; props standing on them and their overlap with the carriageways are reported (--strict-walks fails on them).
+import qc_walks  # noqa: E402
+NON_CAR = set(qc_walks.NON_CAR_CLASSES)
 HALF_TILE = 128.0
 HALO = 40.0
 
@@ -219,8 +225,34 @@ def evaluate_tile(slug: str, title: str, lat0: float, lon0: float, shared: dict,
     st_enforce = {}
     ad_rows_after = mask.enforce_props_clearance(ad_rows_before, elev_fn=elev_fn, frame=frame, stats=st_enforce)
 
+    # 3b. Mapillary street props (vilniusmly.py): hydrants / pay stations join the clearance check, banners must sit on a
+    # post, the manhole / storm-grate decals must lie inside a carriageway (no rings here: shop signs are not placed)
+    dist_fn = lambda x, y: vilniusprops.district(lat0 + y / ky, lon0 + x / kx)
+    mly = {"hydrant": 0, "judu_meter": 0, "lamp_banner": 0, "manhole": 0, "grate": 0, "decal_off_road": 0}
+    mly_rows = []
+    mpts = vilniusmly.near(frame, box, pad_m=5.0, classes=(vilniusmly.HYDRANT, vilniusmly.METER, vilniusmly.BANNER))
+    if mpts:
+        mout = vilniusprops.Out(box, mask=mask)
+        vilniusmly.props(mpts, rd, [], mout, [list(r) for r in f_rows], dist_fn, mask=mask)
+        for it in mout.items:
+            if it[0] in ("hydrant", "judu_meter"):
+                mly[it[0]] += 1
+                mly_rows.append(["ltp_" + it[0], float(it[1]), float(it[2]), float(ground_z(it[1], it[2]))])
+            elif it[0].startswith("lamp_banner"):
+                mly["lamp_banner"] += 1
+    mspots = vilniusmly.spots(frame, box)
+    if mspots:
+        droads = [(fid, SimpleNamespace(**{**vars(spec), "kind": "paved"}), p3, None) for fid, spec, p3, _ in f_roads]
+        chunks, mst = roadwear.mapped_spots([], droads, box, mspots, 2)
+        mly["manhole"], mly["grate"] = mst["manhole"], mst["grate"]
+        for ch in chunks:
+            q = np.asarray(ch["poly"], np.float64).reshape(-1, 4, 3)
+            for c in q[:, :, :2].mean(1):
+                if not mask.contains(float(c[0]), float(c[1]), margin_m=0.0):
+                    mly["decal_off_road"] += 1
+
     # Combine all solid road-side props/signs/lamps/ads for final clearance & float check
-    all_after_rows = []
+    all_after_rows = list(mly_rows)
     for r in sign_mounts:
         all_after_rows.append([r[0], float(r[1]), float(r[2]), float(ground_z(r[1], r[2]))])
     for it in p_after:
@@ -232,6 +264,10 @@ def evaluate_tile(slug: str, title: str, lat0: float, lon0: float, shared: dict,
         all_after_rows.append([r[0], float(r[1]), float(r[2]), float(r[3])])
 
     prop_violations = sum(1 for r in all_after_rows if mask.clearance_m(r[1], r[2], margin_m=cm.PROP_MARGIN_M) < -1e-6)
+    # Non-car ways: solid props standing on a footway / cycleway (not on a crossing) and walk lines inside carriageways
+    walk_near = qc_walks.near(shared.get("walks") or [], lat0, lon0, HALF_TILE)
+    walk_stats = qc_walks.overlap(walk_near, lambda x, y: mask.contains(x, y, margin_m=0.0))
+    walk_prop_hits = sum(1 for r in all_after_rows if qc_walks.on_walk(walk_near, r[1], r[2], margin_m=0.2))
     max_float_m = max((abs(r[3] - ground_z(r[1], r[2])) for r in all_after_rows), default=0.0)
 
     # 4. City Trees filtered by compact mask (half_width + 0.80 m)
@@ -273,6 +309,11 @@ def evaluate_tile(slug: str, title: str, lat0: float, lon0: float, shared: dict,
         "dropped": dropped_trees + dropped_props,
         "repaired": relocated + dropped_trees + dropped_props,
         "compact_segs": len(compact_segs),
+        "walk_prop_hits": walk_prop_hits,
+        "walk_overlaps": walk_stats["overlaps"],
+        "walk_km": walk_stats["walk_km"],
+        "bike_km": walk_stats["bike_km"],
+        "mly": mly,
     }
 
 
@@ -280,6 +321,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tiles", action="store_true", help="Run on 4 representative Vilnius tiles + render plots")
     ap.add_argument("--full-city", action="store_true", help="Run across Vilnius city box grid")
+    ap.add_argument("--strict-walks", action="store_true",
+                    help="fail on props standing on footways / cycleways (reported either way)")
     args = ap.parse_args()
     if not args.tiles and not args.full_city:
         args.tiles = True
@@ -289,6 +332,7 @@ def main() -> int:
     trees_npz = np.load(DATA_ROOT / "trees" / "vilnius_trees.npz", allow_pickle=False)
     shared = {
         "ways": roads_doc["ways"],
+        "walks": qc_walks.load(DATA_ROOT),
         "signs": vilniussigns.load(),
         "props": vilniusprops.load(),
         "ads_lat": ads_lat,
@@ -308,6 +352,8 @@ def main() -> int:
     tot_tree_viol = 0
     max_float = 0.0
     tot_kept = tot_reloc = tot_drop = tot_repaired = 0
+    tot_walk_hits = tot_walk_overlaps = 0
+    tot_mly = {}
 
     for idx, (slug, title, la, lo) in enumerate(targets):
         res = evaluate_tile(slug, title, la, lo, shared, render=(args.tiles and idx < 4))
@@ -318,9 +364,15 @@ def main() -> int:
         tot_reloc += res["relocated"]
         tot_drop += res["dropped"]
         tot_repaired += res["repaired"]
+        tot_walk_hits += res["walk_prop_hits"]
+        tot_walk_overlaps += res["walk_overlaps"]
+        for k, v in res["mly"].items():
+            tot_mly[k] = tot_mly.get(k, 0) + v
         if args.tiles or res["prop_violations"] or res["tree_violations"]:
             print(f"[{slug}] prop_viol={res['prop_violations']} tree_viol={res['tree_violations']} "
-                  f"max_float={res['max_float_m']:.3f}m compact_segs={res['compact_segs']}")
+                  f"max_float={res['max_float_m']:.3f}m compact_segs={res['compact_segs']} "
+                  f"walk_km={res['walk_km']} bike_km={res['bike_km']} props_on_walks={res['walk_prop_hits']} "
+                  f"walk_overlaps={res['walk_overlaps']}")
 
     total = max(1, tot_kept + tot_reloc + tot_drop)
     print(f"\ntotal_chunks_scanned={len(targets)}")
@@ -329,8 +381,12 @@ def main() -> int:
           f"relocated={100.0 * tot_reloc / total:.1f}% ({tot_reloc}) | "
           f"dropped={100.0 * tot_drop / total:.1f}% ({tot_drop})")
     print(f"prop_violations={tot_prop_viol} | tree_violations={tot_tree_viol} | max_float_m={max_float:.3f}")
+    print(f"non_car: props_on_walks={tot_walk_hits} | walk_carriageway_overlaps={tot_walk_overlaps}"
+          f"{' [strict]' if args.strict_walks else ' [report only]'}")
+    walk_fail = args.strict_walks and tot_walk_hits > 0
+    print("mapillary street props: " + " | ".join(f"{k}={v}" for k, v in tot_mly.items()))
 
-    if tot_prop_viol > 0 or tot_tree_viol > 0 or max_float > 0.15:
+    if tot_prop_viol > 0 or tot_tree_viol > 0 or max_float > 0.15 or walk_fail or tot_mly.get("decal_off_road", 0):
         print("FAIL: P1-A roadside asset clearance gate failed.")
         return 1
     print("PASS: P1-A roadside asset clearance gate passed (0 violations).")

@@ -142,6 +142,28 @@ class P:
         vs = [(zz, y + xx, z + yy) for xx, yy, zz in vs]       # (x,y,z) -> axis to x
         self.part(vs, f, uv)
 
+    def cyly(self, x, z, y0, y1, r, segs, uv, r1=None):
+        """a cylinder along y (a hydrant's front outlet), from y0 to y1."""
+        vs, f = cyl_vf(0, 0, y0, y1, r, r if r1 is None else r1, segs)
+        vs = [(x + xx, zz, z + yy) for xx, yy, zz in vs]
+        self.part(vs, f, uv)
+
+    def bar(self, a, b, r, uv):
+        """a square-section bar of half width r from point a to point b (a bracket's brace, a chain)."""
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        e1 = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized() * r
+        e2 = d.cross(e1).normalized() * r
+        vs = []
+        for c in (a, b):
+            for s1, s2 in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                vs.append(tuple(c + e1 * s1 + e2 * s2))
+        f = {"a": (0, 3, 2, 1), "b": (4, 5, 6, 7)}
+        for i in range(4):
+            j = (i + 1) % 4
+            f[f"s{i}"] = (i, j, 4 + j, 4 + i)
+        self.part(vs, f, uv)
+
     def quad(self, pts, uv, mat=0, both=False):
         """A flat face, counter-clockwise seen from its front."""
         for p in ((pts, list(reversed(pts))) if both else (pts,)):
@@ -449,6 +471,95 @@ def guardrail(p, lod, kind):
     p.cbox((0, 0, 0.45), (1.0, 0.04, 0.55))
 
 
+# ---- the Mapillary street props (2026-12-16; server/vilniusmly.py places them from the Mapillary point layer)
+def hydrant(p, lod):
+    """A red cast-iron pillar hydrant (~200 tris): flanged foot and bonnet, two side couplings and a front outlet with
+    caps, a pentagonal operating nut on top. Front (the big outlet) toward local -Y: the rows turn it toward the road."""
+    s = 8 if lod == 0 else 6
+    red, cap = sw("hydrant_red"), sw("hydrant_cap")
+    p.cyl(0, 0, -0.15, 0.04, 0.14, s, D(side=red, top=cap))                   # foot flange (sunk)
+    p.cyl(0, 0, 0.04, 0.64, 0.095, s, red, caps=False)                          # barrel
+    p.cyl(0, 0, 0.40, 0.44, 0.115, s, cap, caps=lod == 0)                       # the barrel's joint flange
+    p.cyl(0, 0, 0.62, 0.67, 0.125, s, D(side=cap, top=red, bottom=cap))         # bonnet flange
+    p.cyl(0, 0, 0.67, 0.77, 0.110, s, red, r1=0.055, caps=False)                # bonnet dome
+    p.cyl(0, 0, 0.77, 0.815, 0.026, 5, sw("brass" if lod == 0 else "hydrant_cap"))   # operating nut (pentagon)
+    c = 6 if lod == 0 else 4
+    for sx in (-1, 1):                                                          # side hose couplings
+        p.cylx(0.0, 0.50, sx * 0.09 if sx > 0 else -0.19, 0.19 if sx > 0 else -0.09, 0.040, c, red)
+        if lod == 0:
+            x0 = 0.19 if sx > 0 else -0.215
+            p.cylx(0.0, 0.50, x0, x0 + 0.025, 0.050, 5, cap)                    # caps
+    p.cyly(0.0, 0.47, -0.20, -0.08, 0.055, c, red)                              # front pumper outlet
+    if lod == 0:
+        p.cyly(0.0, 0.47, -0.225, -0.20, 0.064, 5, cap)
+    p.cbox((0, 0, 0.40), (0.13, 0.13, 0.42))
+
+
+def judu_meter(p, lod):
+    """A slim blue / anthracite street parking pay station, 0.32 x 0.24 x 1.55 m: a solar panel on its sloped top, the
+    screen, keypad and card slot on its front (local -Y: the rows turn it toward the sidewalk)."""
+    an, blue = sw("anthracite"), sw("judu_blue")
+    p.box((0, 0, -0.06), (0.17, 0.13, 0.10), D(side=sw("concrete_dark"), top=sw("concrete")))   # foot (sunk)
+    p.box((0, 0, 0.71), (0.16, 0.12, 0.67), an)                                                    # body 0.04-1.38
+    p.box((0, 0, 1.44), (0.162, 0.122, 0.06), blue)                                                # blue head 1.38-1.50
+    p.hull([(-.16, -.12, 1.50), (.16, -.12, 1.50), (.16, .12, 1.50), (-.16, .12, 1.50)],
+           [(-.16, -.12, 1.51), (.16, -.12, 1.51), (.16, .12, 1.55), (-.16, .12, 1.55)],
+           D(side=blue, top=sw("solar")))                                                          # solar top
+    p.quad([(-.125, -.1215, 0.62), (.125, -.1215, 0.62), (.125, -.1215, 1.49), (-.125, -.1215, 1.49)], cl("judu_screen"))
+    if lod == 0:
+        p.box((0, -0.135, 1.30), (0.13, 0.015, 0.012), an)                       # the screen's rain hood
+        p.box((0, 0.122, 0.45), (0.10, 0.004, 0.25), sw("steel_dark"))           # service door at the back
+    p.cbox((0, 0, 0.76), (0.16, 0.12, 0.79))
+
+
+def lamp_banner(p, lod, cell):
+    """A two-sided vertical lamp-post banner, 0.55 x 1.60 m at z 3.80-5.40, on an upper and a lower bracket from the
+    post's axis (local origin = the post's axis; local +X away from it: the rows turn it to the sidewalk side).
+    Overhead: no collision."""
+    g = sw("galv")
+    for z in (3.78, 5.42):
+        p.box((0.345, 0, z), (0.345, 0.011, 0.011), g)                         # bracket arm (its root inside the post)
+        if lod == 0:
+            p.box((0.07, 0, z), (0.025, 0.035, 0.03), sw("steel_dark"))          # clamp on the post
+            p.box((0.675, 0, z), (0.015, 0.015, 0.015), sw("steel_dark"))        # end knob
+    p.quad([(0.10, -0.004, 3.80), (0.65, -0.004, 3.80), (0.65, -0.004, 5.40), (0.10, -0.004, 5.40)], cl(cell))
+    p.quad([(0.65, 0.004, 3.80), (0.10, 0.004, 3.80), (0.10, 0.004, 5.40), (0.65, 0.004, 5.40)], cl(cell))
+    if lod == 0:                                                                 # hems around the bracket arms
+        for z in (3.80, 5.40):
+            p.box((0.375, 0, z), (0.275, 0.009, 0.018), cl(cell))
+    p.collide = False
+
+
+def shop_sign_iron(p, lod):
+    """An Old Town wrought-iron projecting sign: wall plate, arm with a brace, the plate hung on two short chains,
+    z 2.90-3.40 (local origin = the wall, local +X out of the facade). Overhead: no collision."""
+    ir = sw("iron")
+    p.box((0.02, 0, 3.36), (0.02, 0.05, 0.20), ir)                              # wall plate
+    p.box((0.46, 0, 3.52), (0.46, 0.012, 0.014), ir)                             # arm 0 .. 0.92
+    p.bar((0.04, 0, 3.415), (0.34, 0, 3.505), 0.010, ir)                         # brace (above the plate)
+    if lod == 0:
+        for k in range(5):                                                       # a curl under the arm's end
+            a0, a1 = math.pi * k / 5, math.pi * (k + 1) / 5
+            p.bar((0.84 + 0.05 * math.cos(a0), 0, 3.46 + 0.05 * math.sin(a0)),
+                  (0.84 + 0.05 * math.cos(a1), 0, 3.46 + 0.05 * math.sin(a1)), 0.007, ir)
+        p.box((0.92, 0, 3.52), (0.018, 0.018, 0.018), sw("brass"))                # finial
+    for x in (0.22, 0.70):
+        p.bar((x, 0, 3.51), (x, 0, 3.40), 0.006, ir)                              # chains
+    p.box((0.46, 0, 3.15), (0.30, 0.012, 0.25), D(side=ir, front=cl("sign_iron"), back=cl("sign_iron")))
+    p.collide = False
+
+
+def shop_sign_lit(p, lod):
+    """A slim backlit projecting shop sign box (0.60 x 0.08 x 0.50 m at z 2.90-3.40) on two short arms (local origin =
+    the wall, local +X out of the facade). Overhead: no collision."""
+    an = sw("anthracite")
+    p.box((0.02, 0, 3.15), (0.02, 0.06, 0.22), an)                               # wall plate
+    for z in (2.98, 3.32):
+        p.box((0.08, 0, z), (0.06, 0.012, 0.012), an)                            # arms 0 .. 0.14
+    p.box((0.44, 0, 3.15), (0.30, 0.04, 0.25), D(side=an, front=cl("sign_lit"), back=cl("sign_lit")))
+    p.collide = False
+
+
 # name: (function, kwargs)
 PROPS = {}
 for _c in ("yellow", "blue", "green", "grey"):
@@ -484,6 +595,13 @@ PROPS["cone_tipped"] = (cone, {"tipped": True})
 PROPS["barrier"] = (barrier, {})
 PROPS["guardrail_galv"] = (guardrail, {"kind": "galv"})
 PROPS["guardrail_black"] = (guardrail, {"kind": "black"})
+PROPS["hydrant"] = (hydrant, {})
+PROPS["judu_meter"] = (judu_meter, {})
+PROPS["lamp_banner"] = (lamp_banner, {"cell": "banner_flag"})
+PROPS["lamp_banner_city"] = (lamp_banner, {"cell": "banner_city"})
+PROPS["lamp_banner_event"] = (lamp_banner, {"cell": "banner_event"})
+PROPS["shop_sign_iron"] = (shop_sign_iron, {})
+PROPS["shop_sign_lit"] = (shop_sign_lit, {})
 NOT_PLACED = {"guardrail_galv", "guardrail_black"}      # modelled only: Pass 2 owns the median railings
 
 
@@ -518,7 +636,9 @@ def bbox(bm):
 
 def write_materials(out):
     pid = lambda n: str(uuid.uuid5(uuid.NAMESPACE_URL, "beamng-earth/" + n))
-    t = lambda f: f"{TEX_DIR}/{f}"
+    def t(f):           # (the .dds texconv made beside the .png when there is one: the game's live materials use those)
+        dds = os.path.splitext(f)[0] + ".dds"
+        return f"{TEX_DIR}/{dds if os.path.isfile(os.path.join(out, dds)) else f}"
     mats = {
         TRIM: {"name": TRIM, "mapTo": TRIM, "class": "Material", "version": 1.5, "persistentId": pid(TRIM),
                "Stages": [{"baseColorMap": t("lt_props_albedo.png"), "normalMap": t("lt_props_normal.png"),
@@ -646,15 +766,24 @@ def main():
     ap.add_argument("--previews", required=True)
     ap.add_argument("--only", default="")
     ap.add_argument("--no-previews", action="store_true")
+    ap.add_argument("--keep-sheet", action="store_true",
+                    help="keep the trim sheet in --shapes and only add the new swatches / cells (lt_props_trim.extend)")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
     os.makedirs(a.shapes, exist_ok=True)
-    T.build(a.shapes)
+    if a.keep_sheet:
+        T.extend(a.shapes)
+    else:
+        T.build(a.shapes)
     write_materials(a.shapes)
     names = [n for n in PROPS if not a.only or n in a.only.split(",")]
     sc = cam = mats = None
     if not a.no_previews:
         sc, cam, mats = setup_scene(os.path.join(a.shapes, "lt_props_albedo.png"))
     manifest = {}
+    mpath = os.path.join(a.shapes, "props_manifest.json")
+    if a.only and os.path.isfile(mpath):            # (--only: the other props' entries stay)
+        with open(mpath, encoding="utf-8") as fh:
+            manifest = json.load(fh)
     for n in names:
         p0, bm0 = make(n, 0)
         p1, bm1 = make(n, 1)
@@ -672,7 +801,7 @@ def main():
         if sc is not None:
             render_views(sc, cam, mats, n, bm0, os.path.join(a.previews, n))
         print(f"{n:20s} tris {tris0:4d}/{manifest[n]['tris_lod1']:4d}  h {hi[2]:.2f}  col {manifest[n]['collision_boxes']}")
-    with open(os.path.join(a.shapes, "props_manifest.json"), "w", encoding="utf-8") as fh:
+    with open(mpath, "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=1)
 
 

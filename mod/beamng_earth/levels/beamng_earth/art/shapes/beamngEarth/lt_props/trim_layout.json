@@ -38,7 +38,15 @@
    "ad_light",
    "salt_dkgreen",
    "scoot_green",
-   "scoot_black"
+   "scoot_black",
+   "hydrant_red",
+   "hydrant_cap",
+   "judu_blue",
+   "anthracite",
+   "solar",
+   "iron",
+   "brass",
+   "sign_white"
   ]
  },
  "cells": {
@@ -208,6 +216,30 @@
   ],
   "salt_lid_d": [
    1,
+   7
+  ],
+  "judu_screen": [
+   2,
+   7
+  ],
+  "banner_flag": [
+   3,
+   7
+  ],
+  "banner_city": [
+   4,
+   7
+  ],
+  "banner_event": [
+   5,
+   7
+  ],
+  "sign_iron": [
+   6,
+   7
+  ],
+  "sign_lit": [
+   7,
    7
   ]
  },

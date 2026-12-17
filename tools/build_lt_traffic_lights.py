@@ -1,318 +1,449 @@
 #!/usr/bin/env python3
-"""Build P1-B2 Vilnius Traffic Lights: Single-Aspect Reskinned Stock .cdae Assets + Clean Ped Head + White Ekranas.
+"""Build the Vilnius switchable traffic-light heads (round_lt_traffic_lights, Rapolas 2026-12-16).
 
-Single-aspect lit states (unlit lenses are dark smoked glass so NEVER all 3 lit at once):
-  - lt_tl_stock_cantilever_g.cdae  (N/S green-lit curved boom, cloned from s_trafficlight_boom_sn.cdae)
-  - lt_tl_stock_cantilever_r.cdae  (E/W red-lit curved boom, cloned from s_trafficlight_boom_sn.cdae)
-  - lt_tl_stock_straight.cdae      (European straight pole + head, cloned from italy_traffic_light_ns_pd_right.cdae)
-  - bne_lt_tl_head_ped.cdae        (clean 2-aspect pedestrian head, single-aspect cyan-green walk icon, full [0..1] UV)
-  - lt_tl_backplate_rect.cdae      (solid white rounded-corner ekranas + 2 cm black rim)
-  - lt_tl_backplate_l.cdae         (L-shaped solid white ekranas + 2 cm black rim)
+Every head is a TSStatic spawned by navgraph.lua (core_trafficSignals colours it through the object's instance
+colours), never a Forest item. The lit parts are the game's own lens mesh: the instanced_trafficlight triangles of
+art/shapes/objects/s_trafficlight_boom_sn.dae copied with their positions, normals, vertex colours and UVs untouched
+(only moved as a whole), under the stock material name `instanced_trafficlight` (its colorPaletteMap picks each lamp's
+instance colour by UV, so the UVs must stay exactly as shipped). Everything else (pole, arm, housing, visors, the white
+contrast screen, the white green-arrow plate) is new geometry with flat-colour materials of our own
+(lt_traffic_lights/main.materials.json); no texture is needed.
 
-Also writes lt_tl_boom_metrics.json derived directly from s_trafficlight_boom_sn.cdae vertex bounds.
-Total DDS <= 4.0 MB, 0 PNGs.
+Variants (local frame as the stock boom's after its node transform: pole axis at the origin, z up, the heads facing
+-Y toward the drivers, an arm reaching -X over the lanes):
+
+  lt_tl_pole_plain.dae          5.2 m galvanised mast, black 3-aspect head with deep visors (KET kerb head)
+  lt_tl_pole_arrow.dae          the same + static white plate with a black rim and a green right arrow
+                                (zalioji rodykle) to the right of the red lens
+  lt_tl_cantilever_plain.dae    7.0 m mast + 5.75 m arm, the stock overhead head position, a kerb head on the mast
+  lt_tl_cantilever_backplate.dae  the same with the white black-rimmed contrast screen (kontrastinis ekranas)
+                                behind both heads
+
+The kerb head's housing top is HEAD_TOP_Z (2.98 m); signs strapped to these masts start at SIGN_FLOOR_Z (3.35 m,
+server/vilniustrafficlights.py) and must end below MAST_TOP_Z - 0.05.
+
+Usage (the game's own content is read, nothing of it is shipped in the repo but these derived heads):
+  python tools/build_lt_traffic_lights.py [--game-content K:\\...\\BeamNG.drive\\content] [--out DIR ...]
+  python tools/build_lt_traffic_lights.py --check DIR      (verify the built .dae files only)
 """
 from __future__ import annotations
 
+import argparse
 import json
-import shutil
-import subprocess
 import sys
-import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "server"))
-
-import cdae  # noqa: E402
-
 MOD_ART_REL = Path("levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights")
 REPO_OUT = REPO_ROOT / "mod" / "beamng_earth" / MOD_ART_REL
-UNPACKED_MOD = Path(r"K:\SteamLibrary\steamapps\common\beamNG.drive.mods\current\mods\unpacked\beamng_earth")
-UNPACKED_OUT = UNPACKED_MOD / MOD_ART_REL
 GAME_CONTENT = Path(r"K:\SteamLibrary\steamapps\common\BeamNG.drive\content")
+STOCK_MEMBER = "art/shapes/objects/s_trafficlight_boom_sn.dae"
+NS = {"c": "http://www.collada.org/2005/11/COLLADASchema"}
 
-TEXCONV_CANDIDATES = [
-    REPO_ROOT / "tools" / "texconv.exe",
-    REPO_ROOT.parent / "tools" / "texconv.exe",
-    Path(r"K:\SteamLibrary\steamapps\common\BeamNG.drive.earth\tools\texconv.exe"),
-]
+LENS_MAT = "instanced_trafficlight"          # the stock material: never renamed
+MAT_GALV = "lt_tlv_galv"
+MAT_HOUSING = "lt_tlv_housing"
+MAT_VISOR = "lt_tlv_visor"
+MAT_WHITE = "lt_tlv_white"
+MAT_RIM = "lt_tlv_rim"
+MAT_ARROW = "lt_tlv_arrow"
+MAT_BACK = "lt_tlv_plate_back"
+OUR_MATS = [MAT_GALV, MAT_HOUSING, MAT_VISOR, MAT_WHITE, MAT_RIM, MAT_ARROW, MAT_BACK]
 
-# Equal-length material slot renames for stock .cdae clones
-MAT_ST_POLE_BOOM = "lt_tl_stpole"            # replaces 'wca_objects1' (12)
-MAT_ST_BASE_BOOM = "lt_tl_stbase01"          # replaces 'concrete_plain' (14)
-MAT_ST_LENS_G = "lt_tl_stock_lens_eu_0g"     # replaces 'instanced_trafficlight' (22) - green-lit
-MAT_ST_LENS_R = "lt_tl_stock_lens_eu_0r"     # replaces 'instanced_trafficlight' (22) - red-lit
-MAT_ST_POLE_ITAL = "lt_tl_stock_pole_eu_01"  # replaces 'italy_poles_lights_etc' (22)
-MAT_ST_LENS_ITAL = "lt_tl_stlens"            # replaces 'trafficlight' (12)
-MAT_BACKPLATE = "lt_tl_backplate"
-MAT_HOUSING = "lt_tl_housing"
-MAT_PED_LENS = "lt_tl_ped_lens"
+# the stock node transform (s_trafficlight_boom_sn_L250 / _L30): rotate -180 deg about z, then translate
+STOCK_T = np.array([2.503078, -0.01547645, -0.004944919])
+KERB_DZ = -0.95             # the kerb head lowered from 3.12-3.87 m to 2.17-2.92 m (Vilnius kerb heads)
+STRAIGHT_R, STRAIGHT_TOP = 0.085, 5.20
+CANT_R, CANT_TOP, ARM_Z, ARM_LEN, ARM_Y = 0.11, 7.00, 6.62, 5.75, -0.05
+HOUSING_DEPTH = 0.23
+VISOR_R, VISOR_LEN = 0.125, 0.20
+HEAD_TOP_Z = 2.98           # (asserted by the build: the kerb housing's top)
+SIGN_FLOOR_Z = 3.35
+MAST_TOP_Z = STRAIGHT_TOP
 
-
-def _find_texconv() -> Path | None:
-    for p in TEXCONV_CANDIDATES:
-        if p.is_file():
-            return p
-    w = shutil.which("texconv.exe") or shutil.which("texconv")
-    return Path(w) if w else None
-
-
-def _encode_dds(png_path: Path, out_dds: Path, fmt: str):
-    texconv = _find_texconv()
-    if texconv is None:
-        raise FileNotFoundError("texconv.exe not found")
-    out_dds.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [str(texconv), "-f", fmt, "-m", "0", "-y", "-o", str(out_dds.parent), str(png_path)]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"texconv failed for {png_path.name}: {res.stderr or res.stdout}")
-    gen = out_dds.parent / (png_path.stem + ".dds")
-    if gen != out_dds and gen.is_file():
-        if out_dds.is_file():
-            out_dds.unlink()
-        gen.rename(out_dds)
+VARIANTS = ("lt_tl_pole_plain", "lt_tl_pole_arrow", "lt_tl_cantilever_plain", "lt_tl_cantilever_backplate")
 
 
-def _make_textures(tmp_dir: Path) -> dict[str, Path]:
-    """Generate clean single-aspect DDS source PNGs (all full [0..1] UV, zero quadrant bleed)."""
-    out: dict[str, Path] = {}
+# ---------------------------------------------------------------- stock lens
+def _stock_dae_bytes(game_content: Path) -> bytes:
+    with zipfile.ZipFile(game_content / "art_shapes.zip") as z:
+        return z.read(STOCK_MEMBER)
 
-    # 1. Single-aspect 256x256 vehicle lens pairs (unlit lenses = dark smoked glass, ONLY 1 lens lit!)
-    smoked_r, smoked_a, smoked_g = (28, 20, 20), (28, 25, 18), (18, 28, 24)
-    for tag, active in (("g", 2), ("r", 0)):
-        ld = Image.new("RGB", (256, 256), (18, 20, 22))
-        le = Image.new("RGB", (256, 256), (0, 0, 0))
-        dld, dle = ImageDraw.Draw(ld), ImageDraw.Draw(le)
-        specs = [
-            (48, (240, 32, 32) if active == 0 else smoked_r, active == 0, (255, 38, 38)),
-            (128, (240, 165, 24) if active == 1 else smoked_a, active == 1, (255, 175, 28)),
-            (208, (24, 224, 168) if active == 2 else smoked_g, active == 2, (28, 238, 178)),
-        ]
-        for cy, col, lit, ecol in specs:
-            r = 36
-            dld.ellipse([128 - r, cy - r, 128 + r, cy + r], fill=col, outline=(12, 14, 16), width=3)
-            if lit:
-                dle.ellipse([128 - r + 4, cy - r + 4, 128 + r - 4, cy + r - 4], fill=ecol)
-        p_d = tmp_dir / f"lt_tl_lens_{tag}_d.png"
-        p_e = tmp_dir / f"lt_tl_lens_{tag}_e.png"
-        ld.save(p_d)
-        le.save(p_e)
-        out[f"lens_{tag}_d"] = p_d
-        out[f"lens_{tag}_e"] = p_e
 
-    # 2. Dedicated 128x256 SOLID WHITE ekranas with thin 2 cm black outer rim & rounded corners
-    ek = Image.new("RGB", (128, 256), (24, 26, 28))
-    dek = ImageDraw.Draw(ek)
-    dek.rounded_rectangle([5, 5, 123, 251], radius=11, fill=(240, 242, 244), outline=(24, 26, 28), width=5)
-    p_ek = tmp_dir / "lt_tl_ekranas_d.png"
-    ek.save(p_ek)
-    out["ekranas_d"] = p_ek
+def _lens(dae_bytes: bytes, lod: str):
+    """The stock lens triangles of one LOD in the boom's local frame: dict pos (n,3), nrm (n,3), col (n,3), uv (n,2),
+    n = 3 x triangles, split into 'kerb' and 'over' heads."""
+    root = ET.fromstring(dae_bytes)
+    geom = next(g for g in root.findall(".//c:library_geometries/c:geometry", NS) if g.get("id").endswith(lod))
+    mesh = geom.find("c:mesh", NS)
 
-    # 3. Dedicated 128x256 single-aspect pedestrian head (top smoked red, bottom lit cyan-green walk icon)
-    pd = Image.new("RGB", (128, 256), (20, 22, 24))
-    pe = Image.new("RGB", (128, 256), (0, 0, 0))
-    dpd, dpe = ImageDraw.Draw(pd), ImageDraw.Draw(pe)
-    dpd.ellipse([26, 26, 102, 102], fill=smoked_r, outline=(12, 14, 16), width=3)
-    dpd.ellipse([26, 154, 102, 230], fill=(16, 34, 28), outline=(12, 14, 16), width=3)
-    for drw, col in ((dpd, (24, 224, 168)), (dpe, (28, 238, 178))):
-        drw.ellipse([58, 166, 70, 178], fill=col)
-        drw.line([(64, 178), (64, 200), (55, 220)], fill=col, width=4)
-        drw.line([(64, 200), (73, 220)], fill=col, width=4)
-        drw.line([(54, 188), (74, 188)], fill=col, width=4)
-    p_pd = tmp_dir / "lt_tl_ped_d.png"
-    p_pe = tmp_dir / "lt_tl_ped_e.png"
-    pd.save(p_pd)
-    pe.save(p_pe)
-    out["ped_d"] = p_pd
-    out["ped_e"] = p_pe
-
-    # 4. Flat 128x128 normal map
-    nm = Image.new("RGB", (128, 128), (128, 128, 255))
-    p_nm = tmp_dir / "lt_tl_flat_n.png"
-    nm.save(p_nm)
-    out["flat_n"] = p_nm
+    def src(sid):
+        s = mesh.find(f".//c:source[@id='{sid}']", NS)
+        acc = s.find(".//c:accessor", NS)
+        return np.array(s.find("c:float_array", NS).text.split(), float).reshape(-1, int(acc.get("stride")))
+    vs = mesh.find("c:vertices", NS)
+    P = src(vs.find("c:input[@semantic='POSITION']", NS).get("source")[1:])
+    tri = next(t for t in mesh.findall("c:triangles", NS) if t.get("material") == LENS_MAT)
+    ins = tri.findall("c:input", NS)
+    stride = max(int(i.get("offset")) for i in ins) + 1
+    p = np.array(tri.find("c:p", NS).text.split(), int).reshape(-1, stride)
+    got = {}
+    for i in ins:
+        sem, off = i.get("semantic"), int(i.get("offset"))
+        got[sem] = (P if sem == "VERTEX" else src(i.get("source")[1:]))[p[:, off]]
+    pos = got["VERTEX"] * np.array([-1.0, -1.0, 1.0]) + STOCK_T
+    nrm = got["NORMAL"] * np.array([-1.0, -1.0, 1.0])
+    out = {}
+    cx = pos.reshape(-1, 3, 3).mean(1)[:, 0]
+    for name, sel in (("kerb", cx > -2.0), ("over", cx <= -2.0)):
+        s3 = np.repeat(sel, 3)
+        out[name] = {"pos": pos[s3], "nrm": nrm[s3], "col": got["COLOR"][s3][:, :3], "uv": got["TEXCOORD"][s3][:, :2]}
     return out
 
 
-def _clone_reskin_cdae(zip_path: Path, member: str, out_name: str, renames: dict[str, str]):
-    """Clone a stock BeamNG .cdae and rename material strings in-place (equal-length)."""
-    with zipfile.ZipFile(zip_path) as z:
-        out_bytes = z.read(member)
-    for old, new in renames.items():
-        ob, nb = old.encode("ascii"), new.encode("ascii")
-        assert len(ob) == len(nb), f"Rename length mismatch: {old} vs {new}"
-        out_bytes = out_bytes.replace(ob, nb)
-    dec = cdae.decode(out_bytes)
-    mats = [m["name"] if isinstance(m, dict) else m for m in dec.get("materials", [])]
-    for out_dir in (REPO_OUT, UNPACKED_OUT):
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / f"{out_name}.cdae").write_bytes(out_bytes)
-    return mats, dec
+def _lamps(head):
+    """(x centre, front y, [(z centre, radius)] bottom to top) of a head's three lamps, from its front-facing lens faces."""
+    P = head["pos"].reshape(-1, 3, 3)
+    n = head["nrm"].reshape(-1, 3, 3).mean(1)
+    front = P[n[:, 1] < -0.7]
+    yf = float(front[:, :, 1].mean())
+    xs = front[:, :, 0]
+    xc = float((xs.min() + xs.max()) / 2)
+    zc = front.mean(1)[:, 2]
+    order = np.argsort(zc)
+    groups, cur = [], [order[0]]
+    for k in order[1:]:
+        if zc[k] - zc[cur[-1]] > 0.06:
+            groups.append(cur)
+            cur = [k]
+        else:
+            cur.append(k)
+    groups.append(cur)
+    lamps = []
+    for g in groups:
+        zz = front[g][:, :, 2]
+        if zz.max() - zz.min() < 0.12:          # (a sliver of a lamp's rim: belongs to the one below)
+            continue
+        lamps.append(((float(zz.min()) + float(zz.max())) / 2, (float(zz.max()) - float(zz.min())) / 2))
+    # merge into exactly three lamps by spacing
+    lamps.sort()
+    while len(lamps) > 3:
+        gaps = [lamps[i + 1][0] - lamps[i][0] for i in range(len(lamps) - 1)]
+        i = int(np.argmin(gaps))
+        a, b = lamps[i], lamps[i + 1]
+        lo, hi = min(a[0] - a[1], b[0] - b[1]), max(a[0] + a[1], b[0] + b[1])
+        lamps[i:i + 2] = [((lo + hi) / 2, (hi - lo) / 2)]
+    assert len(lamps) == 3, f"expected 3 lamps, got {lamps}"
+    return xc, yf, lamps
 
 
-def _box_mesh(x0, y0, z0, x1, y1, z1, u0=0.0, v0=0.0, u1=1.0, v1=1.0, mat_id=0):
-    faces = [
-        ([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], (u0, v0, u1, v1)),
-        ([[x1, y1, z0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1]], (u0, v0, u1, v1)),
-        ([[x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]], (0.01, 0.01, 0.03, 0.03)),
-        ([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], (0.01, 0.01, 0.03, 0.03)),
-        ([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], (0.01, 0.01, 0.03, 0.03)),
-        ([[x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [x0, y0, z0]], (0.01, 0.01, 0.03, 0.03)),
-    ]
-    Ps, Ts, UVs = [], [], []
-    for fi, (verts, (fu0, fv0, fu1, fv1)) in enumerate(faces):
-        base = fi * 4
-        Ps.extend(verts)
-        Ts.append([base + 0, base + 1, base + 2])
-        Ts.append([base + 0, base + 2, base + 3])
-        UVs.extend([[fu0, fv1], [fu1, fv1], [fu1, fv0], [fu0, fv0]])
-    T = np.array(Ts, dtype=np.int32)
-    return np.array(Ps, dtype=np.float64), T, np.array(UVs, dtype=np.float64), np.full(len(T), int(mat_id), dtype=np.int32)
+def _moved(head, d):
+    h = dict(head)
+    h["pos"] = head["pos"] + np.asarray(d, float)
+    return h
 
 
-def _front_quad(x0, y_plane, z0, x1, z1, mat_id=1):
-    P = np.array([[x0, y_plane, z0], [x1, y_plane, z0], [x1, y_plane, z1], [x0, y_plane, z1]], dtype=np.float64)
-    T = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int32)
-    UV = np.array([[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]], dtype=np.float64)
-    return P, T, UV, np.full(2, int(mat_id), dtype=np.int32)
+# ---------------------------------------------------------------- our geometry
+class Parts:
+    def __init__(self):
+        self.by_mat = {}
+
+    def tri(self, mat, a, b, c):
+        """One triangle, counter-clockwise seen from its front, flat normal."""
+        a, b, c = (np.asarray(v, float) for v in (a, b, c))
+        n = np.cross(b - a, c - a)
+        L = np.linalg.norm(n)
+        if L < 1e-12:
+            return
+        n /= L
+        self.by_mat.setdefault(mat, []).append((np.stack([a, b, c]), np.stack([n, n, n])))
+
+    def quad(self, mat, a, b, c, d):
+        self.tri(mat, a, b, c)
+        self.tri(mat, a, c, d)
+
+    def box(self, mat, x0, y0, z0, x1, y1, z1):
+        v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+             (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+        for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            self.quad(mat, *(v[i] for i in f))
+
+    def cylinder(self, mat, p0, p1, r, seg=12, caps=True):
+        p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+        ax = p1 - p0
+        ax /= np.linalg.norm(ax)
+        t = np.cross(ax, [0, 0, 1.0]) if abs(ax[2]) < 0.9 else np.cross(ax, [1.0, 0, 0])
+        t /= np.linalg.norm(t)
+        b = np.cross(ax, t)
+        ang = np.linspace(0, 2 * np.pi, seg + 1)[:-1]
+        ring = [np.cos(a) * t + np.sin(a) * b for a in ang]
+        for i in range(seg):
+            j = (i + 1) % seg
+            self.quad(mat, p0 + r * ring[i], p0 + r * ring[j], p1 + r * ring[j], p1 + r * ring[i])
+        if caps:
+            for i in range(seg):
+                j = (i + 1) % seg
+                self.tri(mat, p1, p1 + r * ring[i], p1 + r * ring[j])
+                self.tri(mat, p0, p0 + r * ring[j], p0 + r * ring[i])
+
+    def visor(self, mat, xc, yf, zc, r=VISOR_R, length=VISOR_LEN, seg=10):
+        """An open hood over a lamp: the upper ~220 deg of a tube from the housing face (yf) out to yf - length,
+        both sides drawn (MAT_VISOR is double sided)."""
+        a0, a1 = np.radians(-20), np.radians(200)
+        ang = np.linspace(a0, a1, seg + 1)
+        for i in range(seg):
+            p = [(xc + r * np.cos(a), zc + r * np.sin(a)) for a in (ang[i], ang[i + 1])]
+            self.quad(mat, (p[0][0], yf, p[0][1]), (p[1][0], yf, p[1][1]),
+                      (p[1][0], yf - length, p[1][1]), (p[0][0], yf - length, p[0][1]))
+
+    def plate(self, mat_face, mat_rim, x0, z0, x1, z1, y, rim, mat_back=MAT_BACK):
+        """A flat plate in the y plane facing -Y: rim band, face inside it, dark back at y + 0.004."""
+        self.quad(mat_face, (x0 + rim, y, z0 + rim), (x1 - rim, y, z0 + rim), (x1 - rim, y, z1 - rim), (x0 + rim, y, z1 - rim))
+        for a, b, c, d in (((x0, z0), (x1, z0), (x1 - rim, z0 + rim), (x0 + rim, z0 + rim)),
+                           ((x1, z0), (x1, z1), (x1 - rim, z1 - rim), (x1 - rim, z0 + rim)),
+                           ((x1, z1), (x0, z1), (x0 + rim, z1 - rim), (x1 - rim, z1 - rim)),
+                           ((x0, z1), (x0, z0), (x0 + rim, z0 + rim), (x0 + rim, z1 - rim))):
+            self.quad(mat_rim, (a[0], y, a[1]), (b[0], y, b[1]), (c[0], y, c[1]), (d[0], y, d[1]))
+        yb = y + 0.004
+        self.quad(mat_back, (x0, yb, z0), (x0, yb, z1), (x1, yb, z1), (x1, yb, z0))
+
+    def arrow_right(self, mat, xc, zc, size, y):
+        """A green arrow pointing +X (the driver's right) in the y plane, facing -Y."""
+        s = size
+        shaft = [(-0.42 * s, -0.09 * s), (0.08 * s, -0.09 * s), (0.08 * s, 0.09 * s), (-0.42 * s, 0.09 * s)]
+        self.quad(mat, *[(xc + u, y, zc + v) for u, v in shaft])
+        head = [(0.02 * s, -0.27 * s), (0.44 * s, 0.0), (0.02 * s, 0.27 * s)]
+        self.tri(mat, *[(xc + u, y, zc + v) for u, v in head])
 
 
-def _merge(parts):
-    Ps, Ts, UVs, Ms = [], [], [], []
-    off = 0
-    for P, T, UV, M in parts:
-        Ps.append(P)
-        Ts.append(T + off)
-        UVs.append(UV)
-        Ms.append(M)
-        off += len(P)
-    return np.vstack(Ps), np.vstack(Ts), np.vstack(UVs), np.concatenate(Ms)
+def _head(parts, lens, backplate=False, arrow=False, hanger_to=None):
+    """Housing + visors (+ screen / arrow plate) around a lens set; returns the housing's (x0, x1, z0, z1)."""
+    xc, yf, lamps = _lamps(lens)
+    zb = lamps[0][0] - lamps[0][1] - 0.075
+    zt = lamps[2][0] + lamps[2][1] + 0.06
+    hw = 0.17
+    x0, x1 = xc - hw, xc + hw
+    face = yf + 0.008                       # the housing's front just behind the lens faces
+    parts.box(MAT_HOUSING, x0, face, zb, x1, face + HOUSING_DEPTH, zt)
+    for zc, _r in lamps:
+        parts.visor(MAT_VISOR, xc, face, zc)
+    if backplate:
+        mx, mz, rim = 0.16, 0.15, 0.035
+        parts.plate(MAT_WHITE, MAT_RIM, x0 - mx, zb - mz, x1 + mx, zt + mz, face + 0.06, rim)
+    if arrow:                               # beside the RED (top) lens, on the driver's right (+X)
+        zr = lamps[2][0]
+        s = 0.32
+        px0 = x1 + 0.025
+        parts.plate(MAT_WHITE, MAT_RIM, px0, zr - s / 2, px0 + s, zr + s / 2, face - 0.004, 0.016)
+        parts.arrow_right(MAT_ARROW, px0 + s / 2, zr, s * 0.78, face - 0.008)
+        parts.box(MAT_HOUSING, x1 - 0.01, face + 0.02, zr - 0.04, px0 + 0.02, face + 0.06, zr + 0.04)   # bracket
+    if hanger_to is not None:
+        parts.box(MAT_GALV, xc - 0.03, face + 0.08, zt, xc + 0.03, face + 0.14, hanger_to)
+    return x0, x1, zb, zt
 
 
-def _write_shape(name: str, materials: list[str], parts):
-    P, T, UV, M = _merge(parts)
-    for out_dir in (REPO_OUT, UNPACKED_OUT):
-        out_dir.mkdir(parents=True, exist_ok=True)
-        cdae.write(str(out_dir / f"{name}.cdae"), P, T, uvs=UV, material=materials, tri_materials=M,
-                   object_name=name, close=False)
+def _kerb_head(parts, kerb, pole_r, **kw):
+    """The kerb head moved onto a mast of radius pole_r (its housing's back on the mast's front) and lowered."""
+    xc, yf, _ = _lamps(kerb)
+    dy = (-(pole_r + 0.005) - HOUSING_DEPTH - 0.008) - yf
+    lens = _moved(kerb, (-xc, dy, KERB_DZ))
+    x0, x1, zb, zt = _head(parts, lens, **kw)
+    yback = -(pole_r + 0.005)
+    for z in (zb + 0.12, zt - 0.12):        # two clamp brackets to the mast
+        parts.box(MAT_GALV, -0.05, yback, z - 0.03, 0.05, 0.0, z + 0.03)
+    return lens, zt
 
 
-def _write_materials():
-    vfs_base = "/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights"
+def build_variant(name, kerb, over):
+    parts = Parts()
+    lenses = []
+    cant = name.startswith("lt_tl_cantilever")
+    r, top = (CANT_R, CANT_TOP) if cant else (STRAIGHT_R, STRAIGHT_TOP)
+    parts.cylinder(MAT_GALV, (0, 0, -0.30), (0, 0, top), r, seg=14)
+    parts.cylinder(MAT_GALV, (0, 0, top), (0, 0, top + 0.04), r * 1.15, seg=14)     # cap
+    parts.box(MAT_GALV, -0.17, -0.17, -0.02, 0.17, 0.17, 0.03)                     # base flange
+    backplate = name.endswith("_backplate")
+    lens, zt = _kerb_head(parts, kerb, r, backplate=backplate, arrow=name == "lt_tl_pole_arrow")
+    assert abs(zt - HEAD_TOP_Z) < 0.04, f"kerb head top {zt:.3f} != {HEAD_TOP_Z}"
+    lenses.append(lens)
+    if cant:
+        parts.cylinder(MAT_GALV, (0.0, ARM_Y, ARM_Z), (-ARM_LEN, ARM_Y, ARM_Z), 0.065, seg=10)
+        parts.cylinder(MAT_GALV, (0.0, ARM_Y, ARM_Z - 0.95), (-2.3, ARM_Y, ARM_Z - 0.05), 0.03, seg=8)   # tie rod
+        _head(parts, over, backplate=backplate, hanger_to=ARM_Z - 0.04)
+        lenses.append(over)
+    return parts, lenses
 
-    def _mat(name, pid, base_col, rough, metal, ground="METAL", emissive=False, base_map=None, emi_map=None):
-        st = {"baseColorFactor": base_col, "roughnessFactor": rough, "metallicFactor": metal}
-        if base_map:
-            st["baseColorMap"] = f"{vfs_base}/{base_map}"
-            st["normalMap"] = f"{vfs_base}/lt_tl_flat_n.dds"
-        if emissive and emi_map:
-            st["emissiveMap"] = f"{vfs_base}/{emi_map}"
-            st["emissiveFactor"] = [1.0, 1.0, 1.0]
-        return {
-            "name": name, "mapTo": name, "class": "Material", "persistentId": pid,
-            "version": 1.5, "groundmodelName": ground, "Stages": [st, {}, {}, {}], "doubleSided": False,
-        }
 
-    pole_col = [0.54, 0.56, 0.57, 1.0]
-    housing_col = [0.10, 0.11, 0.12, 1.0]
-    mat_doc = {
-        MAT_ST_POLE_BOOM: _mat(MAT_ST_POLE_BOOM, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a1", pole_col, 0.45, 0.65),
-        MAT_ST_BASE_BOOM: _mat(MAT_ST_BASE_BOOM, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a2", [0.48, 0.49, 0.50, 1.0], 0.80, 0.0, "CONCRETE"),
-        MAT_ST_POLE_ITAL: _mat(MAT_ST_POLE_ITAL, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a3", pole_col, 0.45, 0.65),
-        MAT_ST_LENS_G: _mat(MAT_ST_LENS_G, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a4", [1.0, 1.0, 1.0, 1.0], 0.25, 0.05, "GLASS", emissive=True, base_map="lt_tl_lens_g_d.dds", emi_map="lt_tl_lens_g_e.dds"),
-        MAT_ST_LENS_R: _mat(MAT_ST_LENS_R, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a9", [1.0, 1.0, 1.0, 1.0], 0.25, 0.05, "GLASS", emissive=True, base_map="lt_tl_lens_r_d.dds", emi_map="lt_tl_lens_r_e.dds"),
-        MAT_ST_LENS_ITAL: _mat(MAT_ST_LENS_ITAL, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a5", [1.0, 1.0, 1.0, 1.0], 0.25, 0.05, "GLASS", emissive=True, base_map="lt_tl_lens_g_d.dds", emi_map="lt_tl_lens_g_e.dds"),
-        MAT_BACKPLATE: _mat(MAT_BACKPLATE, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a6", [1.0, 1.0, 1.0, 1.0], 0.35, 0.05, "METAL", emissive=False, base_map="lt_tl_ekranas_d.dds"),
-        MAT_HOUSING: _mat(MAT_HOUSING, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504a7", housing_col, 0.55, 0.10, "METAL"),
-        MAT_PED_LENS: _mat(MAT_PED_LENS, "7e3c9b12-4a81-5f20-b6d4-91c2a7e504aa", [1.0, 1.0, 1.0, 1.0], 0.25, 0.05, "GLASS", emissive=True, base_map="lt_tl_ped_d.dds", emi_map="lt_tl_ped_e.dds"),
+# ---------------------------------------------------------------- writer
+def _fmt(a):
+    return " ".join(f"{v:.6g}" for v in np.asarray(a, float).ravel())
+
+
+def write_dae(path: Path, name: str, lods):
+    """lods: [(size, parts, lenses)]. One geometry per LOD, the lens triangles under the stock material symbol."""
+    g_xml, n_xml = [], []
+    mats_used = set()
+    for size, parts, lenses in lods:
+        gid = f"geom-{name}_L{size}"
+        P, N, C, U, tris = [], [], [], [], []
+        base = 0
+        blocks = []
+        L = {k: np.concatenate([ln[k] for ln in lenses]) for k in ("pos", "nrm", "col", "uv")}
+        blocks.append((LENS_MAT, L["pos"], L["nrm"], L["col"], L["uv"]))
+        for mat in OUR_MATS:
+            if mat not in parts.by_mat:
+                continue
+            pos = np.concatenate([t[0] for t in parts.by_mat[mat]])
+            nrm = np.concatenate([t[1] for t in parts.by_mat[mat]])
+            blocks.append((mat, pos, nrm, np.ones((len(pos), 3)), np.full((len(pos), 2), 0.5)))
+        for mat, pos, nrm, col, uv in blocks:
+            n = len(pos)
+            P.append(pos), N.append(nrm), C.append(col), U.append(uv)
+            idx = np.arange(base, base + n)
+            tris.append((mat, n // 3, idx))
+            base += n
+            mats_used.add(mat)
+        P, N, C, U = (np.concatenate(x) for x in (P, N, C, U))
+        tri_xml = []
+        for mat, count, idx in tris:
+            p = np.repeat(idx[:, None], 4, 1).ravel()
+            tri_xml.append(
+                f'<triangles material="{mat}" count="{count}">'
+                f'<input semantic="VERTEX" source="#{gid}-vertices" offset="0"/>'
+                f'<input semantic="NORMAL" source="#{gid}-normals" offset="1"/>'
+                f'<input semantic="COLOR" source="#{gid}-colors" offset="2" set="0"/>'
+                f'<input semantic="TEXCOORD" source="#{gid}-map1" offset="3" set="0"/>'
+                f'<p>{" ".join(map(str, p))}</p></triangles>')
+
+        def source(sid, arr, params):
+            arr = np.asarray(arr, float)
+            k = arr.shape[1]
+            prm = "".join(f'<param name="{p}" type="float"/>' for p in params)
+            return (f'<source id="{gid}-{sid}"><float_array id="{gid}-{sid}-array" count="{arr.size}">{_fmt(arr)}'
+                    f'</float_array><technique_common><accessor source="#{gid}-{sid}-array" count="{len(arr)}" '
+                    f'stride="{k}">{prm}</accessor></technique_common></source>')
+        g_xml.append(
+            f'<geometry id="{gid}" name="{name}_L{size}"><mesh>'
+            + source("positions", P, "XYZ") + source("normals", N, "XYZ") + source("colors", C, "RGB")
+            + source("map1", U, "ST")
+            + f'<vertices id="{gid}-vertices"><input semantic="POSITION" source="#{gid}-positions"/></vertices>'
+            + "".join(tri_xml) + "</mesh></geometry>")
+        binds = "".join(f'<instance_material symbol="{m}" target="#{m}-material"/>' for m in [b[0] for b in blocks])
+        n_xml.append(f'<node id="{name}_L{size}" name="{name}_L{size}"><instance_geometry url="#{gid}">'
+                     f'<bind_material><technique_common>{binds}</technique_common></bind_material>'
+                     f'</instance_geometry></node>')
+    eff = "".join(f'<effect id="{m}"><profile_COMMON><technique sid="common"><phong><diffuse><color>1 1 1 1</color>'
+                  f'</diffuse></phong></technique></profile_COMMON></effect>' for m in sorted(mats_used))
+    mat = "".join(f'<material id="{m}-material" name="{m}"><instance_effect url="#{m}"/></material>'
+                  for m in sorted(mats_used))
+    text = ('<?xml version="1.0" encoding="utf-8"?>\n'
+            '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">'
+            '<asset><contributor><authoring_tool>BeamNG.Earth Vilnius build_lt_traffic_lights.py</authoring_tool>'
+            '</contributor><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>'
+            f'<library_effects>{eff}</library_effects><library_materials>{mat}</library_materials>'
+            f'<library_geometries>{"".join(g_xml)}</library_geometries>'
+            '<library_visual_scenes><visual_scene id="Scene" name="Scene">'
+            f'<node id="base00" name="base00"><node id="start01" name="start01">{"".join(n_xml)}</node></node>'
+            '<node id="nulldetail1" name="nulldetail1"/>'
+            '</visual_scene></library_visual_scenes><scene><instance_visual_scene url="#Scene"/></scene></COLLADA>\n')
+    path.write_text(text, encoding="utf-8")
+
+
+def materials():
+    def m(name, pid, col, rough, metal, ground="METAL", double=False):
+        return {"name": name, "mapTo": name, "class": "Material", "persistentId": pid, "version": 1.5,
+                "groundmodelName": ground,
+                "Stages": [{"baseColorFactor": col, "roughnessFactor": rough, "metallicFactor": metal}, {}, {}, {}],
+                "doubleSided": double}
+    return {
+        MAT_GALV: m(MAT_GALV, "4b1f6a30-6c2e-5d41-9e7a-2f0c1d5b7a01", [0.56, 0.58, 0.59, 1.0], 0.42, 0.75),
+        MAT_HOUSING: m(MAT_HOUSING, "4b1f6a30-6c2e-5d41-9e7a-2f0c1d5b7a02", [0.025, 0.027, 0.03, 1.0], 0.55, 0.05),
+        MAT_VISOR: m(MAT_VISOR, "4b1f6a30-6c2e-5d41-9e7a-2f0c1d5b7a03", [0.02, 0.022, 0.025, 1.0], 0.6, 0.05, double=True),
+        MAT_WHITE: m(MAT_WHITE, "4b1f6a30-6c2e-5d41-9e7a-2f0c1d5b7a04", [0.86, 0.87, 0.88, 1.0], 0.32, 0.0),
+        MAT_RIM: m(MAT_RIM, "4b1f6a30-6c2e-5d41-9e7a-2f0c1d5b7a05", [0.02, 0.02, 0.022, 1.0], 0.5, 0.0),
+        MAT_ARROW: m(MAT_ARROW, "4b1f6a30-6c2e-5d41-9e7a-2f0c1d5b7a06", [0.0, 0.42, 0.2, 1.0], 0.4, 0.0),
+        MAT_BACK: m(MAT_BACK, "4b1f6a30-6c2e-5d41-9e7a-2f0c1d5b7a07", [0.16, 0.17, 0.18, 1.0], 0.5, 0.3),
     }
-    for out_dir in (REPO_OUT, UNPACKED_OUT):
-        out_dir.mkdir(parents=True, exist_ok=True)
-        with open(out_dir / "main.materials.json", "w", encoding="utf-8") as fh:
-            json.dump(mat_doc, fh, indent=2)
 
 
-def build_all():
-    # Clean old unused atlas DDS files so VRAM stays super lean (<= 4 MB)
-    for out_dir in (REPO_OUT, UNPACKED_OUT):
-        for old_dds in ("lt_tl_atlas_d.dds", "lt_tl_atlas_n.dds", "lt_tl_atlas_e.dds", "lt_tl_lens_d.dds", "lt_tl_lens_e.dds"):
-            p = out_dir / old_dds
-            if p.is_file():
-                p.unlink()
+# ---------------------------------------------------------------- check
+def check(out_dir: Path, stock_bytes: bytes | None = None) -> list[str]:
+    """Problems of the built heads ([] = all good): each variant's lens triangles bound to the stock
+    instanced_trafficlight material, its UVs non-degenerate and (given the stock file) identical to the stock lens UVs."""
+    problems = []
+    stock_uv = None
+    if stock_bytes is not None:
+        st = _lens(stock_bytes, "_L250")
+        stock_uv = np.concatenate([st["kerb"]["uv"], st["over"]["uv"]])
+    for v in VARIANTS:
+        p = out_dir / f"{v}.dae"
+        if not p.is_file():
+            problems.append(f"{v}: missing")
+            continue
+        root = ET.parse(p).getroot()
+        for g in root.findall(".//c:library_geometries/c:geometry", NS):
+            mesh = g.find("c:mesh", NS)
+            tri = [t for t in mesh.findall("c:triangles", NS) if t.get("material") == LENS_MAT]
+            if len(tri) != 1:
+                problems.append(f"{v} {g.get('id')}: {len(tri)} {LENS_MAT} blocks")
+                continue
+            uvsrc = mesh.find(f".//c:source[@id='{g.get('id')}-map1']", NS)
+            U = np.array(uvsrc.find("c:float_array", NS).text.split(), float).reshape(-1, 2)
+            idx = np.array(tri[0].find("c:p", NS).text.split(), int).reshape(-1, 4)[:, 3]
+            uv = U[idx]
+            if np.ptp(uv[:, 0]) < 0.1 or np.ptp(uv[:, 1]) < 0.3:
+                problems.append(f"{v} {g.get('id')}: degenerate lens UVs u[{uv[:, 0].min():.3f},{uv[:, 0].max():.3f}]")
+            if stock_uv is not None and g.get("id").endswith("_L250"):
+                n = len(uv)
+                ref = stock_uv[:n] if n <= len(stock_uv) else None
+                if ref is None or not np.allclose(uv, ref, atol=1e-5):
+                    problems.append(f"{v}: lens UVs differ from the stock lens UVs")
+        binds = {b.get("symbol") for b in root.iter(f"{{{NS['c']}}}instance_material")}
+        if LENS_MAT not in binds:
+            problems.append(f"{v}: no {LENS_MAT} binding")
+    return problems
 
-    with tempfile.TemporaryDirectory() as td:
-        tex = _make_textures(Path(td))
-        for out_dir in (REPO_OUT, UNPACKED_OUT):
-            _encode_dds(tex["lens_g_d"], out_dir / "lt_tl_lens_g_d.dds", "BC7_UNORM_SRGB")
-            _encode_dds(tex["lens_g_e"], out_dir / "lt_tl_lens_g_e.dds", "BC1_UNORM")
-            _encode_dds(tex["lens_r_d"], out_dir / "lt_tl_lens_r_d.dds", "BC7_UNORM_SRGB")
-            _encode_dds(tex["lens_r_e"], out_dir / "lt_tl_lens_r_e.dds", "BC1_UNORM")
-            _encode_dds(tex["ekranas_d"], out_dir / "lt_tl_ekranas_d.dds", "BC7_UNORM_SRGB")
-            _encode_dds(tex["ped_d"], out_dir / "lt_tl_ped_d.dds", "BC7_UNORM_SRGB")
-            _encode_dds(tex["ped_e"], out_dir / "lt_tl_ped_e.dds", "BC1_UNORM")
-            _encode_dds(tex["flat_n"], out_dir / "lt_tl_flat_n.dds", "BC5_UNORM")
 
-    # 1. Single-aspect green-lit & red-lit stock curved cantilever booms
-    mg, dec_g = _clone_reskin_cdae(
-        GAME_CONTENT / "art_shapes.zip", "art/shapes/objects/s_trafficlight_boom_sn.cdae",
-        "lt_tl_stock_cantilever_g",
-        {"wca_objects1": MAT_ST_POLE_BOOM, "concrete_plain": MAT_ST_BASE_BOOM, "instanced_trafficlight": MAT_ST_LENS_G},
-    )
-    mr, _ = _clone_reskin_cdae(
-        GAME_CONTENT / "art_shapes.zip", "art/shapes/objects/s_trafficlight_boom_sn.cdae",
-        "lt_tl_stock_cantilever_r",
-        {"wca_objects1": MAT_ST_POLE_BOOM, "concrete_plain": MAT_ST_BASE_BOOM, "instanced_trafficlight": MAT_ST_LENS_R},
-    )
-    ms, _ = _clone_reskin_cdae(
-        GAME_CONTENT / "levels" / "italy.zip", "levels/italy/art/shapes/buildings/italy_traffic_light_ns_pd_right.cdae",
-        "lt_tl_stock_straight",
-        {"italy_poles_lights_etc": MAT_ST_POLE_ITAL, "trafficlight": MAT_ST_LENS_ITAL},
-    )
-
-    # Derive exact boom metrics from s_trafficlight_boom_sn.cdae bounds for sign Z & backplate alignment
-    m0 = dec_g["meshes"][0]
-    v = np.frombuffer(m0["verts"][2], dtype=np.float32).reshape(-1, 3).copy()
-    v[:, 0] += (-6.0 - float(v[:, 0].min()))
-    arm_att = v[(v[:, 0] < -0.5) & (v[:, 0] > -1.5)]
-    arm_attach_z = float(arm_att[:, 2].min()) if len(arm_att) else 5.39
-    shaft_head_top_z = 3.55  # top of lower shaft repeater head on s_trafficlight_boom_sn
-    sign_merge_z = round(0.5 * (shaft_head_top_z + arm_attach_z), 2)  # cleanly centered between repeater & arm bracket
-    metrics = {
-        "overhead_head_xyz": [-5.44, 0.10, 5.87],
-        "shaft_head_top_z": shaft_head_top_z,
-        "arm_attach_z": round(arm_attach_z, 2),
-        "sign_merge_z": sign_merge_z,
-    }
-    for out_dir in (REPO_OUT, UNPACKED_OUT):
-        (out_dir / "lt_tl_boom_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-
-    # 2. Clean 2-aspect pedestrian head (full [0..1] UV on lt_tl_ped_lens, matte charcoal housing)
-    _write_shape("bne_lt_tl_head_ped", [MAT_HOUSING, MAT_PED_LENS], [
-        _box_mesh(-0.14, -0.10, -0.32, 0.14, 0.10, 0.32, mat_id=0),
-        _box_mesh(-0.10, -0.23, 0.22, 0.10, -0.10, 0.25, mat_id=0),
-        _box_mesh(-0.10, -0.23, -0.06, 0.10, -0.10, -0.03, mat_id=0),
-        _front_quad(-0.125, -0.105, -0.30, 0.125, 0.30, mat_id=1),
-    ])
-
-    # 3. Solid white rounded-corner backplates (full [0..1] UV on lt_tl_ekranas_d.dds)
-    _write_shape("lt_tl_backplate_rect", [MAT_BACKPLATE], [
-        _box_mesh(-0.29, 0.0, -0.58, 0.29, 0.025, 0.58, mat_id=0),
-    ])
-    _write_shape("lt_tl_backplate_l", [MAT_BACKPLATE], [
-        _box_mesh(-0.29, 0.0, -0.58, 0.29, 0.025, 0.58, mat_id=0),
-        _box_mesh(0.29, 0.0, -0.58, 0.62, 0.025, -0.06, mat_id=0),
-    ])
-
-    _write_materials()
-    total_bytes = sum(p.stat().st_size for p in REPO_OUT.glob("*.dds"))
-    print(f"Built single-aspect green/red booms + clean ped head + ekranas + 8 DDS ({total_bytes / (1024 * 1024):.2f} MB)")
-    print(f"Derived boom metrics: {metrics}")
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--game-content", default=str(GAME_CONTENT))
+    ap.add_argument("--out", action="append", help="output folder (repeatable; default the repo mod folder)")
+    ap.add_argument("--check", help="only check the .dae files in this folder")
+    a = ap.parse_args(argv)
+    stock = _stock_dae_bytes(Path(a.game_content))
+    if a.check:
+        probs = check(Path(a.check), stock)
+        print("\n".join(probs) if probs else "OK: 4 variants, instanced_trafficlight bound, stock lens UVs intact")
+        return 1 if probs else 0
+    l250, l30 = _lens(stock, "_L250"), _lens(stock, "_L30")
+    outs = [Path(o) for o in (a.out or [str(REPO_OUT)])]
+    report = {}
+    for v in VARIANTS:
+        lods = []
+        for size, lens in ((250, l250), (30, l30)):
+            parts, lenses = build_variant(v, lens["kerb"], lens["over"])
+            lods.append((size, parts, lenses))
+        for o in outs:
+            o.mkdir(parents=True, exist_ok=True)
+            write_dae(o / f"{v}.dae", v, lods)
+        report[v] = {"lens_tris_L250": int(sum(len(x["pos"]) for x in lods[0][2]) // 3),
+                     "other_tris_L250": int(sum(len(t) for t in lods[0][1].by_mat.values()))}
+    for o in outs:
+        p = o / "main.materials.json"
+        cur = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+        cur.update(materials())
+        p.write_text(json.dumps(cur, indent=2) + "\n", encoding="utf-8")
+        probs = check(o, stock)
+        if probs:
+            print("\n".join(probs))
+            return 1
+    print(json.dumps({"head_top_z": HEAD_TOP_Z, "sign_floor_z": SIGN_FLOOR_Z, "variants": report}, indent=1))
+    return 0
 
 
 if __name__ == "__main__":
-    build_all()
+    sys.exit(main())
