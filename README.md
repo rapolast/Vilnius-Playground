@@ -7,29 +7,29 @@ real curvature of the Earth.
 **TLDR:** a streamed, 1:1 scale Earth for BeamNG.drive (beta).
 
 ## Vilnius-Playground Fork (`rapolast/Vilnius-Playground`)
-This fork (`vilnius-playground` branch, synced to upstream **BeamNG.Earth v1.11.3-beta**) extends BeamNG.Earth with a high-detail Vilnius, Lithuania build:
+This fork (`vilnius-playground` branch, synced to upstream **BeamNG.Earth v1.11.4-beta**) extends BeamNG.Earth with a high-detail Vilnius, Lithuania build:
 - **Launch & management:** `vilnius_manager.bat` (all-in-one menu) and `run_vilnius.bat` (32 GB desktop profile: `BNGE_MAX_RAM_GB=16`, `BNGE_SERVER_CORES=3`, `--workers 3`, `--road-processes 3`, `50 GB` disk cache, `--sea on` for Neris/Vilnia river carving).
 - **Terrain & buildings:** Geoportal.lt 1 m LiDAR DTM, `ORT10LT` / `vilnius_2024` orthophoto, `Pastatai_3D` + `Vilnius_mesh_2022` buildings (`1,087` pre-compiled binary `.cdae` LoD2/skyline chunks + live 2-tier streamer), and hand-built `.cdae` landmarks (`cathedral_belltower`, `gediminas_hilltop`, `cup_*`, `baltasis_*`).
 - **Streets & traffic:** Vilnius district PBR road surfaces, KET road markings (`1.11`, `1.13.3`, `1.16`, `1.32`), modular traffic lights, Mapillary KET signs, trolleybus overhead wires, `CarriagewayMask` roadside clearance, and VVT bus/trolleybus traffic (`LTBUS*`).
 - **Whole-city pre-cache & tooling:** Headless fast pre-cache (`vilnius_manager.bat` `[W] -> [H]`, warm 10-worker pool via `server/vilniusprecache.py`), single-chunk `.cdae` recompiler (`tools/recompile_vilnius_chunk.py`), and offline junction/corridor verifiers (`tools/debug_junction_plot.py`, `tools/verify_vilnius_junction.py`).
 - **Technical runbooks:** See [skill.md](skill.md) and `.agents/skills/vilnius-*/SKILL.md`.
 
-**Download (BeamNG.Earth 1.11.3 beta; all releases: [latest release](https://github.com/TecnaGamer/BeamNG.Earth/releases/latest)):**
+**Download (BeamNG.Earth 1.11.4 beta; all releases: [latest release](https://github.com/TecnaGamer/BeamNG.Earth/releases/latest)):**
 
 | Your system | Download (direct) | Then |
 |---|---|---|
-| Windows PC | [BeamNG.Earth-1.11.3-beta.exe](https://github.com/TecnaGamer/BeamNG.Earth/releases/download/v1.11.3-beta/BeamNG.Earth-1.11.3-beta.exe) | Start Steam, double-click it (if Windows warns: More info, then Run anyway), keep the console window open. |
-| Linux PC or Steam Deck (Desktop Mode) | [BeamNG.Earth-1.11.3-beta-x86_64.AppImage](https://github.com/TecnaGamer/BeamNG.Earth/releases/download/v1.11.3-beta/BeamNG.Earth-1.11.3-beta-x86_64.AppImage) | Start Steam, make it executable (`chmod +x`), run it. |
-| Hosting a BeamMP server | [BeamNG.Earth-BeamMP-Server-1.11.3-beta.zip](https://github.com/TecnaGamer/BeamNG.Earth/releases/download/v1.11.3-beta/BeamNG.Earth-BeamMP-Server-1.11.3-beta.zip) | Unzip into your server and add BeamMP's own server program from their releases. |
+| Windows PC | [BeamNG.Earth-1.11.4-beta.exe](https://github.com/TecnaGamer/BeamNG.Earth/releases/download/v1.11.4-beta/BeamNG.Earth-1.11.4-beta.exe) | Start Steam, double-click it (if Windows warns: More info, then Run anyway), keep the console window open. |
+| Linux PC or Steam Deck (Desktop Mode) | [BeamNG.Earth-1.11.4-beta-x86_64.AppImage](https://github.com/TecnaGamer/BeamNG.Earth/releases/download/v1.11.4-beta/BeamNG.Earth-1.11.4-beta-x86_64.AppImage) | Start Steam, make it executable (`chmod +x`), run it. |
+| Hosting a BeamMP server | [BeamNG.Earth-BeamMP-Server-1.11.4-beta.zip](https://github.com/TecnaGamer/BeamNG.Earth/releases/download/v1.11.4-beta/BeamNG.Earth-BeamMP-Server-1.11.4-beta.zip) | Unzip into your server and add BeamMP's own server program from their releases. |
 
 Not sure? Windows: the `.exe`. Linux or Steam Deck: the `.AppImage`. Then in the game: Freeroam, pick the **BeamNG.Earth**
 level. Step by step: [Install and play](#install-and-play).
-Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the release page](https://github.com/TecnaGamer/BeamNG.Earth/releases/tag/v1.11.3-beta).
+Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the release page](https://github.com/TecnaGamer/BeamNG.Earth/releases/tag/v1.11.4-beta).
 
 **Install:** run the download; it installs the mod and starts the server and the game ([Install and play](#install-and-play)).
 **Chat and help:** [discord.gg/tgf](https://discord.gg/tgf), #beamng-earth. **Support:** [Ko-fi](https://ko-fi.com/tecnagamer) or [Patreon](https://www.patreon.com/tecnagamer).
 
-Status: beta (see VERSION). Tested on BeamNG.drive 0.40.6 on Linux (Vulkan); the Steam Deck was last tested on 0.40.3. See
+Status: beta (see VERSION). Driven and tested on BeamNG.drive 0.40.6 on Linux (Vulkan); also loaded and checked on 0.41.0 (startup, engine patches, UI), driving not yet tested there; the Steam Deck was last tested on 0.40.3. See
 [docs/ROADMAP.md](docs/ROADMAP.md) for what is coming.
 
 **Community:** join the TGForever Discord, **[discord.gg/tgf](https://discord.gg/tgf)**, and head to the
@@ -661,6 +661,8 @@ docstring; for the .exe run `tools/build_bootloader.py` first: a bootloader buil
 false positives); GitHub Actions (`.github/workflows/release.yml`) builds both and publishes the release `v<VERSION>`
 whenever `main` gets a `VERSION` without one. Release zip of the source: `python3 tools/package.py`.
 
+BeamNG.Earth can follow any of the 13 official BeamNG.drive interface languages. Each language's catalog covers all 1,210 shared keys of the in-game interface and the launcher; anything missing falls back to English. The launcher follows the system language (`--language pl-PL` or `BNE_LANGUAGE=pl-PL` chooses another). The Add-ons page is still in English. [Localization guide](docs/LOCALIZATION.md)
+
 Tests: `cd server && python3 -m unittest discover -s tests -t tests` and
 `cd mod/tests && for f in test_*.lua; do luajit $f; done` (no luajit: `pip install lupa`, then
 `python3 tools/run_lua_tests.py`).
@@ -833,6 +835,9 @@ The repository contains only code; all map data is downloaded at runtime and cac
   Traffic add-on (with permission); close-up jet sound from Pixabay.
 - Climate zones (the forest sounds' set): Beck et al. (2023), High-resolution (1 km) Köppen-Geiger maps for
   1901–2099, Scientific Data 10, 724 (CC BY 4.0).
+- New Zealand building colours: roof colour proportions sampled from LINZ aerial imagery (CC BY 4.0, Toitū Te Whenua
+  Land Information New Zealand); building colour proportions derived from street-level imagery on Mapillary
+  (https://www.mapillary.com).
 Each source's terms apply to the downloaded data; the in-game window shows the attribution line.
 The full list of data sources, services, libraries, tools and references, with licences and the
 credit each one asks for, is in [CREDITS.md](CREDITS.md). [SOURCES.md](SOURCES.md) explains what each source does in
