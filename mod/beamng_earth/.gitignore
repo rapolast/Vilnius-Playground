@@ -1,0 +1,14 @@
+﻿# Heavy/baked binaries & runtime noise (added by junction migration 2026-12-20)
+*.cdae
+*.dae
+*.dds
+*.ter
+*.ter.depth.png
+**/lt_signs/
+**/lt_props/
+**/lt_traffic_lights/
+**/vilnius_lod2/textures/
+_backup_*/
+*.log
+.venv/
+__pycache__/
