@@ -4859,7 +4859,9 @@ def _measured_widths(feats, specs, widths):
             if sp.street is None:
                 out[j] = sp._replace(width=m[0], walk=m[1])
             elif m[0] <= sp.width + 5.:
-                out[j] = europewalks.finish_width(sp, m[0], measured_walk=m[1])
+                mid = feats.lonlat[(a + b) // 2]
+                out[j] = europewalks.finish_width(sp, m[0], measured_walk=m[1],
+                                                  vilnius=europewalks.in_vilnius(float(mid[0]), float(mid[1])))
     return _wall_capped(feats, out, widths)
 
 
@@ -4981,6 +4983,13 @@ def _wall_capped(feats, specs, widths):
         cw = room - 2.0 * outer
         if cw < floor:
             cw = max(floor, min(room, sp.width))    # (its sidewalks past the walls: the carriageway first)
+        mid = feats.lonlat[(a + b) // 2]
+        if sp.street is not None and europewalks.in_vilnius(float(mid[0]), float(mid[1])):
+            # (Vilnius: the carriageway keeps its floor and the sidewalks shrink to the walls' room, flush under 0.65 m:
+            # europewalks.clamp_to_walls)
+            cw = max(floor, min(sp.width, room - 2.0 * outer))
+            out[j] = europewalks.clamp_to_walls(europewalks.finish_width(sp, cw), (room - cw) / 2.0)
+            continue
         if cw >= sp.width - CAP_MIN_DW:
             continue
         out[j] = (sp._replace(width=cw) if sp.street is None else

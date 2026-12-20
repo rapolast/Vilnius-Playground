@@ -30,6 +30,7 @@ import citylamps  # noqa: E402
 import furniture  # noqa: E402
 import roadwear  # noqa: E402
 import vilniusads  # noqa: E402
+import vilniuscafes  # noqa: E402
 import vilniusmly  # noqa: E402
 import vilniusprops  # noqa: E402
 import vilniussigns  # noqa: E402
@@ -251,8 +252,33 @@ def evaluate_tile(slug: str, title: str, lat0: float, lon0: float, shared: dict,
                 if not mask.contains(float(c[0]), float(c[1]), margin_m=0.0):
                     mly["decal_off_road"] += 1
 
+    # 3c. outdoor cafe terraces (vilniuscafes.py) with the QC building rings: every set must keep the cafe kerb
+    # clearance (KERB_MIN_M + 0.65 m + its radius) from the carriageways
+    cafe_rows = []
+    lac, loc = np.array([la0, la1]), np.array([lo0, lo1])
+    cven = vilniuscafes.near(frame, lac, loc)
+    if cven and shared.get("rings_bb") is not None:
+        bb = shared["rings_bb"]
+        sel = np.flatnonzero((bb[:, 2] >= la0) & (bb[:, 0] <= la1) & (bb[:, 3] >= lo0) & (bb[:, 1] <= lo1))
+        rings = []
+        for k in sel.tolist():
+            r = np.asarray(shared["rings"][k], np.float64)
+            x, y = to_xy(r[:, 0], r[:, 1])
+            rings.append(np.column_stack((x, y)))
+        cout = vilniusprops.Out(box, mask=mask)
+        vilniuscafes.place(cven, rd, rings, cout, [list(r) for r in f_rows], dist_fn, mask=mask)
+        for it in cout.items:
+            mly["cafe_sets" if it[0].startswith("cafe_set") else "cafe_planters"] = mly.get(
+                "cafe_sets" if it[0].startswith("cafe_set") else "cafe_planters", 0) + 1
+            lim = vilniuscafes.KERB_CLEAR_M + (vilniuscafes.SET_R if it[0].startswith("cafe_set") else 0.0)
+            if mask.clearance_m(float(it[1]), float(it[2]), margin_m=0.0) < lim - 1e-6:
+                mly["cafe_kerb_viol"] = mly.get("cafe_kerb_viol", 0) + 1
+            cafe_rows.append(["ltp_" + it[0], float(it[1]), float(it[2]), float(ground_z(it[1], it[2]))])
+    mly.setdefault("cafe_sets", 0)
+    mly.setdefault("cafe_kerb_viol", 0)
+
     # Combine all solid road-side props/signs/lamps/ads for final clearance & float check
-    all_after_rows = list(mly_rows)
+    all_after_rows = list(mly_rows) + cafe_rows
     for r in sign_mounts:
         all_after_rows.append([r[0], float(r[1]), float(r[2]), float(ground_z(r[1], r[2]))])
     for it in p_after:
@@ -340,6 +366,13 @@ def main() -> int:
         "tree_lat": np.asarray(trees_npz["lat"], np.float64),
         "tree_lon": np.asarray(trees_npz["lon"], np.float64),
     }
+    try:                                    # (the building rings the cafe terraces need: their facades)
+        rings = json.load(open(DATA_ROOT / "city" / "vilnius_qc_buildings.json", encoding="utf-8"))["rings"]
+        shared["rings"] = rings
+        shared["rings_bb"] = np.array([[min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r),
+                                        max(p[1] for p in r)] if r else [0, 0, 0, 0] for r in rings], np.float64)
+    except (OSError, KeyError, ValueError):
+        shared["rings_bb"] = None
 
     targets = list(REPRO_TILES)
     if args.full_city:
@@ -386,7 +419,8 @@ def main() -> int:
     walk_fail = args.strict_walks and tot_walk_hits > 0
     print("mapillary street props: " + " | ".join(f"{k}={v}" for k, v in tot_mly.items()))
 
-    if tot_prop_viol > 0 or tot_tree_viol > 0 or max_float > 0.15 or walk_fail or tot_mly.get("decal_off_road", 0):
+    if tot_prop_viol > 0 or tot_tree_viol > 0 or max_float > 0.15 or walk_fail or tot_mly.get("decal_off_road", 0) \
+            or tot_mly.get("cafe_kerb_viol", 0):
         print("FAIL: P1-A roadside asset clearance gate failed.")
         return 1
     print("PASS: P1-A roadside asset clearance gate passed (0 violations).")

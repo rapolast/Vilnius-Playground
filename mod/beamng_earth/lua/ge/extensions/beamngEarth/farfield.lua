@@ -2189,8 +2189,14 @@ function M.update(gov, dt, cam, player, urgentImports)
     if not inst or (slowWait > 0 and not main) then break end
     if inst.material and not inst.mat and not inst.matFailed then
       if not satmat.exists(inst.material) then
+        local loading = (urgentImports or rebaseFill) or (gov and ((gov.isLoading and gov:isLoading()) or gov.loading == true))
+        if not loading then
+          if inst.prefetch then break end
+          if M._farMatLastAt and (now() - M._farMatLastAt) < 1000 then break end
+        end
         if not gov:try('material', 'far') then break end
         local t1 = now()
+        M._farMatLastAt = t1
         local ok, err = pcall(satmat.create, inst.material, inst.texture, inst.detail)
         if not ok then log('E', 'beamngEarth', 'far tile material failed: ' .. tostring(err)) end
         local ms = now() - t1

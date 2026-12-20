@@ -121,7 +121,7 @@ end
 local function makeStatic(shape, x, y, z, yaw, sx, sy, sz, collide)
   local o = createObject('TSStatic')
   o:setField('shapeName', 0, shape)
-  o:setField('collisionType', 0, collide and 'Visible Mesh' or 'None')
+  o:setField('collisionType', 0, 'None')
   o:setField('decalType', 0, 'None')
   o:setField('dynamic', 0, 'false')
   o.canSave = false

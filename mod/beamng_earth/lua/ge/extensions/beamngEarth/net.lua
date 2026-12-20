@@ -11,7 +11,7 @@ local framing = require('beamngEarth/framing')
 
 local M = {}
 
-M.HOST, M.PORT = '127.0.0.1', 47613
+M.HOST, M.PORT = '127.0.0.1', 20560
 -- A second game on one PC (tests: two BeamMP players) talks to its own server: BeamNG.drive.exe -bngeport 47614
 do
   local ok, args = pcall(function() return Engine.getStartingArgs() end)

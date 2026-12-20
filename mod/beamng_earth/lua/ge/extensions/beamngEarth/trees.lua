@@ -18,7 +18,7 @@ local clifftalus = require('beamngEarth/clifftalus')
 M.geoMoved, M.geoFlushed = 0, 0
 local townsigns = require('beamngEarth/townsigns')      -- the town signs' faces (their groups come with the tiles)
 
-M.PER_FRAME = 70        -- items made or removed per frame at most (round_fps_batch1: was 250; spreads cap churn across frames)
+M.PER_FRAME = 32        -- conservative items made/removed per pass while driving (was 70; avoids C++ Forest rebuild spikes)
 M.ROWS_PER_FRAME = 12000 -- rows of changing tiles looked at per frame at most (Lua time: 30000 averaged 2.5 ms)
 -- 2026-10-14: was { 300, 1 }, { 550, 0.5 }, { 900, 0.25 }, { 1e9, 0.12 }; the engine already draws far trees as
 -- billboards (their LODs), so our extra thinning made far forest sparse. Columbia: 48k -> 78k items, no frame cost seen.
@@ -45,8 +45,8 @@ M.GROUP_MAX_M = { tuft = 200, fern = 200, shrub = 250, desert_shrub = 250, rock 
   sub_transformer = 500, sub_fence = 200, lamplens = 800, high_mast_light = 800, fr_lantern_light = 800, fr_wood_pole = 800, eu_wood_pole = 800, fr_lantern = 500, fr_j1 = 300, fr_j3 = 300, fr_j6 = 300, fr_j4_l = 400, fr_j4_r = 400, fr_signpost = 500, lampglow = 6000, rrcross = 300, rrcross_eu = 300, rrflash = 400,
   rrflash_eu = 400, rrgate = 400, rrgate_l = 400, rrgate_eu = 400, rrgate_eu_l = 400, rrbuffer = 400, rrwalk = 250, catmast = 700, catmast_eu = 700, catpost = 700, catpost_eu = 700, lt_trolley_pole = 700, lt_trolley_pole_lamp = 700, lt_trolley_pole_lamp2 = 700, door = 120, hydrant = 200, bin = 200, bench = 200, bench_metal = 200, polelamp = 400,
   stop = 300, giveway = 300, signal = 500, signal_left = 500, fence = 150, wallsign_logistics = 800, wallsign_rentabox = 800, wallsign_lemon = 800, wallsign_turboburger = 500,
-  speed30 = 300, speed40 = 300, speed50 = 300, speed60 = 300, speed70 = 300, guardrail = 4000, guardrail_start = 4000, guardrail_end = 4000,
-  guardrail_back = 4000, guardrail_back_start = 4000, guardrail_back_end = 4000 }
+  speed30 = 300, speed40 = 300, speed50 = 300, speed60 = 300, speed70 = 300, guardrail = 1000, guardrail_start = 1000, guardrail_end = 1000,
+  guardrail_back = 1000, guardrail_back_start = 1000, guardrail_back_end = 1000 }
 -- The caps the readers use (the row pass, addTile's quick-reject radius, the band list, keepupMissing): the setting
 -- propDistance (tq383 stage 1, opt-in, not in a preset). At 'normal' this IS GROUP_MAX_M (the same table: no added
 -- work); at 'far' / 'farther' a table setPropDistance fills once, reading through to GROUP_MAX_M (__index) for every
@@ -175,13 +175,14 @@ end
 -- for every item in the level of each SHAPE touched (whatever its item type or Forest), so a frame making 300 items of
 -- ~20 shapes among ~130k items cost ~100 ms. A frame touches shapes whose items add up to SHAPE_ITEMS_PER_FRAME at most
 -- (at least one shape), and bushes (half of all items, one shape alone 34k) show near the player only.
-M.SHAPE_ITEMS_PER_FRAME = 4000
+M.SHAPE_ITEMS_PER_FRAME = 1200  -- (was 4000; cuts C++ Forest dirty-shape rebuild tick >3x)
+M.MAX_SHAPES_PER_PASS = 2       -- hard cap on distinct Forest shapes touched per driving pass
 -- A tree frame's Lua time (checked after every item made or removed, and every CHECK_ROWS rows looked at): the item
 -- budget alone let frames run 30-180 ms when their items' shapes loaded for the first time or new Forests were made
 -- (2026-10-26, a Fells Point drive: 119 tree frames of 8 ms or more, 24.8 ms on average, two thirds of it
 -- making Forests). More while the world loads (core: the governor's loading mode, a teleport or the car standing), none
 -- in the governor's heavy frames.
-M.FRAME_MS = 4.0          -- (2.5 for an evening, 2026-10-29: no steadier game time, and the trees, poles and
+M.FRAME_MS = 2.5          -- (soft driving cap <= 2.5 ms/frame to prevent sea+trees hitches; fill frames keep full budget)
                           -- signs fell 2,000+ items behind at 70-120 mph, their collision late)
 M.LOADING_FRAME_MS = 12.0
 -- A plain stop (the car under 1 m/s for 3 s, no cover): a backlog of tiles took 8-10 ms of tree passes every few seconds
@@ -206,7 +207,7 @@ M.POOL_SPARE_CALM = 32
 -- ... and POOL_SPARE_DRIVE while driving or stopped (0: none), made at the end of a pass that made no Forest and loaded
 -- no new shape even when it changed items: a new tile's first items then wait for no Forest of their own (~9 ms,
 -- FORESTS_PER_FRAME) in the pass that reaches them (keep-up measure 2026-11-13, tools/keepup.py)
-M.POOL_SPARE_DRIVE = 2
+M.POOL_SPARE_DRIVE = 0          -- (was 2; defer new Forest creation out of driving frames to avoid 200+ ms stalls)
 -- The engine tells shapes apart by their path, so a tile's items use one of SHAPE_VARIANTS spellings of each shape's
 -- path ('dir/./name', 'dir/././name', ...: the same file, a shape of its own), which splits the big populations (one
 -- beech ~7.7k items: a frame touching it cost ~4-9 ms). A variant's first items cost one ~12 ms frame (its load).
@@ -538,12 +539,12 @@ M.CATALOG.guardrail_back = { { '/art/shapes/objects/italy_guardrails_basic', 0.9
 M.CATALOG.guardrail_back_start = { { '/art/shapes/objects/italy_guardrails_basic_end_ccw', 0.9 } }
 M.CATALOG.guardrail_back_end = { { '/art/shapes/objects/italy_guardrails_basic_end_cw', 0.9 } }
 -- Collision is enabled only inside M.SOLID_M by the common Forest-item path; farther rails stay render-only.
-M.GROUP_MAX_M.guardrail = 4000
-M.GROUP_MAX_M.guardrail_start = 4000
-M.GROUP_MAX_M.guardrail_end = 4000
-M.GROUP_MAX_M.guardrail_back = 4000
-M.GROUP_MAX_M.guardrail_back_start = 4000
-M.GROUP_MAX_M.guardrail_back_end = 4000
+M.GROUP_MAX_M.guardrail = 1000
+M.GROUP_MAX_M.guardrail_start = 1000
+M.GROUP_MAX_M.guardrail_end = 1000
+M.GROUP_MAX_M.guardrail_back = 1000
+M.GROUP_MAX_M.guardrail_back_start = 1000
+M.GROUP_MAX_M.guardrail_back_end = 1000
 -- Median barriers (server medians.py) and mapped jersey / cable barriers (guardrails.py), in the same rows: the stock
 -- 3 m jersey barrier (it runs along its y axis: the rows' basis says so) and its sloped end; the mod's cable barrier
 -- (tools/build_median_props.py: four ropes and a post every 3 m).
@@ -571,9 +572,9 @@ M.CATALOG.jersey_end = { { '/art/shapes/objects/jerseybarrier_end', 0.88 } }
 M.CATALOG.cable = { { '/levels/beamng_earth/art/shapes/beamngEarth/bne_cable_barrier', 1.0 } }
 -- A pin flag (server golf.py, tools/build_golf_flag.py): 2.05 m, origin on the ground, pennant local +Y.
 M.CATALOG.golfflag = { { '/levels/beamng_earth/art/shapes/beamngEarth/bne_golf_flag', 2.05 } }
-M.GROUP_MAX_M.jersey = 4000
-M.GROUP_MAX_M.jersey_end = 4000
-M.GROUP_MAX_M.cable = 1500
+M.GROUP_MAX_M.jersey = 1000
+M.GROUP_MAX_M.jersey_end = 1000
+M.GROUP_MAX_M.cable = 800
 M.CATALOG.kantstolpe = { { '/levels/beamng_earth/art/shapes/beamngEarth/bne_kantstolpe', 1.05 } }   -- (Sweden's post)
 M.GROUP_MAX_M.kantstolpe = 800
 M.CATALOG.giveway_b1 = { { '/levels/beamng_earth/art/shapes/beamngEarth/bne_giveway_b1', 2.30 } }   -- (Sweden's yellow give-way)
@@ -738,7 +739,14 @@ for _, a in ipairs({
     { 'lamp_banner_city', 5.45, 300 },
     { 'lamp_banner_event', 5.45, 300 },
     { 'shop_sign_iron', 3.56, 220 },
-    { 'shop_sign_lit', 3.40, 220 } }) do
+    { 'shop_sign_lit', 3.40, 220 },
+    { 'cafe_set_open', 0.88, 180 },
+    { 'cafe_set_open2', 0.88, 180 },
+    { 'cafe_planter', 0.92, 160 },
+    { 'cafe_set_umbrella_cream', 2.53, 260 },
+    { 'cafe_set_umbrella_green', 2.53, 260 },
+    { 'cafe_set_umbrella_burgundy', 2.53, 260 },
+    { 'cafe_set_umbrella_charcoal', 2.53, 260 } }) do
   local grp = 'ltp_' .. a[1]
   M.CATALOG[grp] = { { LTP .. a[1], a[2] } }
   M.GROUP_MAX_M[grp] = a[3]
@@ -1861,23 +1869,23 @@ M.NEW_SHAPES_PER_FRAME = 2
 -- ... and NEW_SHAPES_FILL a pass in a fill (it was any number: the Steam Deck's warm level load had passes of 4-7 new
 -- shapes, 100-384 ms of the engine's tick each, 2026-11-13); the cover's warm-up shares it (WARM_PER_PASS)
 M.NEW_SHAPES_FILL = 3
-local touched, touchedItems, newShapes = {}, 0, 0
+local touched, touchedItems, touchedCount, newShapes = {}, 0, 0, 0
 local frameWork = { { made = 0, removed = 0, shapes = 0, items = 0, new = 0, forests = 0 },
   { made = 0, removed = 0, shapes = 0, items = 0, new = 0, forests = 0 } }     -- the last two passes' (M.frameWork)
 local workMade, workRemoved = 0, 0
 -- The last two passes' work ([1] the last): items made / removed, shapes touched and their items in the level, shapes
 -- new this session, Forests made.
 function M.frameWork() return frameWork end
-local newShapeCap = math.huge
+local newShapeCap, maxShapesCap = math.huge, math.huge
 local everMade = {}     -- shape -> true once it had items this session (the engine keeps it loaded)
 local everN = 0         -- (its count)
 local function allow(shape)
   if touched[shape] then return true end
   local n = pop[shape] or 0
   local new = not everMade[shape]
-  if next(touched) ~= nil and (touchedItems + n > M.SHAPE_ITEMS_PER_FRAME
+  if touchedCount > 0 and (touchedCount >= maxShapesCap or touchedItems + n > M.SHAPE_ITEMS_PER_FRAME
       or (new and newShapes >= newShapeCap)) then return false end
-  touched[shape], touchedItems = true, touchedItems + n
+  touched[shape], touchedItems, touchedCount = true, touchedItems + n, touchedCount + 1
   if new then everMade[shape], newShapes, everN = true, newShapes + 1, everN + 1 end
   return true
 end
@@ -2577,6 +2585,7 @@ function M.spareWanted(frameMs, cover)
 end
 
 local function topUpPool(frameMs, cover, elapsed)
+  if not cover and (frameMs or 0) < M.LOADING_FRAME_MS then return end   -- no new Forest creation while driving
   if #pool < M.spareWanted(frameMs, cover) and (frameMs or M.FRAME_MS) - elapsed() >= FOREST_CREATE_MS then
     pool[#pool + 1] = newForest():getID()
   end
@@ -2628,7 +2637,7 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
   if frameMs and frameMs <= 0 then return end
   frameN = frameN + 1
   if frameN % M.EVERY_N ~= 0 then return end
-  local limit = frameMs or M.FRAME_MS
+  local limit = (fill or not frameMs) and (frameMs or M.FRAME_MS) or math.min(frameMs, M.FRAME_MS)
   -- A skipped pass whose spare-Forest decision cannot read its time (the pool full, or the budget under
   -- FOREST_CREATE_MS: topUpPool's test is false for any elapsed >= 0) returns before the pass's stopwatch (an hptimer
   -- and a closure, ~100 B a skip: tq549). Any other pass starts it where it always did, before setup and the skip test,
@@ -2679,9 +2688,10 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
   workMade, workRemoved = M.made, M.removed
   newForests = 0
   M.lastShapeItems = touchedItems        -- the previous frame's (diagnostics)
-  touchedItems, newShapes = 0, 0
+  touchedItems, touchedCount, newShapes = 0, 0, 0
   if fill == nil then fill = frameMs ~= nil and frameMs >= M.LOADING_FRAME_MS end
   newShapeCap = frameMs == nil and math.huge or (fill and M.NEW_SHAPES_FILL or M.NEW_SHAPES_PER_FRAME)
+  maxShapesCap = (fill or frameMs == nil) and math.huge or M.MAX_SHAPES_PER_PASS
   releaseGhosts(anchorId, player)
   bandCapsUpdate()
   -- Most passes have no tiles to retire. Preserve the reverse drain order when work is pending.
@@ -2730,8 +2740,13 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
   -- outside the tree frame's time limit: every third frame ~10 ms, which the frame pacer spread over every frame.
   local boxDist = passBoxDist             -- (one function, not a closure a pass: tq549)
   -- behind the moving car (BEHIND_M above; the heading roads.lua keeps): no solid items
-  local okR, roadsM = pcall(require, 'beamngEarth/roads')
-  local bdir = okR and type(roadsM) == 'table' and roadsM.behindDir and roadsM.behindDir() or nil
+  local roadsM = M._cachedRoads
+  if roadsM == nil then
+    local okR, r = pcall(require, 'beamngEarth/roads')
+    roadsM = (okR and type(r) == 'table') and r or false
+    M._cachedRoads = roadsM
+  end
+  local bdir = roadsM and roadsM.behindDir and roadsM.behindDir() or nil
   local function behind(t)
     if not bdir then return false end
     return roadsM.behindBy(player, bdir, t.cx, t.cy, t.half or 128) >= M.BEHIND_M + (t.near and M.BEHIND_HYST_M or 0)

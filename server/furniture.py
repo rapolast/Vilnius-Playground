@@ -108,6 +108,7 @@ def highway_lit(region, link, urban):
     where the state lights its interchanges only. Mapped lit=* wins over all of this (place)."""
     return (bool(link) and (bool(urban) or region != "na:sparse")) or (bool(urban) and region != "na:ramps")
 LAMP_CURB_M = 0.5           # m from the curb onto the sidewalk
+SLIM_WALK_M = 1.0           # m: a European walk narrower than this gets lamps only (Vilnius Old Town, 2026-12-17)
 POLE_SPACING = 45.0
 POLE_CLASSES = {"secondary", "tertiary", "residential", "unclassified"}
 POLE_OFF_M = 2.4            # m beyond the carriageway's edge
@@ -1355,6 +1356,10 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
             continue
         side = wk["side"]
         w = wk.get("w", 2.5)
+        # (the walk's own kerb top: Vilnius' low Old Town kerbs, europewalks.vilnius_kerb; a slim walk under
+        # SLIM_WALK_M keeps its lamps but no trees, hydrants, benches or bins blocking it)
+        kerb_z = float(wk.get("height", curb_h))
+        slim = bool(wk.get("europe")) and w < SLIM_WALK_M
 
         def decorated(group, p, out, k):
             if development is None:             # (no context given: the old rule, town streets only)
@@ -1385,7 +1390,7 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
                     chosen, height_ = group, height
                     if group == G_LAMP and town and spec.cls in {"residential", "tertiary", "unclassified", "living_street"} and _h01(fid, "lantern") < .7 and kit_at(*q, p[2]):
                         chosen, height_ = "fr_lantern", 5.4
-                    rows.append([chosen, round(float(q[0]), 2), round(float(q[1]), 2), round(float(p[2] + curb_h), 2),
+                    rows.append([chosen, round(float(q[0]), 2), round(float(q[1]), 2), round(float(p[2] + kerb_z), 2),
                                  round(yaw_fn(out), 1), 1.0, height_, 0.0])
         rule = spacing_of.get(spec.cls)
         # (none along a mountain pass road: no line follows the Stelvio's hairpins, Mapillary 2026-10-31; nor the
@@ -1435,7 +1440,7 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
                 phase = _h01(fid, "phase") * spacing + (spacing / 2 if (both and side < 0) else 0.0)
                 if fid not in lamps_mapped:
                     put(G_LAMP, spacing, phase, LAMP_CURB_M, 9.0, lambda out: _yaw(-out[0], -out[1]))
-        if (development is not None or spec.urban) and spec.cls in STREET_TREE_CLASSES \
+        if not slim and (development is not None or spec.urban) and spec.cls in STREET_TREE_CLASSES \
                 and _h01(fid, "trees") < STREET_TREE_SHARE:
             # street trees in pits along the curb (the photos' dense streets have rows of them; the canopy
             # model has few there): small broadleaves, both sides, clear of the junctions
@@ -1449,14 +1454,14 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
                     if not decorated(G_STREET_TREE, p, out, k):
                         continue
                     h = 6.5 + 3.5 * _h01(fid, side, k, "th")
-                    rows.append([G_STREET_TREE, round(float(q[0]), 2), round(float(q[1]), 2), round(float(p[2] + curb_h), 2),
+                    rows.append([G_STREET_TREE, round(float(q[0]), 2), round(float(q[1]), 2), round(float(p[2] + kerb_z), 2),
                                  round(_h01(fid, side, k, "ty") * 360.0, 1), 1.0, round(h, 1),
                                  round(_h01(fid, side, k, "tr"), 3)])
-        if development is not None or spec.urban:
+        if not slim and (development is not None or spec.urban):
             # fire hydrants at the curb (US practice ~90-150 m apart), alternating sides
             put(G_HYDRANT, HYDRANT_SPACING, _h01(fid, "hyd") * HYDRANT_SPACING + (HYDRANT_SPACING / 2 if side < 0 else 0),
                 0.45, 0.9, lambda out: _h01(fid, "hy") * 360.0, optional=True)
-        if (development is not None or spec.urban) and spec.cls in MAJOR:
+        if not slim and (development is not None or spec.urban) and spec.cls in MAJOR:
             # benches at the back of the sidewalk facing the street, bins at the curb
             put(G_BENCH, BENCH_SPACING, _h01(fid, side, "bench") * BENCH_SPACING, w - 0.45, 0.9,
                 lambda out: _yaw(-out[0], -out[1]) + BENCH_YAW, optional=True)

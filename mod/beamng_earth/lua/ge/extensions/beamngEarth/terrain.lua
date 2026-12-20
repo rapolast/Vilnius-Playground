@@ -46,6 +46,15 @@ local LAYER_MAPS = { [2048] = TERRAIN_DIR .. 'beamngEarth_layer_2048.png', [1024
 local FLAT_HEIGHTMAPS = { [2048] = TERRAIN_DIR .. 'beamngEarth_flat_2048.png', [1024] = TERRAIN_DIR .. 'beamngEarth_flat_1024.png',
   [512] = TERRAIN_DIR .. 'beamngEarth_flat_512.png' }
 local LAYER_MAP, FLAT_HEIGHTMAP = LAYER_MAPS[1024], FLAT_HEIGHTMAPS[1024]
+-- Ground warm-up (perf_round1, 2026-12-18; Vilnius QA snapshot 20261218_010301: a block swap that first listed
+-- bngEarthGroundCrop took a 282 ms frame, Render 222 ms; bngEarthGroundPavers 99 ms): the level's first import lists
+-- every LOOKS material the level defines as an extra layer with an all-black mask (no ground painted with it), so the
+-- engine loads their textures behind the loading screen, not mid-drive. The layers after it are the server's own
+-- (.ter swaps list theirs only). A failed warm import is retried without the extra layers. WARM_GROUND = false: off.
+M.WARM_GROUND = true
+local WARM_MASKS = { [2048] = TERRAIN_DIR .. 'bngEarth_warm_black_2048.png', [1024] = TERRAIN_DIR .. 'bngEarth_warm_black_1024.png',
+  [512] = TERRAIN_DIR .. 'bngEarth_warm_black_512.png' }
+M.warmed = nil          -- names the warm import listed (nil: not done this level)
 
 -- Surface materials (server --surface on, server/surface.py): runtime clones of M.MATERIAL with other
 -- ground models. The block is physics-only in mesh mode, so they only need a name and a ground model;
@@ -580,7 +589,43 @@ function M.load(path, squareSize, maxHeight, x, y, z, layers, base, baseSize)
     for i, nm in ipairs(layers.materials) do names[i] = nm[1] end
     pcall(M.applyWet, names)
   end
-  local ok, err = importMaps(tb, path, squareSize, maxHeight, true, layers)
+  local ok, err = false, nil
+  local warm = nil
+  -- (the level's first import is usually loadFlat's, without layers: its one white layer is M.MATERIAL's)
+  if M.WARM_GROUND and not M.warmed and WARM_MASKS[M.SIZE] and FS:fileExists(WARM_MASKS[M.SIZE]) then
+    local baseL = layers or { masks = { LAYER_MAP }, materials = { { M.MATERIAL, '' } } }
+    local have = {}
+    for _, nm in ipairs(baseL.materials) do have[nm[1]] = true end
+    local extra = {}
+    for name in pairs(M.LOOKS) do
+      local o = not have[name] and scenetree.findObject(name)
+      local okc, cls = false, nil
+      if o then okc, cls = pcall(function() return o:getClassName() end) end
+      if okc and cls == 'TerrainMaterial' then extra[#extra + 1] = name end
+    end
+    table.sort(extra)
+    if #extra > 0 then
+      warm = { masks = {}, materials = {} }
+      for i, m in ipairs(baseL.masks) do warm.masks[i] = m end
+      for i, nm in ipairs(baseL.materials) do warm.materials[i] = nm end
+      for _, name in ipairs(extra) do
+        warm.masks[#warm.masks + 1] = WARM_MASKS[M.SIZE]
+        warm.materials[#warm.materials + 1] = { name, '' }
+      end
+      local sw = stopwatch.new()
+      ok, err = importMaps(tb, path, squareSize, maxHeight, true, warm)
+      if ok then
+        M.warmed = extra
+        log('I', 'beamngEarth', string.format('terrain: ground warm-up listed %d more materials (%.0f ms)', #extra, sw()))
+      else
+        M.warmed = {}
+        log('W', 'beamngEarth', 'terrain: ground warm-up import failed (' .. tostring(err) .. '), importing without it')
+      end
+    else
+      M.warmed = {}
+    end
+  end
+  if not ok then ok, err = importMaps(tb, path, squareSize, maxHeight, true, layers) end
   if not ok then
     -- Ground without a material still collides; it just renders as the placeholder.
     log('W', 'beamngEarth', 'importMaps with material failed (' .. tostring(err) .. '), retrying without')
@@ -885,6 +930,7 @@ end
 
 function M.onLevelChanged()
   materialsChecked = false
+  M.warmed = nil
   wetHave, wetOrig = {}, {}
   M.wetDirty = false
 end

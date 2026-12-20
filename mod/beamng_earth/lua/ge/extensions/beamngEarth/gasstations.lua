@@ -13,7 +13,15 @@ M.MATERIAL_FILES = { '/levels/west_coast_usa/art/shapes/buildings/main.materials
   '/levels/west_coast_usa/art/shapes/objects/main.materials.json',                          -- corrugation
   '/levels/east_coast_usa/art/shapes/buildings/main.materials.json',                        -- (US East's units)
   '/levels/italy/art/shapes/buildings/main.materials.json' }    -- (Europe's EV chargers: docs/research/2026-10-29-ev-chargers.md)
-M.CLEAR_S = 0.5            -- the POI list gathered again at most this often (s)
+M.CLEAR_S = 5.0            -- the POI list gathered again at most this often (s)
+-- perf_round1 (2026-12-18; Vilnius QA snapshot 20261218_010301: the list cleared 12 times in 97 s of driving): the list
+-- is gathered again only when what it would hold changed (CHANGED_M: a station's id, pump count, or its spot moved this
+-- far, e.g. a rebase), and not while the player's car is faster than CLEAR_MAX_MS, up to CLEAR_HOLD_MAX_S (a refuel
+-- needs the car slowed into the pump's area anyway). CLEAR_ONLY_CHANGED = false: the old rule.
+M.CLEAR_ONLY_CHANGED = true
+M.CHANGED_M = 2
+M.CLEAR_MAX_MS = 3.0       -- ~11 km/h: only refresh POIs when slow/stopped (entering a station)
+M.CLEAR_HOLD_MAX_S = 300   -- don't force mid-drive POI rebuilds every 30 s (transform() moves pumps in-place on rebase)
 M.ENERGY = { 'gasoline', 'diesel' }
 M.now = os.clock
 M.onCollide = nil          -- called once per spawned station (core: the collision rebuild, batched with the roads')
@@ -22,6 +30,30 @@ M.enabled = true           -- (always on: the settings page's switch was removed
 local stations = {}        -- id -> { rec, keys = { [tile key] = true }, objs = { { id, pos, q } }, pumps, made }
 local queue = {}           -- station ids to spawn
 local poisDirty, lastClear = false, -math.huge
+local lastSig = nil          -- the POI list's signature at the last clear (perf_round1)
+local dirtySince = nil       -- M.now() when poisDirty was first set since the last clear
+
+-- What the stock POI list would hold now: the made stations with pumps, by id, pump count and spot (CHANGED_M grid).
+local function poiSignature()
+  local parts = {}
+  local g = M.CHANGED_M
+  for id, st in pairs(stations) do
+    if st.made and #st.pumps > 0 then
+      local p = st.objs[1] and st.objs[1].pos
+      parts[#parts + 1] = string.format('%s:%d:%d:%d', tostring(id), #st.pumps,
+        p and math.floor(p[1] / g + 0.5) or 0, p and math.floor(p[2] / g + 0.5) or 0)
+    end
+  end
+  table.sort(parts)
+  return table.concat(parts, '|')
+end
+
+local function playerSpeed()
+  local veh = getPlayerVehicle and getPlayerVehicle(0)
+  if not veh then return 0 end
+  local ok, v = pcall(function() return veh:getVelocity():length() end)
+  return ok and v or 0
+end
 
 -- yaw in degrees counter-clockwise from +x (the server's), as setPosRot's quaternion (geodesy.lua beamngQuat: the
 -- conjugate of the standard one)
@@ -260,8 +292,21 @@ function M.update(gov)
     end
   end
   if poisDirty and M.now() - lastClear >= M.CLEAR_S then
-    poisDirty, lastClear = false, M.now()
-    if gameplay_rawPois then gameplay_rawPois.clear() end
+    if not M.CLEAR_ONLY_CHANGED then
+      poisDirty, lastClear = false, M.now()
+      if gameplay_rawPois then gameplay_rawPois.clear() end
+    else
+      dirtySince = dirtySince or M.now()
+      local held = M.now() - dirtySince < M.CLEAR_HOLD_MAX_S and playerSpeed() > M.CLEAR_MAX_MS
+      if not held then
+        local sig = poiSignature()
+        poisDirty, lastClear, dirtySince = false, M.now(), nil
+        if sig ~= lastSig then
+          lastSig = sig
+          if gameplay_rawPois then gameplay_rawPois.clear() end
+        end
+      end
+    end
   end
 end
 
@@ -308,6 +353,7 @@ function M.reset()
   for _, st in pairs(stations) do deleteObjs(st) end
   stations, queue = {}, {}
   poisDirty, lastClear = false, -math.huge
+  lastSig, dirtySince = nil, nil
 end
 
 -- The shapes of the anchor's region's stations (the server's anchor_ready fuelShapes: gasstations.style_shapes; only

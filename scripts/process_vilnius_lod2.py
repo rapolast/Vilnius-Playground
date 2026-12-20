@@ -400,8 +400,13 @@ def process_obj_dir_chunked(input_dir, metadata_json, dtm, output_dir, chunk_siz
                 continue
             total_blds += 1
             info = meta.get(bid, {})
-            lat = float(info.get("lat", origin_lat))
-            lon = float(info.get("lon", origin_lon))
+            cx_m = sum(v[0] for v in verts) / len(verts)
+            cy_m = sum(v[1] for v in verts) / len(verts)
+            if "lat" in info and "lon" in info:
+                lat = float(info["lat"])
+                lon = float(info["lon"])
+            else:
+                lat, lon = vc.local_m_to_latlon(cx_m, cy_m)
             zs = [v[2] for v in verts]
             height_m = float(info.get("height_m", max(zs) - min(zs)))
             year = info.get("statybos_metai", info.get("year"))
@@ -412,8 +417,6 @@ def process_obj_dir_chunked(input_dir, metadata_json, dtm, output_dir, chunk_siz
             stats_dist[cls["district"]] += 1
             ground_z = dtm.sample(lat, lon, fallback_z=100.0)
 
-            cx_m = sum(v[0] for v in verts) / len(verts)
-            cy_m = sum(v[1] for v in verts) / len(verts)
             ck = (int(math.floor(cx_m / chunk_size_m)), int(math.floor(cy_m / chunk_size_m)))
 
             if ck not in chunk_bms:

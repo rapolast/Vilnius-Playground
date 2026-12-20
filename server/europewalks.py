@@ -141,7 +141,7 @@ def grassy_verges(country, lon, lat):
     return country in {"RO", "HU"} and _locality(country, lon, lat)[1] not in {"city", "town"}
 
 
-def finish_width(spec, width, *, measured_walk=None):
+def finish_width(spec, width, *, measured_walk=None, vilnius=False):
     """Use only spare space already present in a known or measured carriageway."""
     import parking
     import roads
@@ -153,6 +153,9 @@ def finish_width(spec, width, *, measured_walk=None):
     reserve = parking.SPOT_W_M if (spec.urban and not spec.oneway and not edge.village
                                    and spec.cls in parking.PARK_CLASSES and curbside
                                    and width - nominal >= 2. * parking.SPOT_W_M - 1e-6) else 0.
+    if measured_walk is not None and vilnius:
+        # Vilnius: the walls' room per side clamps the class width (clamp_to_walls), never widens it.
+        return clamp_to_walls(spec._replace(width=width, street=edge._replace(parking=reserve)), measured_walk)
     if measured_walk is not None:
         # The wall-to-wall estimate has equal edges. Apply it only to
         # attached paths and cap the nominal pedestrian width at 3 m.
@@ -216,6 +219,68 @@ def street_surface(country, name, cls, lon, lat, locality=None):
     return palette[int(furniture._h01("walk-surface", *token) * len(palette))]
 
 
+# Vilnius curbs and sidewalks (Rapolas 2026-12-17, vilnius_curbs_sidewalks_upgrade_prompt.md): kerb reveal by district,
+# class and surface, sidewalk width scaled with the carriageway, and clamped to the house fronts (clamp_to_walls).
+VILNIUS_BOX = (54.56, 25.02, 54.84, 25.48)          # (lat0, lon0, lat1, lon1)
+VILNIUS_COBBLE = {"cobblestone", "sett", "unhewn_cobblestone", "paving_stones"}
+VILNIUS_KERB = dict(primary=.14, secondary=.14, tertiary=.13, unclassified=.12, residential=.12)
+VILNIUS_OLD_KERB, VILNIUS_SHARED_KERB = .055, .025  # m: Old Town / cobble granite kerb; living streets, shared alleys
+WALL_GAP_M, WALL_MIN_WALK_M = .15, .65              # m kept off a wall; less room than this: a flush margin to the wall
+
+
+def in_vilnius(lon, lat):
+    la0, lo0, la1, lo1 = VILNIUS_BOX
+    return la0 <= lat <= la1 and lo0 <= lon <= lo1
+
+
+def _old_town(lon, lat):
+    import vilniustrafficlights
+    return vilniustrafficlights.in_old_town(lat, lon)
+
+
+def vilnius_kerb(cls, surf, lon, lat):
+    """Kerb reveal (m) of a Vilnius street: 0.12-0.14 modern streets, 0.055 Old Town or cobbles, 0.025 shared."""
+    old = _old_town(lon, lat) or str(surf or "") in VILNIUS_COBBLE
+    if cls == "living_street":
+        return VILNIUS_SHARED_KERB
+    if old:
+        return VILNIUS_SHARED_KERB if cls == "service" else VILNIUS_OLD_KERB
+    return VILNIUS_KERB.get(cls, .12)
+
+
+def vilnius_walk_width(cls, carriageway):
+    """Sidewalk width (m) by class and carriageway: 2.4-3.2 avenues >= 10 m, 1.4-2.0 at 6-10 m, 0.75-1.2 <= 5.5 m."""
+    c = float(carriageway)
+    if cls == "living_street" or c <= 5.5:
+        return round(.75 + .45 * min(1., max(0., (c - 3.) / 2.5)), 2)
+    if c < 6.:
+        return round(1.2 + .2 * (c - 5.5) / .5, 2)
+    if cls in {"primary", "secondary"} and c >= 10.:
+        return round(2.4 + .8 * min(1., (c - 10.) / 8.), 2)
+    return round(1.4 + .6 * min(1., (c - 6.) / 4.), 2)
+
+
+def clamp_to_walls(spec, clearance):
+    """spec with each attached walk of a Vilnius street fitted to clearance (m from the carriageway edge to the house
+    fronts, each side): at most clearance - WALL_GAP_M; under WALL_MIN_WALK_M a flush stone margin right to the wall."""
+    edge = spec.street
+    if edge is None or clearance is None or not np.isfinite(clearance):
+        return spec
+
+    def fit(walk):
+        if walk is None or walk.setback > 0.:
+            return walk
+        room = max(0., float(clearance) - WALL_GAP_M)
+        if room >= walk.width:
+            return walk
+        if room < WALL_MIN_WALK_M:
+            return walk._replace(width=round(max(.3, float(clearance)), 2), height=VILNIUS_SHARED_KERB, surface="stone")
+        return walk._replace(width=round(room, 2))
+    edge = edge._replace(left=fit(edge.left), right=fit(edge.right))
+    attached = [walk.width for _, walk in edge.walks() if walk.setback == 0.]
+    return spec._replace(street=edge, walk=max(attached, default=spec.walk))
+
+
 def plan(spec, country, lon, lat, name, sidewalk, mapped_width, frontage, infer):
     """Choose street width and one layout per side of an ordinary European road."""
     import roads
@@ -250,6 +315,8 @@ def plan(spec, country, lon, lat, name, sidewalk, mapped_width, frontage, infer)
                 1 if frontage[0] > frontage[1] else -1,)
         walk = (Walk(1.45, 1.25, .035, "asphalt") if detached else
                 Walk(1.95 if spec.cls in {"primary", "secondary"} else 1.65, 0., .13, surface))
+        if country == "LT" and not detached and in_vilnius(lon, lat):
+            walk = Walk(vilnius_walk_width(spec.cls, width), 0., vilnius_kerb(spec.cls, spec.surf, lon, lat), surface)
         sides = sides or ()
         left, right = (walk if side in sides else None for side in (1, -1))
     street = Street(left, right, 0., village)

@@ -38,6 +38,12 @@ M.SNAP_TELEPORTS = true
 -- after a block move or anchor resync with the window minimized (minimap's "Canvas size is invalid: 0, 0" not
 -- yet followed by "valid again"); the moves wait until it is restored.
 local canvasObj = nil
+M._upd = {
+  who = { lat = 0, lon = 0 },
+  perfM = {},
+  perfArr = {},
+  cmp = function(a, b) return a[2] > b[2] end,
+}
 local function windowMinimized()
   canvasObj = canvasObj or scenetree.findObject('Canvas')
   if not canvasObj or not canvasObj.getWindowClientSizeXY then return false end
@@ -3340,12 +3346,25 @@ function M._netHandle(msg)
   end
 end
 
+function M._initUpdVtraf()
+  local u = M._upd
+  u.vtraf = function(dtReal)
+    local a = st.inOurLevel and st.anchor
+    if not u.bus then u.bus = require('beamngEarth/vilniusbus') end
+    if not u.traffic then u.traffic = require('beamngEarth/vilniustraffic') end
+    local inV = a and u.bus.inVilnius(a.lat, a.lon) or false
+    u.traffic.update(dtReal, inV, navgraph.ADAPTIVE)
+  end
+end
 local function onUpdate(dtReal, dtSim)
   -- The previous frame has finished using its messages and applying the TerrainBlock.
+  M._upd.tRel, M._upd.tLod, M._upd.tVtraf = 0, 0, 0
   M._terrainReleaseIn = (M._terrainReleaseIn or 0) - (dtReal or 0)
   if M._terrainReleaseIn <= 0 then
     M._terrainReleaseIn = 0.5
+    local tPre = hitchClock()
     M._terrainFiles.release(st, net, terrain)
+    M._upd.tRel = M._upd.tRel + (hitchClock() - tPre)
   end
   M.checkMapView()
   dtReal = dtReal or 0
@@ -3365,27 +3384,33 @@ local function onUpdate(dtReal, dtSim)
   do    -- (Vilnius static LoD2 chunks: only those near the camera and ahead of the car stay loaded, vilniuslod2.lua)
     local vl = package.loaded['beamngEarth/vilniuslod2']
     if vl and vl.update then
+      local tPre = hitchClock()
       local ok, err = pcall(vl.update, dtReal)
+      M._upd.tLod = hitchClock() - tPre
       if not ok then log('W', 'beamngEarth', 'vilniuslod2 update: ' .. tostring(err)) end
     end
   end
   do    -- (Vilnius traffic: car mix, driving style, cars by the clock, vilniustraffic.lua)
-    local ok, err = pcall(function()
-      local a = st.inOurLevel and st.anchor
-      local inV = a and require('beamngEarth/vilniusbus').inVilnius(a.lat, a.lon) or false
-      require('beamngEarth/vilniustraffic').update(dtReal, inV, navgraph.ADAPTIVE)
-    end)
+    local u = M._upd
+    if not u.vtraf then M._initUpdVtraf() end
+    local tPre = hitchClock()
+    local ok, err = pcall(u.vtraf, dtReal)
+    u.tVtraf = hitchClock() - tPre
     if not ok then log('W', 'beamngEarth', 'vilniustraffic update: ' .. tostring(err)) end
   end
   do    -- (the land's heights a mod asked for past the block: sent while any wait, ground.lua)
     local gm = package.loaded['beamngEarth/ground']
     if gm and gm.dirty then
+      local tPre = hitchClock()
       local ok, err = pcall(gm.flush)
+      M._upd.tRel = M._upd.tRel + (hitchClock() - tPre)
       if not ok then gm.dirty = false; log('W', 'beamngEarth', 'ground heights: ' .. tostring(err)) end
     end
   end
   do
-    local prof = require('beamngEarth/profiler')
+    local u = M._upd
+    if not u.prof then u.prof = require('beamngEarth/profiler') end
+    local prof = u.prof
     prof.update(frameMs0, marks, st.inOurLevel, net.isConnected(), net.send, prof.enabled and M.heldReason() or nil)
   end
   local hrec = nil
@@ -3399,10 +3424,17 @@ local function onUpdate(dtReal, dtSim)
   end
   prevMarks, marks = marks, prevMarks
   for k in pairs(marks) do marks[k] = nil end
+  if M._upd.tRel > 0 then marks.terRel = M._upd.tRel end
+  if M._upd.tLod > 0 then marks.vlod2 = M._upd.tLod end
+  if M._upd.tVtraf > 0 then marks.vtraf = M._upd.tVtraf end
   if M._alloc then M._alloc.markKb = collectgarbage('count') end      -- (the frame's parts start counting here)
   local t = hitchClock()
   postfx.update(st.inOurLevel)
-  require('beamngEarth/enginepref').update(st.inOurLevel)      -- (the settings' object detail: our level only)
+  do
+    local u = M._upd
+    if not u.epref then u.epref = require('beamngEarth/enginepref') end
+    u.epref.update(st.inOurLevel)      -- (the settings' object detail: our level only)
+  end
   local stg = rawget(_G, 'beamngEarth_settings')
   if stg and stg.redirectBigMap then stg.redirectBigMap(st.inOurLevel) end
   seasonlook.update(st.inOurLevel, st.anchor and st.anchor.lat, st.koppen, st.leaf)
@@ -3417,7 +3449,7 @@ local function onUpdate(dtReal, dtSim)
     local m3 = rawget(_G, 'beamngEarth_map3d')
     if m3 and m3.isActive and m3.isActive() then
       local ms = m3.state()
-      if ms.lat then who = { lat = ms.lat, lon = ms.lon } end
+      if ms.lat then local w = M._upd.who; w.lat = ms.lat; w.lon = ms.lon; who = w end
     end
     local q = statusbar.request(st.clock, who, not stg2 or not stg2.get or stg2.get('placeNamesOnline') ~= false)
     if q then net.send({ type = 'where', id = q.id, lat = q.lat, lon = q.lon, online = q.online }) end
@@ -3427,15 +3459,23 @@ local function onUpdate(dtReal, dtSim)
     cf.f[#cf.f + 1] = frameMs
     if #cf.f == 1 and Engine and Engine.Debug and Engine.Debug.getLastPerformanceMetrics then
       -- the engine's per-subsystem breakdown of the commit frame (the frame that just ended): its 8 largest
-      local m = {}
+      local u = M._upd
+      local m = u.perfM
+      for k in pairs(m) do m[k] = nil end
       if pcall(Engine.Debug.getLastPerformanceMetrics, m) then
-        local arr = {}
+        local arr = u.perfArr
+        local n = 0
         for k, v in pairs(m) do
-          if type(v) == 'number' and not k:find('^phys') and not k:find('^virt') then arr[#arr + 1] = { k, v } end
+          if type(v) == 'number' and not k:find('^phys') and not k:find('^virt') then
+            n = n + 1
+            local e = arr[n]
+            if e then e[1] = k; e[2] = v else arr[n] = { k, v } end
+          end
         end
-        table.sort(arr, function(a, b) return a[2] > b[2] end)
+        for i = n + 1, #arr do arr[i] = nil end
+        table.sort(arr, u.cmp)
         cf.engine = {}
-        for i = 1, math.min(8, #arr) do cf.engine[arr[i][1]] = math.floor(arr[i][2] * 10 + 0.5) / 10 end
+        for i = 1, math.min(8, n) do cf.engine[arr[i][1]] = math.floor(arr[i][2] * 10 + 0.5) / 10 end
       end
     end
     if #cf.f >= 3 then

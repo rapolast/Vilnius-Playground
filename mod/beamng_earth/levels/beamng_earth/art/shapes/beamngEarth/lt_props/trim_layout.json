@@ -46,7 +46,15 @@
    "solar",
    "iron",
    "brass",
-   "sign_white"
+   "sign_white",
+   "rattan",
+   "marble",
+   "canvas_cream",
+   "canvas_green",
+   "canvas_burgundy",
+   "canvas_charcoal",
+   "foliage",
+   "soil"
   ]
  },
  "cells": {

@@ -1018,5 +1018,145 @@
   "height_m": 3.4,
   "glass_tris": 0,
   "placed": true
+ },
+ "cafe_set_open": {
+  "file": "bne_ltp_cafe_set_open.dae",
+  "tris_lod0": 312,
+  "tris_lod1": 192,
+  "collision": true,
+  "collision_boxes": 1,
+  "bbox_min": [
+   -0.878,
+   -0.894,
+   -0.05
+  ],
+  "bbox_max": [
+   0.852,
+   0.333,
+   0.881
+  ],
+  "height_m": 0.881,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "cafe_set_open2": {
+  "file": "bne_ltp_cafe_set_open2.dae",
+  "tris_lod0": 240,
+  "tris_lod1": 144,
+  "collision": true,
+  "collision_boxes": 1,
+  "bbox_min": [
+   -0.871,
+   -0.333,
+   -0.05
+  ],
+  "bbox_max": [
+   0.872,
+   0.333,
+   0.881
+  ],
+  "height_m": 0.881,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "cafe_set_umbrella_cream": {
+  "file": "bne_ltp_cafe_set_umbrella_cream.dae",
+  "tris_lod0": 372,
+  "tris_lod1": 216,
+  "collision": true,
+  "collision_boxes": 2,
+  "bbox_min": [
+   -1.016,
+   -1.016,
+   -0.05
+  ],
+  "bbox_max": [
+   1.016,
+   1.016,
+   2.53
+  ],
+  "height_m": 2.53,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "cafe_set_umbrella_green": {
+  "file": "bne_ltp_cafe_set_umbrella_green.dae",
+  "tris_lod0": 372,
+  "tris_lod1": 216,
+  "collision": true,
+  "collision_boxes": 2,
+  "bbox_min": [
+   -1.016,
+   -1.016,
+   -0.05
+  ],
+  "bbox_max": [
+   1.016,
+   1.016,
+   2.53
+  ],
+  "height_m": 2.53,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "cafe_set_umbrella_burgundy": {
+  "file": "bne_ltp_cafe_set_umbrella_burgundy.dae",
+  "tris_lod0": 372,
+  "tris_lod1": 216,
+  "collision": true,
+  "collision_boxes": 2,
+  "bbox_min": [
+   -1.016,
+   -1.016,
+   -0.05
+  ],
+  "bbox_max": [
+   1.016,
+   1.016,
+   2.53
+  ],
+  "height_m": 2.53,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "cafe_set_umbrella_charcoal": {
+  "file": "bne_ltp_cafe_set_umbrella_charcoal.dae",
+  "tris_lod0": 372,
+  "tris_lod1": 216,
+  "collision": true,
+  "collision_boxes": 2,
+  "bbox_min": [
+   -1.016,
+   -1.016,
+   -0.05
+  ],
+  "bbox_max": [
+   1.016,
+   1.016,
+   2.53
+  ],
+  "height_m": 2.53,
+  "glass_tris": 0,
+  "placed": true
+ },
+ "cafe_planter": {
+  "file": "bne_ltp_cafe_planter.dae",
+  "tris_lod0": 72,
+  "tris_lod1": 48,
+  "collision": true,
+  "collision_boxes": 1,
+  "bbox_min": [
+   -0.6,
+   -0.19,
+   -0.05
+  ],
+  "bbox_max": [
+   0.6,
+   0.19,
+   0.92
+  ],
+  "height_m": 0.92,
+  "glass_tris": 0,
+  "placed": true
  }
 }

@@ -16,6 +16,15 @@ M.CHECK_S = 5
 -- { from hour, share of the player's traffic amount }
 M.RUSH = { { 0, 0.35 }, { 5, 0.55 }, { 6.5, 1.0 }, { 9.5, 0.8 }, { 15.5, 1.0 }, { 19, 0.7 }, { 22, 0.5 } }
 
+-- hwTraffic (DeRamp/beamng-earth-traffic, round_vilnius_traffic 2026-12-17): while that mod is on it holds the
+-- game's active traffic amount itself (worldtraffic.lua: its physics budget, setActiveAmount + parking), so the
+-- clock-based amount below stands down and the two never fight; car mix and driving style still apply.
+function M.hwTrafficOwnsAmount()
+  local cfg = package.loaded['hwTraffic/config']
+  if type(cfg) ~= 'table' or cfg.modEnabled == false then return false end
+  return type(rawget(_G, 'hwTraffic_main')) == 'table'
+end
+
 local fleet = nil
 local since = M.CHECK_S
 local ours = nil           -- the aggression we set (nil: not ours)
@@ -100,7 +109,7 @@ function M.update(dt, inVilnius, adaptiveOn)
     ours = nil                          -- (someone else's now: winter, the player)
   end
   -- time of day
-  if adaptiveOn or not gt.setActiveAmount then
+  if adaptiveOn or M.hwTrafficOwnsAmount() or not gt.setActiveAmount then
     amt = { base = nil, set = nil }
     return
   end

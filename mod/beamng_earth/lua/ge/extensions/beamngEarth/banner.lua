@@ -146,7 +146,7 @@ function M.compute(info, t)
   elseif info.net ~= 'connected' then
     if not info.everConnected then
       if (t or 0) < M.STARTING_S then
-        id, level, text = 'starting', 'info', i18n.t('hud.banner.starting', { port = info.port or 47613 }, 'BeamNG.Earth: looking for the BeamNG.Earth server on this PC (127.0.0.1:' .. tostring(info.port or 47613) .. ') ...')
+        id, level, text = 'starting', 'info', i18n.t('hud.banner.starting', { port = info.port or 20560 }, 'BeamNG.Earth: looking for the BeamNG.Earth server on this PC (127.0.0.1:' .. tostring(info.port or 20560) .. ') ...')
       else
         id, level = 'noserver', 'error'
         text = i18n.t('hud.banner.noServer', { command = M.START_CMD }, 'BeamNG.Earth server not running on this PC - start BeamNG.Earth with its launcher (or:  ' .. M.START_CMD .. ')')

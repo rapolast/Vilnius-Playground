@@ -31,6 +31,10 @@ M.BEHIND_COS = -0.35         -- "behind": the chunk's direction from the car mak
 -- The far-tile streaming budget (ms a frame, the governor's target, 1-4; the mod's default 2) set once when Vilnius
 -- loads. Manifest: "far_budget_ms" (0 = leave the game's own).
 M.FAR_BUDGET_MS = 3.0
+-- perf_round1 (2026-12-18): a chunk spawn tells roads.lua (no non-critical collision rebuild in the next frames), and no
+-- chunk spawns within RELOAD_SKIP_MS of a collision rebuild unless the nearest wanted one is close (nearThresh).
+M.RELOAD_SKIP_MS = 30
+local function roadsMod() return package.loaded['beamngEarth/roads'] or rawget(_G, 'beamngEarth_roads') end
 M.SLOW_SPAWN_MS = 40         -- a chunk spawn slower than this is logged (the first SLOW_LOG_MAX)
 M.SLOW_LOG_MAX = 20
 -- The far skyline (scripts/vilnius_skyline.py: tall buildings and buildings on high ground, one light shape per 500 m
@@ -47,6 +51,9 @@ M.SPIKE_MIN_S = 0.025
 M.SPAWN_MAX_DT_S = 0.025
 M.SPIKE_COOLDOWN_S = 0.20
 M.MAX_DT_SKIP_STREAK = 4
+M.MAX_SPIKE_SKIP_STREAK = 6
+M.NEAR_MAX_SPAWNS = 2
+M.NEAR_CHECK_BUDGET_MS = 12
 M.SPIKE_NEAR_M = 600
 -- Speed-adaptive catch-up (round80/round81): above FAST_SPEED_MS (~126 km/h), check twice as often (0.05 s)
 -- at 1 chunk per check (= 20 chunks/s without ever stacking two .cdae spawns in the same frame),
@@ -74,6 +81,8 @@ local avgDt = nil            -- smoothed frame time (s), for the frame-aware spa
 local lastSpeed = 0          -- last measured vehicle speed (m/s), for speed-adaptive catch-up
 local spikeCooldown = 0      -- hold-off timer (s) after a slow spawn or spike frame
 local dtSkipStreak = 0       -- consecutive dt > SPAWN_MAX_DT_S skips (prevents starvation at ~35 fps)
+local spikeSkipStreak = 0    -- consecutive spike/cooldown skips beyond nearThresh (prevents starvation)
+local justSpawned = false    -- true after spawnChunk() so its own frame time does not trip spikeCooldown
 -- Hand-built landmark models (scripts/vilnius_landmark_models.py, 2026-12-10: Baltasis tiltas): landmarks_manifest.json
 -- beside the chunks lists .cdae shapes in the chunks' grid frame. Placed like a chunk, in every mode (static, hybrid,
 -- stream), within the manifest's load_radius_m; 'collide' ones use their Colmesh objects (collisionType
@@ -368,14 +377,17 @@ local function spawnChunk(i)
   o:registerObject('')
   getGroup(c.zone):addObject(o)
   loaded[i] = o:getID()
+  justSpawned = true
   local ms = ((os.clockhp and os.clockhp() or os.clock()) - t0) * 1000
+  local rm = roadsMod()
+  if rm and rm.noteHeavySpawn then pcall(rm.noteHeavySpawn) end
   if ms > M.SLOW_SPAWN_MS then
-    spikeCooldown = math.max(spikeCooldown, M.SPIKE_COOLDOWN_S)
     if slowLogged < M.SLOW_LOG_MAX then
       slowLogged = slowLogged + 1
       log('W', 'beamngEarth', string.format('vilniuslod2: slow chunk spawn %.0f ms (%s)', ms, tostring(c.file):match('[^/]+$') or '?'))
     end
   end
+  return ms
 end
 
 local function spawnSky(i)
@@ -448,6 +460,7 @@ end
 
 local function spawnLandmark(i)
   local c = lm.list[i]
+  local t0 = os.clock()
   local o = createObject('TSStatic')
   o:setField('shapeName', 0, c.file)
   o:setField('collisionType', 0, c.collide and 'Collision Mesh' or 'None')
@@ -462,10 +475,18 @@ local function spawnLandmark(i)
   if c.collide then
     local r = package.loaded['beamngEarth/roads'] or rawget(_G, 'beamngEarth_roads')
     if r and r.markCollisionDirty then
-      pcall(r.markCollisionDirty)
+      if pos and pos.x and pos.y then
+        pcall(r.markCollisionDirty, pos.x, pos.y)
+      else
+        pcall(r.markCollisionDirty)
+      end
     else
       pcall(function() be:reloadCollision() end)
     end
+  end
+  local ms = (os.clock() - t0) * 1000
+  if ms > 20 then
+    log('W', 'beamngEarth', string.format('vilniuslod2: slow landmark spawn %.1f ms (%s)', ms, tostring(c.file)))
   end
 end
 
@@ -473,7 +494,14 @@ local function despawnLandmark(i)
   local id = lm.loaded[i]
   lm.loaded[i] = nil
   local o = id and scenetree.findObjectById(id)
-  if o then pcall(function() o:delete() end) end
+  if o then
+    local t0 = os.clock()
+    pcall(function() o:delete() end)
+    local ms = (os.clock() - t0) * 1000
+    if ms > 20 then
+      log('W', 'beamngEarth', string.format('vilniuslod2: slow landmark despawn %.1f ms (id=%s)', ms, tostring(id)))
+    end
+  end
 end
 
 local function updateLandmarks(x, y, spike)
@@ -568,13 +596,19 @@ function M.nightState()
   return { level = night.q, withMap = lit, checked = total, errors = night.errors }
 end
 
+local _want = {}
+local _wantPool = {}
+local function _wantCmp(a, b) return a.d < b.d end
+
 function M.update(dt)
   if not origin or not chunks then return end
   local fdt = dt or 0
   nightUpdate(fdt)
   if spikeCooldown > 0 then spikeCooldown = math.max(0, spikeCooldown - fdt) end
   local spike = false
-  if fdt > 0 then
+  if justSpawned then
+    justSpawned = false
+  elseif fdt > 0 then
     local f = cfg.spikeFactor == nil and M.SPIKE_FACTOR or cfg.spikeFactor
     spike = f > 0 and avgDt ~= nil and fdt > M.SPIKE_MIN_S and fdt > f * avgDt
     if spike then spikeCooldown = math.max(spikeCooldown, M.SPIKE_COOLDOWN_S) end
@@ -593,7 +627,8 @@ function M.update(dt)
     updateSky(x, y, spike)
     return
   end
-  local want = {}
+  local want = _want
+  local nWant = 0
   for i, c in ipairs(chunks) do
     local d = boxDist(c, x, y)
     local da = segDist(c, vx, vy, ax, ay)
@@ -606,28 +641,50 @@ function M.update(dt)
           local cx, cy = 0.5 * (c.x0 + c.x1) - vx, 0.5 * (c.y0 + c.y1) - vy
           if cx * hx + cy * hy < 0 then key = key * 1.5 end
         end
-        want[#want + 1] = { i = i, d = key }
+        nWant = nWant + 1
+        local e = _wantPool[nWant]
+        if e then e.i = i; e.d = key; e.rawDist = d else e = { i = i, d = key, rawDist = d }; _wantPool[nWant] = e end
+        want[nWant] = e
       end
     elseif loaded[i] and ((d > cfg.radius + M.UNLOAD_EXTRA_M and da > cfg.aheadR + M.UNLOAD_EXTRA_M)
         or (behind and boxDist(c, vx, vy) > cfg.behindR + M.UNLOAD_EXTRA_M)) then
       despawnChunk(i)
     end
   end
-  table.sort(want, function(a, b) return a.d < b.d end)
+  for k = nWant + 1, #want do want[k] = nil end
+  table.sort(want, _wantCmp)
   local nearThresh = (lastSpeed >= M.FAST_SPEED_MS) and M.FAST_SPIKE_NEAR_M or M.SPIKE_NEAR_M
   local dtHot = fdt > M.SPAWN_MAX_DT_S
   local skipForDt = dtHot and (fdt > 1.15 * (avgDt or 0.016) or dtSkipStreak < M.MAX_DT_SKIP_STREAK)
-  if (spike or spikeCooldown > 0 or skipForDt) and #want > 0 and want[1].d > nearThresh then
+  local gated = (spike or spikeCooldown > 0 or skipForDt) and #want > 0 and want[1].rawDist > nearThresh
+  if gated and spikeSkipStreak < M.MAX_SPIKE_SKIP_STREAK then
+    spikeSkipStreak = spikeSkipStreak + 1
     if skipForDt then dtSkipStreak = dtSkipStreak + 1 end
     updateSky(x, y, true)
     return
   end
   dtSkipStreak = 0
+  spikeSkipStreak = 0
+  if #want > 0 and want[1].rawDist > nearThresh then      -- (perf_round1: not in the frame of a collision rebuild)
+    local rm = roadsMod()
+    local okR, age = false, nil
+    if rm and rm.msSinceReload then okR, age = pcall(rm.msSinceReload) end
+    if okR and type(age) == 'number' and age < M.RELOAD_SKIP_MS then
+      updateSky(x, y, true)
+      return
+    end
+  end
   local maxSpawns = cfg.maxSpawns or M.MAX_SPAWNS_PER_CHECK
-  if lastSpeed >= M.FAST_SPEED_MS and not spike and not dtHot and (not avgDt or avgDt <= M.FAST_MAX_DT_S) then
+  if #want > 0 and want[1].rawDist <= nearThresh then
+    maxSpawns = math.max(maxSpawns, M.NEAR_MAX_SPAWNS)
+  elseif lastSpeed >= M.FAST_SPEED_MS and not spike and not dtHot and (not avgDt or avgDt <= M.FAST_MAX_DT_S) then
     maxSpawns = math.max(maxSpawns, M.FAST_MAX_SPAWNS)
   end
-  for k = 1, math.min(#want, maxSpawns) do spawnChunk(want[k].i) end
+  local spentMs = 0
+  for k = 1, math.min(#want, maxSpawns) do
+    if k > 1 and (want[k].rawDist > nearThresh or spentMs >= M.NEAR_CHECK_BUDGET_MS) then break end
+    spentMs = spentMs + (spawnChunk(want[k].i) or 0)
+  end
   updateSky(x, y, spike or spikeCooldown > 0 or dtHot)
 end
 
@@ -708,6 +765,8 @@ function M.clear()
   lastSpeed = 0
   spikeCooldown = 0
   dtSkipStreak = 0
+  spikeSkipStreak = 0
+  justSpawned = false
   streamMode = false
   night.applied = {}         -- (a new level loads the materials afresh: dark again)
   night.hasMap = {}

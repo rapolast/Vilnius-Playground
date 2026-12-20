@@ -1286,6 +1286,9 @@ def _signals(arms, approaches, nodes, left_hand=False, ring=None, lines=(), sign
                 group = furniture.G_SIGNAL_LEFT if left_hand and what == furniture.G_SIGNAL else what
                 pp = furniture.signal_spot(np.array([jx, jy]), u, side, wide, spec.width / 2, lines, group=group,
                                            base_z=jz + 0.15, ground=support, clearance=clearance, yaw=yaw)
+                if pp is None and lt_ctx is not None:
+                    pp = lt_ctx.wider_spot(np.array([jx, jy]), u, side, wide, spec.width / 2, group, yaw, support,
+                                           clearance)
             head = [None] * 4 if pp is None else [round(float(pp[0]), 2), round(float(pp[1]), 2), round(support(*pp), 2),
                                                   yaw]
             approach = [nb, round(float(q[0]), 2), round(float(q[1]), 2), round(jz, 2),
@@ -1312,6 +1315,22 @@ class _LtContext:
         import vilniustrafficlights
         la, lo, _ = self.frame.enu_to_geodetic(np.asarray([x], np.float64), np.asarray([y], np.float64), np.zeros(1))
         return vilniustrafficlights.in_old_town(float(np.asarray(la).ravel()[0]), float(np.asarray(lo).ravel()[0]))
+
+    # a Vilnius head whose spot signal_spot's grid finds on a carriageway (a wide junction, slip lanes, a tram island):
+    # a wider ring before none (offline audit 2026-12-17: 56 of 1049 approaches had no head, 26 fit within 30 m)
+    WIDE_ALONG = tuple(float(x) for x in range(12, 32, 2))
+    WIDE_OUT = (-0.5, 0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
+
+    def wider_spot(self, c, u, side, wide, half, group, yaw, ground, clearance):
+        import furniture
+        height = furniture.COLLISION_BOXES[group][0] if group in furniture.COLLISION_BOXES else 3.0
+        for da in (0.0,) + self.WIDE_ALONG:
+            for do in self.WIDE_OUT:
+                q = np.round(c + u * (wide + 2.5 + da) + side * (half + 1.0 + do), 2)
+                row = [group, q[0], q[1], round(float(ground(q[0], q[1])), 2), yaw, 1.0, height, 0.0]
+                if clearance.clear(row, furniture.SIGN_CLEAR_M):
+                    return q
+        return None
 
     def variant(self, name, full, arms, inc, jx, jy):
         import vilniustrafficlights

@@ -31,7 +31,7 @@ import numpy as np
 log = logging.getLogger("earthd.vilniusprops")
 
 ENV = "BNE_VILNIUS_PROPS"
-VERSION = "vprops-v2"          # v2 (2026-12-16): + the Mapillary street props (vilniusmly.py)
+VERSION = "vprops-v3"          # v2 (2026-12-16): + the Mapillary street props (vilniusmly.py); v3 (2026-12-17): cafes
 _REL = ("data", "lithuania", "city", "vilnius_street_points.json")
 LT_BOX = (54.57, 25.02, 54.83, 25.48)
 PREFIX = "ltp_"
@@ -59,6 +59,10 @@ MODELS = {
     "hydrant": (0.82, 160), "judu_meter": (1.55, 180),
     "lamp_banner": (5.45, 300), "lamp_banner_city": (5.45, 300), "lamp_banner_event": (5.45, 300),
     "shop_sign_iron": (3.56, 220), "shop_sign_lit": (3.40, 220),
+    # the outdoor cafe terraces (vilniuscafes.py, 2026-12-17)
+    "cafe_set_open": (0.88, 180), "cafe_set_open2": (0.88, 180), "cafe_planter": (0.92, 160),
+    "cafe_set_umbrella_cream": (2.53, 260), "cafe_set_umbrella_green": (2.53, 260),
+    "cafe_set_umbrella_burgundy": (2.53, 260), "cafe_set_umbrella_charcoal": (2.53, 260),
 }
 LIFT = {"bench_soviet": -0.05, "bench_modern": -0.05}      # legs end on z 0: a little into a slope
 # nothing places these two yet (Pass 2 owns the median railings)
@@ -134,12 +138,18 @@ def key():
     except Exception:
         mly = ""
     try:
+        import vilniuscafes                         # (its venues file: the cafe terraces)
+        mly += vilniuscafes.key()
+    except Exception:
+        pass
+    try:
         with open(path(), "rb") as fh:
             return VERSION + hashlib.sha1(fh.read()).hexdigest()[:16] + mly
     except OSError:
         return VERSION + "-nopoints" + mly
 
 
+CAFE_STATS = {}                 # (vilniuscafes.place's counts, summed over this process's tiles: the test slice reads it)
 _LOCK = threading.Lock()
 _STATE = None
 
@@ -767,7 +777,13 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
                                                                 vilniusmly.BANNER, vilniusmly.STORE_SIGN))
     except Exception as ex:
         log.warning("vilnius mapillary props: %s: %s", type(ex).__name__, ex)
-    if not len(data["pts"]) and not mpts:
+    cafes = []
+    try:                        # (the outdoor cafe terraces)
+        import vilniuscafes
+        cafes = vilniuscafes.near(frame, la_c, lo_c)
+    except Exception as ex:
+        log.warning("vilnius cafes: %s: %s", type(ex).__name__, ex)
+    if not len(data["pts"]) and not mpts and not cafes:
         return 0
     pad = 0.0004
     m = ((data["lat"] >= np.min(la_c) - pad) & (data["lat"] <= np.max(la_c) + pad)
@@ -797,6 +813,14 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
             items = list(items) + mout.items
         except Exception as ex:
             log.warning("vilnius mapillary props: %s: %s", type(ex).__name__, ex)
+    if cafes:
+        try:
+            cout = Out(box, mask=mask)
+            others = list(props) + rows_of(items, np.zeros(len(items)))     # (obstacles: the kit's rows so far too)
+            vilniuscafes.place(cafes, rd, rings, cout, others, dist_of, mask=mask, stats=CAFE_STATS)
+            items = list(items) + cout.items
+        except Exception as ex:
+            log.warning("vilnius cafes: %s: %s", type(ex).__name__, ex)
     if not items:
         return 0
     xs = np.array([i[1] for i in items])

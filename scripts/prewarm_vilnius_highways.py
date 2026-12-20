@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import glob
+import json
 import logging
 import math
 import multiprocessing
@@ -265,6 +266,10 @@ def apply_live_env() -> None:
 
     import vilnius_earthd
     os.environ.setdefault("BNE_LT_SPEED_SEASON", vilnius_earthd.lt_speed_season())
+    # earthd always writes its --bridge-profile (CLI default "curve", earthargs.py) into BNE_BRIDGE_PROFILE, and the
+    # cache keys hash which BNE_* are set, not only their effect: without it here every tile is keyed apart from the game's.
+    # Keep in step with earthargs.py's --bridge-profile default if that ever changes.
+    os.environ.setdefault("BNE_BRIDGE_PROFILE", "curve")
     try:
         vilnius_earthd.apply_game_switches(argv=["--user-dir", USER_DIR])
     except Exception as exc:
@@ -462,7 +467,7 @@ def _worker_init(cache_dir: str, offline: bool, roads_in_ground: bool) -> None:
         True,   # surface
         None,   # warm_q
         logging.WARNING,
-        True,   # airports
+        blockworker.AIRPORTS_POINTER,   # airports (1.11.4: a mode, not a bool)
         True,   # sea
         0,      # nice
         roads_in_ground,
@@ -718,23 +723,140 @@ def _prefetch_osm_fuel(cache_dir: str, tiles: Sequence[Tuple[int, int]], offline
     if cached_fn is None or fetch_fn is None:
         return len(steps), 0
     cells = [st[1:] for st in steps]
-    missing = [ck for ck in cells if not cached_fn(ck)]
+    missing = [ck for ck in cells if cached_fn(ck) is None]
     if not missing or dry_run or offline:
         return len(cells), len(missing)
     t0 = time.perf_counter()
     print(f"  [osm_fuel] Prefetching {len(missing)}/{len(cells)} uncached fuel cells...", flush=True)
+    _osm_fuel_warm_index(md)
+    errs: Dict[str, int] = {}
+    first_err: List[str] = []
     def _fetch_one(ck):
         try:
             fetch_fn(ck, kind="demand")
-        except TypeError:
-            fetch_fn(ck)
-        except Exception:
-            pass
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as tp:
-        list(tp.map(_fetch_one, missing))
-    rem = sum(1 for ck in missing if not cached_fn(ck))
+        except Exception as e:      # (was silently dropped: 0/347 fetched with no reason in the log)
+            name = type(e).__name__
+            errs[name] = errs.get(name, 0) + 1
+            if not first_err:
+                first_err.append(f"{name}: {e}"[:300])
+    for attempt in range(3):        # (a busy / rate-limited host turns cells away: asked again after a pause)
+        todo = [ck for ck in missing if cached_fn(ck) is None]
+        if not todo:
+            break
+        if attempt:
+            print(f"  [osm_fuel] retry {attempt}: {len(todo)} cells, waiting 20 s...", flush=True)
+            time.sleep(20)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as tp:
+            list(tp.map(_fetch_one, todo))
+    rem = sum(1 for ck in missing if cached_fn(ck) is None)
+    if errs:
+        print(f"  [osm_fuel] errors: {errs}  first: {first_err[0] if first_err else ''}", flush=True)
     print(f"  [osm_fuel] {len(missing) - rem}/{len(missing)} fetched ({time.perf_counter() - t0:.1f}s)", flush=True)
     return len(cells), rem
+
+
+def _osm_fuel_warm_index(md, tries: int = 6) -> bool:
+    """The OSM POI file's version + row-group index read first, as the server does at its start (Server._osm_fuel_warm);
+    without it every cell read had to do it itself and a busy host turned them all away."""
+    warm = getattr(md, "osm_fuel_warm", None)
+    if warm is None:
+        return False
+    for i in range(tries):
+        try:
+            t0 = time.perf_counter()
+            warm(kind="demand")
+            print(f"  [osm_fuel] POI file index read in {time.perf_counter() - t0:.1f}s", flush=True)
+            return True
+        except Exception as e:
+            print(f"  [osm_fuel] POI file index (try {i + 1}/{tries}): {type(e).__name__}: {e}"[:300], flush=True)
+            time.sleep(15)
+    return False
+
+
+def _run_stations_mode(cache_dir: str, bbox: Tuple[float, float, float, float], offline: bool, dry_run: bool,
+                       workers: int = 2) -> int:
+    """The in-game map's gas station + EV charger layers (and Nearest) pre-built headless for every z14 map cell of
+    bbox: the cell's places layer (Overture), its OpenStreetMap fuel/charging rows, then the station index list the
+    map reads (<cache>/mapdata/raw/stationindex), as the map's Pre-cache area / panning would build them."""
+    import mapcells
+    import mapdata
+    import stationindex
+    s, w, n, e = bbox
+    keys = mapcells.cells_for_bbox(s, w, n, e)
+    md = mapdata.MapData(cache_dir)
+    md.offline = offline
+    idx = stationindex.StationIndex(os.path.join(md.raw_dir, "stationindex"), md)
+    print(f"  [stations] {len(keys)} map cells in bbox {bbox}", flush=True)
+    if dry_run or not keys:
+        return 0
+    t0 = time.perf_counter()
+    if not offline and getattr(mapdata, "OSM_FUEL", True):
+        _osm_fuel_warm_index(md)
+    stats = {"places_err": 0, "osm_err": 0, "osm_pending": 0, "fuel": 0, "ev": 0}
+    first_err: List[str] = []
+    lock = __import__("threading").Lock()
+
+    def _one(key):
+        try:
+            md.cell(key, layers=("places",), kind="demand")
+        except Exception as ex:
+            with lock:
+                stats["places_err"] += 1
+                if not first_err:
+                    first_err.append(f"places {type(ex).__name__}: {ex}"[:300])
+        if not offline and md.osm_fuel_cached(key) is None:
+            for attempt in range(3):
+                try:
+                    md.osm_fuel_fetch(key, kind="demand")
+                    break
+                except Exception as ex:
+                    if attempt == 2:
+                        with lock:
+                            stats["osm_err"] += 1
+                            if not first_err:
+                                first_err.append(f"osm {type(ex).__name__}: {ex}"[:300])
+                    else:
+                        time.sleep(10)
+        try:
+            ent = idx._build(key)
+            items = ent.get("items") or []
+            with lock:
+                stats["osm_pending"] += 1 if ent.get("osm_pending") else 0
+                for it in items:
+                    stats[it.get("kind", "fuel")] = stats.get(it.get("kind", "fuel"), 0) + 1
+        except Exception as ex:
+            with lock:
+                if not first_err:
+                    first_err.append(f"index {type(ex).__name__}: {ex}"[:300])
+
+    done = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as tp:
+        for _ in tp.map(_one, keys):
+            done += 1
+            if done % 25 == 0 or done == len(keys):
+                print(f"  [stations] {done}/{len(keys)} cells  fuel={stats['fuel']} ev={stats['ev']} "
+                      f"({time.perf_counter() - t0:.0f}s)", flush=True)
+    print(f"  [stations] done: {stats}  {('first error: ' + first_err[0]) if first_err else ''}", flush=True)
+    return 0
+
+
+_CARRY = []
+
+
+def _carry(cache_dir):
+    """This worker's carry-forward (vilnius_cache_reuse.Carry) or None: --reuse-unchanged, plan in VILNIUS_REUSE_PLAN."""
+    if not _CARRY:
+        plan = os.environ.get("VILNIUS_REUSE_PLAN", "")
+        c = None
+        if plan:
+            try:
+                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+                import vilnius_cache_reuse
+                c = vilnius_cache_reuse.Carry(cache_dir, json.loads(plan), os.environ.get("VILNIUS_REUSE_FLAG", ""))
+            except Exception as exc:
+                print(f"  [reuse] off in this worker: {type(exc).__name__}: {exc}", flush=True)
+        _CARRY.append(c)
+    return _CARRY[0]
 
 
 def _worker_init_roads(cache_dir: str, offline: bool, roads_in_ground: bool) -> None:
@@ -743,7 +865,7 @@ def _worker_init_roads(cache_dir: str, offline: bool, roads_in_ground: bool) -> 
     import blockworker
     blockworker.init(
         cache_dir, offline, True, True, True, True, None,
-        logging.WARNING, True, True, 0, roads_in_ground, False, True,
+        logging.WARNING, blockworker.AIRPORTS_POINTER, True, 0, roads_in_ground, False, True,
     )
 
 
@@ -767,6 +889,16 @@ def _worker_run_roads(task) -> List[Tuple[int, int, str, float]]:
             if revisit.has(cache_dir, "roadsg", k):
                 out.append((gx, gy, "hit", time.perf_counter() - t0))
                 continue
+            carry, old = _carry(cache_dir), None
+            if carry is not None and carry.on("roadsg"):
+                old = carry.old_item("roadsg", lambda: blockworker._geo_content_key(
+                    tile_key, gzoom, True, False, False, True, buried, lamp_region, "LT",
+                    pole_profile=None, models_dir=os.path.dirname(scratch),
+                    de_junctions=False, towns_on=True, wear=None,
+                ))
+                if old is not None and not carry.needs_check("roadsg") and carry.copy("roadsg", k, old):
+                    out.append((gx, gy, "reused", time.perf_counter() - t0))
+                    continue
             try:
                 got = blockworker.prebuild_geo(
                     gx, gy, gzoom, scratch, True, False, False, True, buried, lamp_region, "LT",
@@ -778,6 +910,8 @@ def _worker_run_roads(task) -> List[Tuple[int, int, str, float]]:
                 # nothing was kept for it, so it is simply a miss, built on demand or by a later online run)
                 print(f"  [roads] {gx},{gy}: {type(exc).__name__}: {exc}", flush=True)
                 got = None
+            if old is not None and got is not None and carry.needs_check("roadsg"):
+                carry.check("roadsg", k, old)
             out.append((gx, gy, "built" if got is not None else "miss", time.perf_counter() - t0))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
@@ -832,7 +966,7 @@ def _worker_init_farfin(cache_dir: str, offline: bool) -> None:
     import blockworker
     blockworker.init(
         cache_dir, offline, True, True, True, True, None,
-        logging.WARNING, True, True, 0, False, False, False,
+        logging.WARNING, blockworker.AIRPORTS_POINTER, True, 0, False, False, False,
     )
 
 
@@ -863,12 +997,21 @@ def _worker_run_farfin(task) -> List[Tuple[int, int, int, str, float]]:
             if revisit.has(cache_dir, "far", k):
                 out.append((lvl, ix, iy, "hit", time.perf_counter() - t0))
                 continue
+            carry, old = _carry(cache_dir), None
+            if carry is not None and carry.on("far"):
+                old = carry.old_item("far", lambda: blockworker._far_tile_key(
+                    alat, alon, tile, hm_zoom, q, hm_zoom, True, layout, tex))
+                if old is not None and not carry.needs_check("far") and carry.copy("far", k, old):
+                    out.append((lvl, ix, iy, "reused", time.perf_counter() - t0))
+                    continue
             built, got = blockworker.far_tile(aid, alat, alon, tile, hm_zoom, q, hm_zoom, True, layout, tex)
             try:
                 if os.path.exists(tex_path):
                     os.remove(tex_path)
             except OSError:
                 pass
+            if old is not None and got is not None and carry.needs_check("far"):
+                carry.check("far", k, old)
             out.append((lvl, ix, iy, "built" if got is not None else "miss", time.perf_counter() - t0))
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -912,6 +1055,7 @@ def _run_roads_mode(args, cache_dir: str, workers: int, bbox: Tuple[float, float
     print(f"  schedule  : {len(all_tasks)} chunks grouped by z14 plan cell, {workers} workers")
     t_start = time.perf_counter()
     done, hits, built, misses = 0, 0, 0, 0
+    reused_n = [0]
     ctx = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(
         max_workers=workers, mp_context=ctx,
@@ -921,7 +1065,8 @@ def _run_roads_mode(args, cache_dir: str, workers: int, bbox: Tuple[float, float
         for fut in concurrent.futures.as_completed(futs):
             cname = futs[fut]
             res = fut.result()
-            c_h = sum(1 for r in res if r[2] == "hit")
+            c_h = sum(1 for r in res if r[2] in ("hit", "reused"))
+            reused_n[0] += sum(1 for r in res if r[2] == "reused")
             c_b = sum(1 for r in res if r[2] == "built")
             c_m = sum(1 for r in res if r[2] == "miss")
             done += len(res); hits += c_h; built += c_b; misses += c_m
@@ -929,8 +1074,44 @@ def _run_roads_mode(args, cache_dir: str, workers: int, bbox: Tuple[float, float
             rate = done / max(0.01, elapsed)
             eta = (total_tiles - done) / max(0.01, rate)
             print(f"  [{done}/{total_tiles}] {cname:12s}: {c_h} hit, {c_b} built, {c_m} miss | elapsed {elapsed:.1f}s | ETA {eta:.0f}s", flush=True)
-    print(f"\nRoads done in {time.perf_counter() - t_start:.1f}s: {hits} hits, {built} newly built, {misses} incomplete -> revisit/roadsg")
+    print(f"\nRoads done in {time.perf_counter() - t_start:.1f}s: {hits} hits ({reused_n[0]} copied from the older generation), {built} newly built, {misses} incomplete -> revisit/roadsg")
+    _reuse_flag_note()
     return 0
+
+
+def _reuse_flag_note():
+    flag = os.environ.get("VILNIUS_REUSE_FLAG", "")
+    if flag and os.path.exists(flag):
+        with open(flag, encoding="utf-8") as f:
+            first = f.readline().strip()
+        print(f"  reuse: turned OFF during the run: a freshly built tile was not byte-identical to its old copy "
+              f"({first}). The rest were built new.")
+
+
+def _plan_reuse(args, cache_dir):
+    """--reuse-unchanged: which older generation's road / far tiles may be copied (vilnius_cache_reuse.plan_reuse),
+    into VILNIUS_REUSE_PLAN for the workers. Also notes this run's generation for later runs."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import vilnius_cache_reuse
+    vilnius_cache_reuse.record_generation("prewarm")
+    os.environ.pop("VILNIUS_REUSE_PLAN", None)
+    if not getattr(args, "reuse_unchanged", False):
+        return
+    print("  reuse     : checking what changed since older runs (Vilnius data, settings, server code per layer)")
+    try:
+        plan = vilnius_cache_reuse.plan_reuse()
+    except Exception as exc:
+        print(f"  reuse     : off ({type(exc).__name__}: {exc})")
+        return
+    if plan:
+        flag = os.path.join(vilnius_cache_reuse.store_dir(), f"carry_off_{os.getpid()}.txt")
+        if os.path.exists(flag):
+            os.remove(flag)
+        os.environ["VILNIUS_REUSE_PLAN"] = json.dumps(plan)
+        os.environ["VILNIUS_REUSE_FLAG"] = flag
+
+
+FARFIN_PIECE = 128
 
 
 def _run_farfin_mode(args, cache_dir: str, anchors: Sequence[Tuple[float, float]], workers: int, bbox: Tuple[float, float, float, float]) -> int:
@@ -958,11 +1139,16 @@ def _run_farfin_mode(args, cache_dir: str, anchors: Sequence[Tuple[float, float]
                 tiles = tiles[:rem]
             total_tiles += len(tiles)
             print(f"  {bname:24s}: {len(tiles):4d} far tiles")
-            all_tasks.append((aid, bname, cache_dir, alat, alon, hm_zoom, q, tiles))
+            # Pieces of FARFIN_PIECE tiles, not one task per band: a band reported only when all of it was done,
+            # so a cold run printed nothing for ~6 min and looked hung in Vilnius Studio (2026-12-17).
+            for k in range(0, len(tiles), FARFIN_PIECE):
+                all_tasks.append((aid, f"{bname}.{k // FARFIN_PIECE + 1}", cache_dir, alat, alon, hm_zoom, q,
+                                  tiles[k:k + FARFIN_PIECE]))
     print(f"\nTotal planned farfin tiles (bbox={bbox}): {total_tiles}")
     if args.dry_run or total_tiles == 0:
         return 0
     t_start = time.perf_counter()
+    reused_n = [0]
     done, hits, built, misses = 0, 0, 0, 0
     ctx = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(
@@ -973,19 +1159,22 @@ def _run_farfin_mode(args, cache_dir: str, anchors: Sequence[Tuple[float, float]
         for fut in concurrent.futures.as_completed(futs):
             bname = futs[fut]
             res = fut.result()
-            c_h = sum(1 for r in res if r[3] == "hit")
+            c_h = sum(1 for r in res if r[3] in ("hit", "reused"))
+            reused_n[0] += sum(1 for r in res if r[3] == "reused")
             c_b = sum(1 for r in res if r[3] == "built")
             c_m = sum(1 for r in res if r[3] == "miss")
             done += len(res); hits += c_h; built += c_b; misses += c_m
             elapsed = time.perf_counter() - t_start
-            print(f"  [{done}/{total_tiles}] {bname:24s}: {c_h} hit, {c_b} built, {c_m} miss | elapsed {elapsed:.1f}s", flush=True)
-    print(f"\nFarfin done in {time.perf_counter() - t_start:.1f}s: {hits} hits, {built} newly built, {misses} incomplete -> revisit/far+farfin")
+            eta = (total_tiles - done) / max(0.01, done / max(0.01, elapsed))
+            print(f"  [{done}/{total_tiles}] {bname:24s}: {c_h} hit, {c_b} built, {c_m} miss | elapsed {elapsed:.1f}s | ETA {eta:.0f}s", flush=True)
+    print(f"\nFarfin done in {time.perf_counter() - t_start:.1f}s: {hits} hits ({reused_n[0]} copied from the older generation), {built} newly built, {misses} incomplete -> revisit/far+farfin")
+    _reuse_flag_note()
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Pre-warm Vilnius highways, road geotiles, farfin, or whole city into cache.")
-    ap.add_argument("--mode", choices=("highways", "city", "powerlines", "roads", "farfin", "all-lod2"), default="highways",
+    ap.add_argument("--mode", choices=("highways", "city", "powerlines", "roads", "farfin", "all-lod2", "stations"), default="highways",
                     help="highways=8 corridors, city=blockcache grid, powerlines=HV cells (+10km), roads=z17 geotiles, farfin=far tiles, all-lod2=full vilnius_lod2+5km")
     ap.add_argument("--anchors", default="54.69:25.28",
                     help="Comma-separated anchor lat:lon list (snapped to 0.01 deg; default 54.69:25.28)")
@@ -1013,7 +1202,12 @@ def main() -> int:
     ap.add_argument("--no-skip-cached", action="store_true", help="Rebuild even if already in blockcache")
     ap.add_argument("--limit", type=int, default=0, help="Max total blocks to process (for smoke tests)")
     ap.add_argument("--log-file", default="", help="Optional path to mirror console output to a log file")
+    ap.add_argument("--no-stations", action="store_true", help="Skip the map's gas station / EV charger layers (roads, all-lod2)")
     ap.add_argument("--dry-run", action="store_true", help="Print plan & powerline cell stats without building")
+    ap.add_argument("--reuse-unchanged", action="store_true",
+                    default=os.environ.get("VILNIUS_REUSE_UNCHANGED", "").strip().lower() in ("1", "on", "yes", "true"),
+                    help="Roads/farfin: copy an older run's tiles to the new keys for layers no code change reaches "
+                         "(scripts/vilnius_cache_reuse.py; a few tiles are rebuilt first and must match byte for byte)")
     args = ap.parse_args()
 
     log_fp = None
@@ -1026,6 +1220,13 @@ def main() -> int:
 
     try:
         return _run(args)
+    except BaseException:
+        # Print the traceback while stderr still tees into --log-file; otherwise Python prints it only after
+        # the finally below has restored stderr, and the log just stops with no reason (Studio runs, 2026-12-17).
+        import traceback
+        traceback.print_exc()
+        sys.stderr.flush()
+        raise SystemExit(1)
     finally:
         sys.stdout, sys.stderr = orig_stdout, orig_stderr
         if log_fp is not None:
@@ -1053,6 +1254,11 @@ def _run(args) -> int:
     if not os.environ.get(plancache.RUN_ENV):
         plancache.start_run(cache_dir)
     os.environ.setdefault(xproc.RUN_ENV, f"{os.getpid()}.{int(time.time())}")
+    # The DEM answer ledger (1.11.4, demledger.py), as earthd starts it before its pools: with a BNE_MT_ENDPOINT token
+    # and no ledger every tokened elevation read is faulted, so nothing that read them (road specs, plans) is kept
+    # and the same cell's specs are rebuilt on every call: one z14 grading cell ran 20+ min without finishing.
+    import demledger
+    demledger.start_for_env()
     anchors = parse_anchors(args.anchors)
     stride = args.stride if args.stride is not None else 2
     workers = default_workers() if args.workers is None else max(1, min(os.cpu_count() or 6, args.workers))
@@ -1060,6 +1266,8 @@ def _run(args) -> int:
     print(f"=== Vilnius Blockcache Pre-Warmer (mode={args.mode}) ===")
     print(f"  cache_dir : {cache_dir}")
     print(f"  code_key  : {revisit.code_key()}  switches_key: {revisit.switches_key()}")
+    if not args.dry_run:
+        _plan_reuse(args, cache_dir)
     if args.mode != "powerlines":
         print(f"  anchors   : {anchors}  (15 km radius each)")
         print(f"  grid      : step={args.step_m * max(1, stride)}m (stride={stride})  workers={workers}  offline={args.offline}")
@@ -1072,6 +1280,10 @@ def _run(args) -> int:
         return 0
 
     bbox = parse_bbox(args.bbox) if args.bbox else VILNIUS_LOD2_BBOX
+    if args.mode == "stations":
+        return _run_stations_mode(cache_dir, bbox, args.offline, args.dry_run)
+    if args.mode in ("roads", "all-lod2") and not args.no_stations:
+        _run_stations_mode(cache_dir, bbox, args.offline, args.dry_run)
     if args.mode == "roads":
         return _run_roads_mode(args, cache_dir, workers, bbox)
     if args.mode == "farfin":

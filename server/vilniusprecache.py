@@ -46,12 +46,46 @@ def _driver(areas):
             if now - last >= STATUS_EVERY_S:
                 last = now
                 with areas.lock:
-                    s = "; ".join(f"{a['id']} {a.get('done', 0)}/{a.get('total', '?')} {a.get('state', '')}"
-                                  for a in areas.areas if not a["complete"])[:400]
-                print(f"vilnius precache: {time.strftime('%H:%M')} {s}", flush=True)
+                    rows = [(a.get("name") or a["id"], int(a.get("done") or 0), int(a.get("total") or 0),
+                             a.get("state", ""), bool(a["complete"]), a["id"] == getattr(areas, "fast_id", None))
+                            for a in areas.areas]
+                print(_status(rows, now), flush=True)
         except Exception:
             log.exception("vilnius precache")
         time.sleep(POLL_S)
+
+
+_T0 = {}
+
+
+def _hms(sec):
+    sec = int(max(0, sec))
+    h, m = divmod(sec // 60, 60)
+    return f"{h} h {m:02d} min" if h else f"{m} min"
+
+
+def _status(rows, now):
+    """A plain-English progress block: overall steps, areas done, the area working now, speed and a rough ETA."""
+    done = sum(t if c else min(d, t) for _, d, t, _, c, _ in rows if t)
+    total = sum(t for _, d, t, _, _, _ in rows if t)
+    n_done = sum(1 for r in rows if r[4])
+    cur = next((r for r in rows if r[5]), None)
+    if "t" not in _T0:
+        _T0["t"], _T0["d"] = now, done
+    el = now - _T0["t"]
+    rate = (done - _T0["d"]) / el if el > 30 else 0.0
+    eta = f"about {_hms((total - done) / rate)} left (rough: speed varies per area)" if rate > 0 else "estimating..."
+    pct = 100.0 * done / total if total else 0.0
+    bar = "#" * int(pct / 5) + "-" * (20 - int(pct / 5))
+    lines = ["", f"===== HEADLESS PRE-CACHE  {time.strftime('%H:%M')} =====",
+             f"  Overall : [{bar}] {pct:4.1f}%   {done:,} of {total:,} steps",
+             f"  Areas   : {n_done} of {len(rows)} finished"]
+    if cur:
+        lines.append(f"  Now     : {cur[0]}  ({cur[1]:,} of {cur[2]:,} steps)")
+    lines.append(f"  Speed   : {rate * 60:,.0f} steps/min   ETA: {eta}")
+    lines.append("  (Ctrl+C once to stop; it resumes next time. Areas with a few failed steps get another pass at the end.)")
+    lines.append("=" * 48)
+    return "\n".join(lines)
 
 
 def _cap_pool(areas):

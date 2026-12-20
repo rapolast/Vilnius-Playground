@@ -117,6 +117,21 @@ M.SIDE_PENALTY = 4          -- nextWalk at FAST_MS: m along the path a metre sid
 M.LEAD_MAX_M = 2000         -- ... and what every tile behind the car comes after
 M.URGENT_S = 6
 M.URGENT_GAP_S = 1
+-- Urgency split (perf_round1, 2026-12-18, Vilnius QA snapshot 20261218_010301: 32 rebuilds in 69 s at 75-130 km/h,
+-- 9 of them 1.02 s apart, each ~12-17 ms physics + ~11-15 ms static collision): only what the car could fall through
+-- or off (CRITICAL_COLLIDERS: bridge decks and their pieces, tunnels) or the drop hold keeps the URGENT_GAP_S floor.
+-- Sidewalks, curbs, building / rail / bus-stop colliders, barriers, trees (other modules' boxes and late cells) and
+-- other cars' foci wait SOFT_URGENT_GAP_S after the last rebuild (they go solid in that rebuild or any earlier one,
+-- e.g. a deck's or a terrain commit's). SPLIT_URGENCY = false: the old rule.
+M.SPLIT_URGENCY = true
+M.SOFT_URGENT_GAP_S = 3.5
+M.CRITICAL_COLLIDERS = { deck = true, tunnel = true }
+function M.isCriticalCollider(what)
+  return M.CRITICAL_COLLIDERS[what] == true or (M.DECK_PIECE_SET[what] == true)
+end
+-- A heavy spawn elsewhere this frame (vilniuslod2's static chunks: 40-60 ms TSStatic loads): no non-critical rebuild
+-- for HEAVY_DEFER_FRAMES frames after it (M.noteHeavySpawn), so the two don't stack into one 100+ ms frame.
+M.HEAVY_DEFER_FRAMES = 2
 -- Rebuild by deadline (NEED, 2026-11-13; game perf report: a 45 mph Steam Deck drive in Baltimore ran 70 rebuilds in
 -- 4.8 min, each a ~51 ms frame: the physics threads held ~8-17 ms and the physics finishing late by as much again;
 -- they outweighed the block swaps). The old rule rebuilt as soon as any collider made since the last rebuild had its
@@ -289,6 +304,9 @@ local farQ = {}             -- keys of far tiles to make
 local lastError = nil
 local sinceChange = stopwatch.new()  -- ms since a tile arrived / went or a road was made / deleted
 local sinceReload = stopwatch.new()
+-- (perf_round1 state on M, not new locals: M.update is at LuaJIT's 60-upvalue limit) M._heavyFrames: frames left of a
+-- heavy spawn's deferral (M.noteHeavySpawn); M._urgentCritical: the last update's urgency was a critical collider's
+M._heavyFrames, M._urgentCritical = 0, false
 local collisionDirty = false
 local lastReloadAt = -math.huge   -- now() of the last be:reloadCollision (ours or another's): M.ahead
 local reloads = 0                 -- be:reloadCollision runs so far (ours or another's): M.reloads
@@ -3123,10 +3141,18 @@ function M.update(gov, currentAnchor, player, view, a, dtSim, dtReal)
   stepT0 = stepClock()
   viewAt = view
   if a then anchorObj = a end
+  local prewarmCheckTick = M._prewarmCheckTick or 0
   if prewarmWant then prewarmNow()
-  elseif prewarmId and not scenetree.findObjectById(prewarmId) then   -- (the level loaded again: gone with it)
-    prewarmId, prewarmWant = nil, prewarmPath
+  elseif prewarmId then
+    prewarmCheckTick = prewarmCheckTick + 1
+    if prewarmCheckTick >= 30 then     -- (check ~2 Hz instead of every frame; level reload still re-triggers prewarm)
+      prewarmCheckTick = 0
+      if not scenetree.findObjectById(prewarmId) then
+        prewarmId, prewarmWant = nil, prewarmPath
+      end
+    end
   end
+  M._prewarmCheckTick = prewarmCheckTick
   if currentAnchor then switchAnchor(currentAnchor) end
   if dtReal then speedtraps.update(not holdActive and player or nil, dtSim, dtReal) end
   step('anchor')
@@ -3134,7 +3160,9 @@ function M.update(gov, currentAnchor, player, view, a, dtSim, dtReal)
   step('ghosts')
   if M._releaseOrphans then M._releaseOrphans(player) end
   step('orphans')
-  while #deleteQ > 0 and gov:try('roadDelete') do
+  local roadBurstT0 = now()
+  local ROAD_BURST_BUDGET_MS = 2.5
+  while #deleteQ > 0 and gov:try('roadDelete') and (now() - roadBurstT0) < ROAD_BURST_BUDGET_MS do
     local t0 = now()
     local did = table.remove(deleteQ)
     local o = scenetree.findObjectById(did)
@@ -3158,7 +3186,7 @@ function M.update(gov, currentAnchor, player, view, a, dtSim, dtReal)
     noteUnit('delete', ms)
     sinceChange = stopwatch.new()
   end
-  while #createQ > 0 and gov:try('roadChunk') do
+  while #createQ > 0 and gov:try('roadChunk') and (now() - roadBurstT0) < ROAD_BURST_BUDGET_MS do
     local q = table.remove(createQ, 1)
     local t = tiles[q.key]
     if t then
@@ -3270,16 +3298,17 @@ function M.update(gov, currentAnchor, player, view, a, dtSim, dtReal)
       local ok, id = pcall(createWalk, walk, staged and 'None' or collide, q.what:sub(1, 3) == 'bld',
         M.DECK_PIECE_SET[q.what])
       if ok then slotMade(id, walk.shape, (q.what == 'deck' or q.what == 'tunnel' or M.DECK_PIECE_SET[q.what]) and t.waterguard or nil) end
+      local newObj = nil
       if ok and q.what == 'puddle' and not M.puddlesShown then          -- (dry: drawn not at all, M.setPuddles)
-        local o = scenetree.findObjectById(id)
-        if o then o:setHidden(true) end
+        newObj = scenetree.findObjectById(id)
+        if newObj then newObj:setHidden(true) end
       end
       if staged and not ok then                    -- (a shape that cannot be made: the swap must not commit)
         swapState.failed = 'staged ' .. tostring(q.what) .. ': ' .. tostring(id)
       end
       if ok and staged then                        -- a generation swap's part: hidden until M.swapCommit
-        local o = scenetree.findObjectById(id)
-        if o then o:setHidden(true) end
+        newObj = newObj or scenetree.findObjectById(id)
+        if newObj then newObj:setHidden(true) end
         swapState.made = swapState.made + 1
         if q.deckStage then q.deckStage.id = id else t.skin.pending = t.skin.pending - 1 end
         swapState.parts[#swapState.parts + 1] = { t = t, what = q.what, id = id, q = q,
@@ -3336,8 +3365,19 @@ function M.update(gov, currentAnchor, player, view, a, dtSim, dtReal)
     swapQuiet.frames = swapQuiet.frames - 1
     if swapQuiet.frames <= 0 and swapQuiet.since() >= M.SWAP_QUIET_MS then swapQuiet = nil end
   end
-  local urgent = collisionDirty and (holdActive or M.extDue(extGap(), lastSpeed, sinceReload()) or M.urgentColliders()
+  local urgent
+  if M.SPLIT_URGENCY then        -- (perf_round1: see SOFT_URGENT_GAP_S)
+    local since = sinceReload()
+    M._urgentCritical = collisionDirty and since > M.URGENT_GAP_S * 1000
+      and (holdActive or M.urgentColliders(M.isCriticalCollider)) or false
+    urgent = M._urgentCritical or (collisionDirty and since > M.SOFT_URGENT_GAP_S * 1000
+      and (M.extDue(extGap(), lastSpeed, since) or M.urgentColliders()
+        or (#extBoxes > 0 and M.focusDue(extGap)) or M.lateUrgent())) or false
+  else
+    urgent = collisionDirty and (holdActive or M.extDue(extGap(), lastSpeed, sinceReload()) or M.urgentColliders()
       or (#extBoxes > 0 and M.focusDue(extGap)) or M.lateUrgent()) and sinceReload() > M.URGENT_GAP_S * 1000
+    M._urgentCritical = urgent and true or false
+  end
   local due = not swapQuiet and ((collisionDirty and sinceReload() > M.RELOAD_EVERY_S * 1000) or urgent
       or (deletesDirty and sinceReload() > M.RELOAD_DELETES_S * 1000))
   if due and not urgent and M.deferWhileRolling(lastSpeed, sinceReload()) then due = false end
@@ -3350,6 +3390,10 @@ function M.update(gov, currentAnchor, player, view, a, dtSim, dtReal)
   if due and not holdActive and reloadWaits < M.RELOAD_WAIT_FRAMES and gov.roomFor and not gov:roomFor(M.RELOAD_ROOM_MS) then
     reloadWaits = reloadWaits + 1
     due = false
+  end
+  if M._heavyFrames > 0 then      -- (perf_round1: a static chunk spawned this frame or the last; not on top of it)
+    M._heavyFrames = M._heavyFrames - 1
+    if due and not holdActive and not M._urgentCritical then due = false end
   end
   -- a committed generation swap: its skins' collision rebuilt as soon as the terrain swap's quiet frames are over,
   -- whatever else would wait (the car is held until it is in effect: swapgen.lua)
@@ -3967,12 +4011,14 @@ function M.colliderGap(c, p, cutoff)
 end
 
 -- The nearest collider made since the last rebuild (m; math.huge: none; beyond cutoff: any distance over it)
-function M.needDistance(cutoff, p)
+function M.needDistance(cutoff, p, filter)
   p = p or playerNow()
   local best = math.huge
   for _, c in ipairs(newColliders) do
-    local d = M.colliderGap(c, p, cutoff)
-    if d < best then best = d end
+    if not filter or filter(c[2] and c[2].what) then
+      local d = M.colliderGap(c, p, cutoff)
+      if d < best then best = d end
+    end
   end
   return best
 end
@@ -3986,19 +4032,20 @@ function M.deferWhileRolling(speed, sinceMs)
   return (sinceMs or 0) < M.ROLL_DEFER_S * 1000
 end
 
-function M.urgentColliders()
+function M.urgentColliders(filter)
   if #newColliders == 0 then return false end
   local p = playerNow()
   if not p then return true end
   if M.NEED then
     local reach = M.needReach(lastSpeed)
-    local d = M.needDistance(reach)
+    local d = M.needDistance(reach, nil, filter)
     if d <= reach and (d <= M.hardReach(lastSpeed) or sinceReload() >= M.NEED_GAP_S * 1000) then return true end
-    return M.focusDue(M.needDistance, true) -- (or another car about to reach one)
+    local gapf = filter and function(cutoff, q) return M.needDistance(cutoff, q, filter) end or M.needDistance
+    return M.focusDue(gapf, true) -- (or another car about to reach one)
   end
   local reach = math.max(150, lastSpeed * M.URGENT_S) + M.TILE_M * 0.71
   for _, c in ipairs(newColliders) do
-    local t = tiles[c[2].key]
+    local t = (not filter or filter(c[2] and c[2].what)) and tiles[c[2].key]
     if t and t.cx then
       local dx, dy = t.cx - p.x, t.cy - p.y
       if dx * dx + dy * dy <= reach * reach then return true end
@@ -4030,6 +4077,12 @@ function M.focusDue(gap, traffic)
 end
 
 -- core swapped the terrain block's .ter this frame (terrain.swap): no collision rebuild until it has settled.
+-- vilniuslod2 (or any module) made something heavy this frame: no non-critical rebuild for n frames (perf_round1).
+function M.noteHeavySpawn(n)
+  M._heavyFrames = math.max(M._heavyFrames, n or M.HEAVY_DEFER_FRAMES)
+end
+-- ms since the last collision rebuild (ours or the terrain commit's): vilniuslod2 skips a spawn right after one.
+function M.msSinceReload() return sinceReload() end
 function M.terrainSwapped() swapQuiet = { frames = M.SWAP_QUIET_FRAMES, since = stopwatch.new() } end
 function M.swapQuiet() return swapQuiet ~= nil end
 
@@ -4248,6 +4301,7 @@ function M.prewarm(path)
 end
 
 function M.clear()
+  M._prewarmCheckTick = 0
   M.swapCancel()            -- (a generation swap's tiles and parts go with everything else)
   for key in pairs(tiles) do dropTile(key) end
   M._dropRetiring()         -- (everything goes now: no hand-over)
@@ -4276,6 +4330,7 @@ end
 
 -- The level ended: its objects are gone with it.
 function M.reset()
+  M._prewarmCheckTick = 0
   M._resetBuildings()
   pcall(function() require('beamngEarth/vilniuslod2').clear() end)
   M._contentObjs = {}

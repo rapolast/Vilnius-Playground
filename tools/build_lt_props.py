@@ -560,6 +560,86 @@ def shop_sign_lit(p, lod):
     p.collide = False
 
 
+# ---- outdoor cafe terraces (2026-12-17, server/vilniuscafes.py). A set's local origin = the table's centre on the
+# ground, its street side toward local -Y (the rows turn it away from the facade); the chairs face the table with a
+# fixed per-chair yaw jitter (8-15 deg) so a row of sets does not look stamped. Collision: the table (one box) and the
+# umbrella pole only, never the chair legs.
+def _chair(p, cx, cy, face_deg, lod):
+    """A bistro chair whose seat faces direction face_deg (toward the table): rattan seat and back, dark iron legs."""
+    a = math.radians(face_deg)
+    fx, fy = math.cos(a), math.sin(a)              # forward (toward the table)
+    rx, ry = fy, -fx                               # right
+    rot = math.atan2(ry, rx)
+    iron, rat = sw("black9004"), sw("rattan")
+    p.box((cx, cy, 0.45), (0.20, 0.20, 0.018), D(side=iron, top=rat, bottom=iron), rotz=rot)
+    for sf in (1, -1):
+        for sr in (1, -1):
+            top = (cx + fx * sf * 0.18 + rx * sr * 0.18, cy + fy * sf * 0.18 + ry * sr * 0.18,
+                   0.44 if sf > 0 else 0.88)
+            foot = (cx + fx * sf * 0.21 + rx * sr * 0.21, cy + fy * sf * 0.21 + ry * sr * 0.21, -0.03)
+            if lod == 0 or sf < 0:                  # (the far level keeps the two back legs only)
+                p.bar(foot, top, 0.012, iron)
+    p.box((cx - fx * 0.19, cy - fy * 0.19, 0.72), (0.19, 0.014, 0.12), D(side=rat), rotz=rot)
+
+
+def _table(p, lod, top="wood"):
+    s = 10 if lod == 0 else 6
+    iron = sw("black9004")
+    p.cyl(0, 0, -0.05, 0.03, 0.22, 8 if lod == 0 else 6, D(side=iron, top=iron))        # cast foot (sunk)
+    p.cyl(0, 0, 0.03, 0.70, 0.032, 6 if lod == 0 else 4, iron, caps=False)              # column
+    face = cl("timber_new") if top == "wood" else sw("marble")
+    p.cyl(0, 0, 0.70, 0.73, 0.35, s, D(side=iron if top == "wood" else face, top=face, bottom=iron))
+    p.cbox((0, 0, 0.36), (0.33, 0.33, 0.37))
+
+
+# (x, y, facing deg) of each chair around a table at the origin; the jitter is baked: 8-15 deg off square
+CHAIRS3 = ((-0.62, 0.05, -11.0), (0.60, -0.04, 180.0 + 9.0), (0.06, -0.63, 90.0 - 13.0))
+CHAIRS2 = ((-0.61, -0.06, 12.0), (0.62, 0.05, 180.0 - 9.0))
+
+
+def cafe_set(p, lod, chairs=3, top="wood", canvas=None):
+    """A bistro table (0.72 m, 0.70 m top) and 2-3 chairs; with canvas a 2.45 m octagonal market umbrella through the
+    table (2.2 m span, rim at 2.05 m, a 0.12 m valance: 1.93 m clear underneath)."""
+    _table(p, lod, top)
+    for x, y, f in (CHAIRS3 if chairs == 3 else CHAIRS2):
+        _chair(p, x, y, f, lod)
+    if lod == 0 and canvas is None:
+        p.cyl(0.08, 0.06, 0.73, 0.82, 0.035, 6, D(side=sw("brass"), top=sw("brass")))   # a tea-light lantern
+    if canvas is None:
+        return
+    cv, iron = sw(canvas), sw("black9004")
+    p.cyl(0, 0, 0.73, 2.47, 0.022, 6 if lod == 0 else 4, sw("white"), caps=False)       # pole above the table
+    n, r, z_rim, z_top = 8, 1.10, 2.05, 2.45
+    rim = [(r * math.cos(math.pi * (i + 0.5) / 4), r * math.sin(math.pi * (i + 0.5) / 4), z_rim) for i in range(n)]
+    for i in range(n):
+        a, b = rim[i], rim[(i + 1) % n]
+        p.quad([a, b, (0, 0, z_top)], cv)                                               # canvas, top
+        p.quad([b, a, (0, 0, z_top - 0.07)], cv)                                        # canvas, underside
+        if lod == 0:                                                                    # valance
+            p.quad([(a[0], a[1], z_rim - 0.12), (b[0], b[1], z_rim - 0.12), b, a], cv, both=True)
+    if lod == 0:
+        p.cyl(0, 0, 2.45, 2.53, 0.03, 6, D(side=iron, top=iron))                        # finial
+    p.cbox((0, 0, 1.6), (0.04, 0.04, 0.86))
+
+
+def cafe_planter(p, lod):
+    """A low timber planter divider, 1.2 x 0.35 x 0.65 m (long side along local X), dark steel feet, clipped box hedge."""
+    p.box((0, 0, 0.30), (0.60, 0.175, 0.35), D(side=cl("timber_new"), top=sw("soil")))
+    for x in (-0.55, 0.55):
+        p.box((x, 0, 0.02), (0.04, 0.19, 0.07), sw("anthracite"))
+    if lod == 0:
+        for x, h in ((-0.36, 0.86), (0.0, 0.92), (0.36, 0.84)):
+            p.hull([(x - 0.2, -0.14, 0.64), (x + 0.2, -0.14, 0.64), (x + 0.2, 0.14, 0.64), (x - 0.2, 0.14, 0.64)],
+                   [(x - 0.13, -0.09, h), (x + 0.13, -0.09, h), (x + 0.13, 0.09, h), (x - 0.13, 0.09, h)],
+                   sw("foliage"))
+    else:
+        p.box((0, 0, 0.76), (0.55, 0.13, 0.12), sw("foliage"))
+    p.cbox((0, 0, 0.32), (0.60, 0.175, 0.34))
+
+
+CAFE_CANVAS = ("cream", "green", "burgundy", "charcoal")
+
+
 # name: (function, kwargs)
 PROPS = {}
 for _c in ("yellow", "blue", "green", "grey"):
@@ -602,6 +682,11 @@ PROPS["lamp_banner_city"] = (lamp_banner, {"cell": "banner_city"})
 PROPS["lamp_banner_event"] = (lamp_banner, {"cell": "banner_event"})
 PROPS["shop_sign_iron"] = (shop_sign_iron, {})
 PROPS["shop_sign_lit"] = (shop_sign_lit, {})
+PROPS["cafe_set_open"] = (cafe_set, {"chairs": 3})
+PROPS["cafe_set_open2"] = (cafe_set, {"chairs": 2, "top": "marble"})
+for _c in CAFE_CANVAS:
+    PROPS[f"cafe_set_umbrella_{_c}"] = (cafe_set, {"chairs": 3, "canvas": f"canvas_{_c}"})
+PROPS["cafe_planter"] = (cafe_planter, {})
 NOT_PLACED = {"guardrail_galv", "guardrail_black"}      # modelled only: Pass 2 owns the median railings
 
 
