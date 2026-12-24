@@ -7,7 +7,7 @@
     "persistentId": "00edd0dd-fe6b-5fbd-a730-f8cd2db1e45b",
     "Stages": [
       {
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/kerb.color.dds",
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/lt_kerb.color.dds",
         "baseColorFactor": [
           1,
           1,
@@ -51,10 +51,18 @@
     "translucentZWrite": true,
     "Stages": [
       {
-        "baseColorFactor": [0.35, 0.35, 0.35, 1],
+        "baseColorFactor": [
+          0.35,
+          0.35,
+          0.35,
+          1
+        ],
         "detailMap": "/assets/materials/terrain/asphalt/asphalt/t_asphalt_b.png",
         "detailMapUseUV": 0,
-        "detailScale": [1, 1],
+        "detailScale": [
+          1,
+          1
+        ],
         "detailBaseColorMapStrength": 1,
         "detailNormalMap": "/assets/materials/terrain/asphalt/asphalt/t_asphalt_nm.png",
         "normalDetailMapUseUV": 0,
@@ -223,6 +231,109 @@
     "Stages": [
       {
         "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/gravel.color.dds",
+        "baseColorFactor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.98
+      }
+    ],
+    "doubleSided": false
+  },
+  "bne_eu_walk_old_clay": {
+    "name": "bne_eu_walk_old_clay",
+    "mapTo": "bne_eu_walk_old_clay",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "38ea654d-5d6c-59d1-ba1f-6954760d7444",
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/brick/brick_plain/t_brick_plain_b.color.dds",
+        "baseColorFactor": [
+          0.74,
+          0.86,
+          0.88,
+          1
+        ],
+        "normalMap": "/assets/materials/tileable/brick/brick_plain/t_bricks_red_01_nm.normal.dds",
+        "metallicFactor": 0,
+        "roughnessFactor": 1,
+        "useAnisotropic": true,
+        "roughnessMap": "/assets/materials/tileable/brick/brick_plain/t_bricks_red_01_r.data.dds",
+        "ambientOcclusionMap": "/assets/materials/tileable/brick/brick_plain/t_bricks_red_01_ao.data.dds"
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "bne_eu_walk_old_slabs": {
+    "name": "bne_eu_walk_old_slabs",
+    "mapTo": "bne_eu_walk_old_slabs",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "133e4a30-9cba-5bbd-9821-4ce0de7710e4",
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/brick/stone_brick_regular/t_stone_brick_regular_b.color.dds",
+        "baseColorFactor": [
+          0.79,
+          0.775,
+          0.76,
+          1
+        ],
+        "normalMap": "/assets/materials/tileable/brick/stone_brick_regular/t_stone_brick_regular_nm.normal.dds",
+        "metallicFactor": 0,
+        "roughnessFactor": 1,
+        "useAnisotropic": true,
+        "roughnessMap": "/assets/materials/tileable/brick/stone_brick_regular/t_stone_brick_regular_r.data.dds",
+        "ambientOcclusionMap": "/assets/materials/tileable/brick/stone_brick_regular/t_stone_brick_regular_ao.data.dds"
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "bne_eu_walk_old_setts": {
+    "name": "bne_eu_walk_old_setts",
+    "mapTo": "bne_eu_walk_old_setts",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "8feb456e-82dc-55cd-a938-cae1c5790f50",
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/paving/t_italy_cobblestone/t_italy_cobblestone_d.color.dds",
+        "baseColorFactor": [
+          0.95,
+          0.95,
+          0.95,
+          1
+        ],
+        "normalMap": "/assets/materials/tileable/paving/t_italy_cobblestone/t_italy_cobblestone_n.normal.dds",
+        "metallicFactor": 0,
+        "roughnessFactor": 0.92,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": false
+  },
+  "bne_eu_walk_lt_slabs": {
+    "name": "bne_eu_walk_lt_slabs",
+    "mapTo": "bne_eu_walk_lt_slabs",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "4de82c0f-a30f-5df3-b8fd-aae9997b552f",
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/lt_slabs.color.dds",
         "baseColorFactor": [
           1,
           1,

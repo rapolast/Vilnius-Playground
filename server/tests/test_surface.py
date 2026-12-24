@@ -7,6 +7,7 @@ import sys
 import struct
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -397,6 +398,7 @@ class ElsewhereParityTest(unittest.TestCase):
             np.testing.assert_array_equal(sf.classify(classes, u, 2.0), self.dev.classify(classes, u, 2.0))
         self.assertLessEqual({sf.FOREST, sf.ROCK}, seen, "tree cover on gentle and steep ground")
 
+    @mock.patch.object(sf, "_lookalike", lambda: sf.LOOKALIKE)      # (Vilnius's own order: below)
     def test_tables_ter_fold_and_colours_match(self):
         n = len(self.dev.MATERIALS)
         self.assertEqual(sf.MATERIALS[:n], self.dev.MATERIALS, "the persisted indices")
@@ -607,6 +609,15 @@ class LayerFoldTest(unittest.TestCase):
         finally:
             sf.FOLD_ON = old
 
+    @mock.patch.object(sf, "_lookalike", lambda: sf.VILNIUS_LOOKALIKE)
+    def test_vilnius_centre_keeps_its_paving(self):
+        got = [sf.ASPHALT, sf.GRASS, sf.LOOSE, sf.MUD, sf.COBBLE, sf.LAWN, sf.PAVERS, sf.BRICK, sf.DIRT, sf.FOREST, sf.ROCK]
+        c = np.zeros(len(sf.MATERIALS), np.uint64)
+        c[got] = 1000
+        _, merged = sf.fold_policy(c, c * 0, c, 1024, 1.0)
+        self.assertEqual(merged, [(sf.MUD, sf.DIRT), (sf.ROCK, sf.GRASS)])
+
+    @mock.patch.object(sf, "_lookalike", lambda: sf.LOOKALIKE)      # (Vilnius's own order: below)
     def test_cap_merges_look_alikes_then_folds_the_least_used(self):
         n = 400
         idx = np.full((n, n), sf.GRASS, np.uint8)

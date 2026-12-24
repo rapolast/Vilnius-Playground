@@ -1,0 +1,3281 @@
+{
+  "zone": "aplinkkelis_west",
+  "chunks": [
+    {
+      "chunk": [
+        -33,
+        -13
+      ],
+      "file": "vilnius_chunk_-33_-13.dae",
+      "origin_m": [
+        -16500.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -32,
+        -13
+      ],
+      "file": "vilnius_chunk_-32_-13.dae",
+      "origin_m": [
+        -16000.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -30,
+        -12
+      ],
+      "file": "vilnius_chunk_-30_-12.dae",
+      "origin_m": [
+        -15000.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -29,
+        -14
+      ],
+      "file": "vilnius_chunk_-29_-14.dae",
+      "origin_m": [
+        -14500.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -29,
+        -12
+      ],
+      "file": "vilnius_chunk_-29_-12.dae",
+      "origin_m": [
+        -14500.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -28,
+        -14
+      ],
+      "file": "vilnius_chunk_-28_-14.dae",
+      "origin_m": [
+        -14000.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -28,
+        -12
+      ],
+      "file": "vilnius_chunk_-28_-12.dae",
+      "origin_m": [
+        -14000.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -28,
+        -10
+      ],
+      "file": "vilnius_chunk_-28_-10.dae",
+      "origin_m": [
+        -14000.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -28,
+        -9
+      ],
+      "file": "vilnius_chunk_-28_-9.dae",
+      "origin_m": [
+        -14000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -27,
+        -10
+      ],
+      "file": "vilnius_chunk_-27_-10.dae",
+      "origin_m": [
+        -13500.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -27,
+        -3
+      ],
+      "file": "vilnius_chunk_-27_-3.dae",
+      "origin_m": [
+        -13500.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -12
+      ],
+      "file": "vilnius_chunk_-26_-12.dae",
+      "origin_m": [
+        -13000.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -10
+      ],
+      "file": "vilnius_chunk_-26_-10.dae",
+      "origin_m": [
+        -13000.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -9
+      ],
+      "file": "vilnius_chunk_-26_-9.dae",
+      "origin_m": [
+        -13000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -5
+      ],
+      "file": "vilnius_chunk_-26_-5.dae",
+      "origin_m": [
+        -13000.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -4
+      ],
+      "file": "vilnius_chunk_-26_-4.dae",
+      "origin_m": [
+        -13000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -3
+      ],
+      "file": "vilnius_chunk_-26_-3.dae",
+      "origin_m": [
+        -13000.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -2
+      ],
+      "file": "vilnius_chunk_-26_-2.dae",
+      "origin_m": [
+        -13000.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -26,
+        -1
+      ],
+      "file": "vilnius_chunk_-26_-1.dae",
+      "origin_m": [
+        -13000.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -14
+      ],
+      "file": "vilnius_chunk_-25_-14.dae",
+      "origin_m": [
+        -12500.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -13
+      ],
+      "file": "vilnius_chunk_-25_-13.dae",
+      "origin_m": [
+        -12500.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -12
+      ],
+      "file": "vilnius_chunk_-25_-12.dae",
+      "origin_m": [
+        -12500.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -10
+      ],
+      "file": "vilnius_chunk_-25_-10.dae",
+      "origin_m": [
+        -12500.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -9
+      ],
+      "file": "vilnius_chunk_-25_-9.dae",
+      "origin_m": [
+        -12500.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -7
+      ],
+      "file": "vilnius_chunk_-25_-7.dae",
+      "origin_m": [
+        -12500.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -6
+      ],
+      "file": "vilnius_chunk_-25_-6.dae",
+      "origin_m": [
+        -12500.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -5
+      ],
+      "file": "vilnius_chunk_-25_-5.dae",
+      "origin_m": [
+        -12500.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -4
+      ],
+      "file": "vilnius_chunk_-25_-4.dae",
+      "origin_m": [
+        -12500.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -3
+      ],
+      "file": "vilnius_chunk_-25_-3.dae",
+      "origin_m": [
+        -12500.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -25,
+        -2
+      ],
+      "file": "vilnius_chunk_-25_-2.dae",
+      "origin_m": [
+        -12500.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -24,
+        -14
+      ],
+      "file": "vilnius_chunk_-24_-14.dae",
+      "origin_m": [
+        -12000.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -24,
+        -13
+      ],
+      "file": "vilnius_chunk_-24_-13.dae",
+      "origin_m": [
+        -12000.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -24,
+        -9
+      ],
+      "file": "vilnius_chunk_-24_-9.dae",
+      "origin_m": [
+        -12000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -24,
+        -8
+      ],
+      "file": "vilnius_chunk_-24_-8.dae",
+      "origin_m": [
+        -12000.0,
+        -4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -24,
+        -7
+      ],
+      "file": "vilnius_chunk_-24_-7.dae",
+      "origin_m": [
+        -12000.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -24,
+        -4
+      ],
+      "file": "vilnius_chunk_-24_-4.dae",
+      "origin_m": [
+        -12000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -23,
+        -14
+      ],
+      "file": "vilnius_chunk_-23_-14.dae",
+      "origin_m": [
+        -11500.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -23,
+        -13
+      ],
+      "file": "vilnius_chunk_-23_-13.dae",
+      "origin_m": [
+        -11500.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -23,
+        -9
+      ],
+      "file": "vilnius_chunk_-23_-9.dae",
+      "origin_m": [
+        -11500.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -23,
+        -7
+      ],
+      "file": "vilnius_chunk_-23_-7.dae",
+      "origin_m": [
+        -11500.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -23,
+        -6
+      ],
+      "file": "vilnius_chunk_-23_-6.dae",
+      "origin_m": [
+        -11500.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -22,
+        -12
+      ],
+      "file": "vilnius_chunk_-22_-12.dae",
+      "origin_m": [
+        -11000.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -22,
+        -11
+      ],
+      "file": "vilnius_chunk_-22_-11.dae",
+      "origin_m": [
+        -11000.0,
+        -5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -22,
+        -10
+      ],
+      "file": "vilnius_chunk_-22_-10.dae",
+      "origin_m": [
+        -11000.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -22,
+        -9
+      ],
+      "file": "vilnius_chunk_-22_-9.dae",
+      "origin_m": [
+        -11000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -22,
+        -6
+      ],
+      "file": "vilnius_chunk_-22_-6.dae",
+      "origin_m": [
+        -11000.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -22,
+        -4
+      ],
+      "file": "vilnius_chunk_-22_-4.dae",
+      "origin_m": [
+        -11000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -22,
+        3
+      ],
+      "file": "vilnius_chunk_-22_3.dae",
+      "origin_m": [
+        -11000.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -21,
+        -12
+      ],
+      "file": "vilnius_chunk_-21_-12.dae",
+      "origin_m": [
+        -10500.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -21,
+        -4
+      ],
+      "file": "vilnius_chunk_-21_-4.dae",
+      "origin_m": [
+        -10500.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -21,
+        3
+      ],
+      "file": "vilnius_chunk_-21_3.dae",
+      "origin_m": [
+        -10500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -20,
+        -12
+      ],
+      "file": "vilnius_chunk_-20_-12.dae",
+      "origin_m": [
+        -10000.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -20,
+        -11
+      ],
+      "file": "vilnius_chunk_-20_-11.dae",
+      "origin_m": [
+        -10000.0,
+        -5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -20,
+        -10
+      ],
+      "file": "vilnius_chunk_-20_-10.dae",
+      "origin_m": [
+        -10000.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -20,
+        -9
+      ],
+      "file": "vilnius_chunk_-20_-9.dae",
+      "origin_m": [
+        -10000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -20,
+        -7
+      ],
+      "file": "vilnius_chunk_-20_-7.dae",
+      "origin_m": [
+        -10000.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -19,
+        -13
+      ],
+      "file": "vilnius_chunk_-19_-13.dae",
+      "origin_m": [
+        -9500.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -19,
+        -12
+      ],
+      "file": "vilnius_chunk_-19_-12.dae",
+      "origin_m": [
+        -9500.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -19,
+        -1
+      ],
+      "file": "vilnius_chunk_-19_-1.dae",
+      "origin_m": [
+        -9500.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -19,
+        3
+      ],
+      "file": "vilnius_chunk_-19_3.dae",
+      "origin_m": [
+        -9500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -19,
+        4
+      ],
+      "file": "vilnius_chunk_-19_4.dae",
+      "origin_m": [
+        -9500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -19,
+        5
+      ],
+      "file": "vilnius_chunk_-19_5.dae",
+      "origin_m": [
+        -9500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -19,
+        6
+      ],
+      "file": "vilnius_chunk_-19_6.dae",
+      "origin_m": [
+        -9500.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        -15
+      ],
+      "file": "vilnius_chunk_-18_-15.dae",
+      "origin_m": [
+        -9000.0,
+        -7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        -14
+      ],
+      "file": "vilnius_chunk_-18_-14.dae",
+      "origin_m": [
+        -9000.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        -13
+      ],
+      "file": "vilnius_chunk_-18_-13.dae",
+      "origin_m": [
+        -9000.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        -12
+      ],
+      "file": "vilnius_chunk_-18_-12.dae",
+      "origin_m": [
+        -9000.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        -9
+      ],
+      "file": "vilnius_chunk_-18_-9.dae",
+      "origin_m": [
+        -9000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        -8
+      ],
+      "file": "vilnius_chunk_-18_-8.dae",
+      "origin_m": [
+        -9000.0,
+        -4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        -5
+      ],
+      "file": "vilnius_chunk_-18_-5.dae",
+      "origin_m": [
+        -9000.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        2
+      ],
+      "file": "vilnius_chunk_-18_2.dae",
+      "origin_m": [
+        -9000.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        3
+      ],
+      "file": "vilnius_chunk_-18_3.dae",
+      "origin_m": [
+        -9000.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        4
+      ],
+      "file": "vilnius_chunk_-18_4.dae",
+      "origin_m": [
+        -9000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        5
+      ],
+      "file": "vilnius_chunk_-18_5.dae",
+      "origin_m": [
+        -9000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        7
+      ],
+      "file": "vilnius_chunk_-18_7.dae",
+      "origin_m": [
+        -9000.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -18,
+        8
+      ],
+      "file": "vilnius_chunk_-18_8.dae",
+      "origin_m": [
+        -9000.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        -15
+      ],
+      "file": "vilnius_chunk_-17_-15.dae",
+      "origin_m": [
+        -8500.0,
+        -7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        -14
+      ],
+      "file": "vilnius_chunk_-17_-14.dae",
+      "origin_m": [
+        -8500.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        -5
+      ],
+      "file": "vilnius_chunk_-17_-5.dae",
+      "origin_m": [
+        -8500.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        -4
+      ],
+      "file": "vilnius_chunk_-17_-4.dae",
+      "origin_m": [
+        -8500.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        2
+      ],
+      "file": "vilnius_chunk_-17_2.dae",
+      "origin_m": [
+        -8500.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        3
+      ],
+      "file": "vilnius_chunk_-17_3.dae",
+      "origin_m": [
+        -8500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        4
+      ],
+      "file": "vilnius_chunk_-17_4.dae",
+      "origin_m": [
+        -8500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        5
+      ],
+      "file": "vilnius_chunk_-17_5.dae",
+      "origin_m": [
+        -8500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        6
+      ],
+      "file": "vilnius_chunk_-17_6.dae",
+      "origin_m": [
+        -8500.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        7
+      ],
+      "file": "vilnius_chunk_-17_7.dae",
+      "origin_m": [
+        -8500.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        8
+      ],
+      "file": "vilnius_chunk_-17_8.dae",
+      "origin_m": [
+        -8500.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -17,
+        9
+      ],
+      "file": "vilnius_chunk_-17_9.dae",
+      "origin_m": [
+        -8500.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        -15
+      ],
+      "file": "vilnius_chunk_-16_-15.dae",
+      "origin_m": [
+        -8000.0,
+        -7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        -7
+      ],
+      "file": "vilnius_chunk_-16_-7.dae",
+      "origin_m": [
+        -8000.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        -6
+      ],
+      "file": "vilnius_chunk_-16_-6.dae",
+      "origin_m": [
+        -8000.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        -5
+      ],
+      "file": "vilnius_chunk_-16_-5.dae",
+      "origin_m": [
+        -8000.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        -4
+      ],
+      "file": "vilnius_chunk_-16_-4.dae",
+      "origin_m": [
+        -8000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        2
+      ],
+      "file": "vilnius_chunk_-16_2.dae",
+      "origin_m": [
+        -8000.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        3
+      ],
+      "file": "vilnius_chunk_-16_3.dae",
+      "origin_m": [
+        -8000.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        4
+      ],
+      "file": "vilnius_chunk_-16_4.dae",
+      "origin_m": [
+        -8000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        5
+      ],
+      "file": "vilnius_chunk_-16_5.dae",
+      "origin_m": [
+        -8000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        6
+      ],
+      "file": "vilnius_chunk_-16_6.dae",
+      "origin_m": [
+        -8000.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        7
+      ],
+      "file": "vilnius_chunk_-16_7.dae",
+      "origin_m": [
+        -8000.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -16,
+        8
+      ],
+      "file": "vilnius_chunk_-16_8.dae",
+      "origin_m": [
+        -8000.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        -7
+      ],
+      "file": "vilnius_chunk_-15_-7.dae",
+      "origin_m": [
+        -7500.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        -6
+      ],
+      "file": "vilnius_chunk_-15_-6.dae",
+      "origin_m": [
+        -7500.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        2
+      ],
+      "file": "vilnius_chunk_-15_2.dae",
+      "origin_m": [
+        -7500.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        3
+      ],
+      "file": "vilnius_chunk_-15_3.dae",
+      "origin_m": [
+        -7500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        4
+      ],
+      "file": "vilnius_chunk_-15_4.dae",
+      "origin_m": [
+        -7500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        5
+      ],
+      "file": "vilnius_chunk_-15_5.dae",
+      "origin_m": [
+        -7500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        6
+      ],
+      "file": "vilnius_chunk_-15_6.dae",
+      "origin_m": [
+        -7500.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        7
+      ],
+      "file": "vilnius_chunk_-15_7.dae",
+      "origin_m": [
+        -7500.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        9
+      ],
+      "file": "vilnius_chunk_-15_9.dae",
+      "origin_m": [
+        -7500.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -15,
+        12
+      ],
+      "file": "vilnius_chunk_-15_12.dae",
+      "origin_m": [
+        -7500.0,
+        6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        -5
+      ],
+      "file": "vilnius_chunk_-14_-5.dae",
+      "origin_m": [
+        -7000.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        1
+      ],
+      "file": "vilnius_chunk_-14_1.dae",
+      "origin_m": [
+        -7000.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        3
+      ],
+      "file": "vilnius_chunk_-14_3.dae",
+      "origin_m": [
+        -7000.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        4
+      ],
+      "file": "vilnius_chunk_-14_4.dae",
+      "origin_m": [
+        -7000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        5
+      ],
+      "file": "vilnius_chunk_-14_5.dae",
+      "origin_m": [
+        -7000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        6
+      ],
+      "file": "vilnius_chunk_-14_6.dae",
+      "origin_m": [
+        -7000.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        8
+      ],
+      "file": "vilnius_chunk_-14_8.dae",
+      "origin_m": [
+        -7000.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        12
+      ],
+      "file": "vilnius_chunk_-14_12.dae",
+      "origin_m": [
+        -7000.0,
+        6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        13
+      ],
+      "file": "vilnius_chunk_-14_13.dae",
+      "origin_m": [
+        -7000.0,
+        6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -14,
+        14
+      ],
+      "file": "vilnius_chunk_-14_14.dae",
+      "origin_m": [
+        -7000.0,
+        7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        -14
+      ],
+      "file": "vilnius_chunk_-13_-14.dae",
+      "origin_m": [
+        -6500.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        -10
+      ],
+      "file": "vilnius_chunk_-13_-10.dae",
+      "origin_m": [
+        -6500.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        -6
+      ],
+      "file": "vilnius_chunk_-13_-6.dae",
+      "origin_m": [
+        -6500.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        -5
+      ],
+      "file": "vilnius_chunk_-13_-5.dae",
+      "origin_m": [
+        -6500.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        3
+      ],
+      "file": "vilnius_chunk_-13_3.dae",
+      "origin_m": [
+        -6500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        4
+      ],
+      "file": "vilnius_chunk_-13_4.dae",
+      "origin_m": [
+        -6500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        5
+      ],
+      "file": "vilnius_chunk_-13_5.dae",
+      "origin_m": [
+        -6500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        6
+      ],
+      "file": "vilnius_chunk_-13_6.dae",
+      "origin_m": [
+        -6500.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        7
+      ],
+      "file": "vilnius_chunk_-13_7.dae",
+      "origin_m": [
+        -6500.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        9
+      ],
+      "file": "vilnius_chunk_-13_9.dae",
+      "origin_m": [
+        -6500.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        12
+      ],
+      "file": "vilnius_chunk_-13_12.dae",
+      "origin_m": [
+        -6500.0,
+        6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        13
+      ],
+      "file": "vilnius_chunk_-13_13.dae",
+      "origin_m": [
+        -6500.0,
+        6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -13,
+        14
+      ],
+      "file": "vilnius_chunk_-13_14.dae",
+      "origin_m": [
+        -6500.0,
+        7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        -9
+      ],
+      "file": "vilnius_chunk_-12_-9.dae",
+      "origin_m": [
+        -6000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        -8
+      ],
+      "file": "vilnius_chunk_-12_-8.dae",
+      "origin_m": [
+        -6000.0,
+        -4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        -7
+      ],
+      "file": "vilnius_chunk_-12_-7.dae",
+      "origin_m": [
+        -6000.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        -6
+      ],
+      "file": "vilnius_chunk_-12_-6.dae",
+      "origin_m": [
+        -6000.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        -5
+      ],
+      "file": "vilnius_chunk_-12_-5.dae",
+      "origin_m": [
+        -6000.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        -4
+      ],
+      "file": "vilnius_chunk_-12_-4.dae",
+      "origin_m": [
+        -6000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        -3
+      ],
+      "file": "vilnius_chunk_-12_-3.dae",
+      "origin_m": [
+        -6000.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        3
+      ],
+      "file": "vilnius_chunk_-12_3.dae",
+      "origin_m": [
+        -6000.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        4
+      ],
+      "file": "vilnius_chunk_-12_4.dae",
+      "origin_m": [
+        -6000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        5
+      ],
+      "file": "vilnius_chunk_-12_5.dae",
+      "origin_m": [
+        -6000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        6
+      ],
+      "file": "vilnius_chunk_-12_6.dae",
+      "origin_m": [
+        -6000.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        8
+      ],
+      "file": "vilnius_chunk_-12_8.dae",
+      "origin_m": [
+        -6000.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        9
+      ],
+      "file": "vilnius_chunk_-12_9.dae",
+      "origin_m": [
+        -6000.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        11
+      ],
+      "file": "vilnius_chunk_-12_11.dae",
+      "origin_m": [
+        -6000.0,
+        5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        13
+      ],
+      "file": "vilnius_chunk_-12_13.dae",
+      "origin_m": [
+        -6000.0,
+        6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        14
+      ],
+      "file": "vilnius_chunk_-12_14.dae",
+      "origin_m": [
+        -6000.0,
+        7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -12,
+        15
+      ],
+      "file": "vilnius_chunk_-12_15.dae",
+      "origin_m": [
+        -6000.0,
+        7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -12
+      ],
+      "file": "vilnius_chunk_-11_-12.dae",
+      "origin_m": [
+        -5500.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -9
+      ],
+      "file": "vilnius_chunk_-11_-9.dae",
+      "origin_m": [
+        -5500.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -8
+      ],
+      "file": "vilnius_chunk_-11_-8.dae",
+      "origin_m": [
+        -5500.0,
+        -4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -7
+      ],
+      "file": "vilnius_chunk_-11_-7.dae",
+      "origin_m": [
+        -5500.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -4
+      ],
+      "file": "vilnius_chunk_-11_-4.dae",
+      "origin_m": [
+        -5500.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -3
+      ],
+      "file": "vilnius_chunk_-11_-3.dae",
+      "origin_m": [
+        -5500.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -2
+      ],
+      "file": "vilnius_chunk_-11_-2.dae",
+      "origin_m": [
+        -5500.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        -1
+      ],
+      "file": "vilnius_chunk_-11_-1.dae",
+      "origin_m": [
+        -5500.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        3
+      ],
+      "file": "vilnius_chunk_-11_3.dae",
+      "origin_m": [
+        -5500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        5
+      ],
+      "file": "vilnius_chunk_-11_5.dae",
+      "origin_m": [
+        -5500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        7
+      ],
+      "file": "vilnius_chunk_-11_7.dae",
+      "origin_m": [
+        -5500.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        8
+      ],
+      "file": "vilnius_chunk_-11_8.dae",
+      "origin_m": [
+        -5500.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        9
+      ],
+      "file": "vilnius_chunk_-11_9.dae",
+      "origin_m": [
+        -5500.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        10
+      ],
+      "file": "vilnius_chunk_-11_10.dae",
+      "origin_m": [
+        -5500.0,
+        5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        11
+      ],
+      "file": "vilnius_chunk_-11_11.dae",
+      "origin_m": [
+        -5500.0,
+        5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        12
+      ],
+      "file": "vilnius_chunk_-11_12.dae",
+      "origin_m": [
+        -5500.0,
+        6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        13
+      ],
+      "file": "vilnius_chunk_-11_13.dae",
+      "origin_m": [
+        -5500.0,
+        6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        14
+      ],
+      "file": "vilnius_chunk_-11_14.dae",
+      "origin_m": [
+        -5500.0,
+        7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -11,
+        15
+      ],
+      "file": "vilnius_chunk_-11_15.dae",
+      "origin_m": [
+        -5500.0,
+        7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -12
+      ],
+      "file": "vilnius_chunk_-10_-12.dae",
+      "origin_m": [
+        -5000.0,
+        -6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -11
+      ],
+      "file": "vilnius_chunk_-10_-11.dae",
+      "origin_m": [
+        -5000.0,
+        -5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -10
+      ],
+      "file": "vilnius_chunk_-10_-10.dae",
+      "origin_m": [
+        -5000.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -9
+      ],
+      "file": "vilnius_chunk_-10_-9.dae",
+      "origin_m": [
+        -5000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -5
+      ],
+      "file": "vilnius_chunk_-10_-5.dae",
+      "origin_m": [
+        -5000.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -4
+      ],
+      "file": "vilnius_chunk_-10_-4.dae",
+      "origin_m": [
+        -5000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -3
+      ],
+      "file": "vilnius_chunk_-10_-3.dae",
+      "origin_m": [
+        -5000.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -2
+      ],
+      "file": "vilnius_chunk_-10_-2.dae",
+      "origin_m": [
+        -5000.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        -1
+      ],
+      "file": "vilnius_chunk_-10_-1.dae",
+      "origin_m": [
+        -5000.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        0
+      ],
+      "file": "vilnius_chunk_-10_0.dae",
+      "origin_m": [
+        -5000.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        1
+      ],
+      "file": "vilnius_chunk_-10_1.dae",
+      "origin_m": [
+        -5000.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        2
+      ],
+      "file": "vilnius_chunk_-10_2.dae",
+      "origin_m": [
+        -5000.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        4
+      ],
+      "file": "vilnius_chunk_-10_4.dae",
+      "origin_m": [
+        -5000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        5
+      ],
+      "file": "vilnius_chunk_-10_5.dae",
+      "origin_m": [
+        -5000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        7
+      ],
+      "file": "vilnius_chunk_-10_7.dae",
+      "origin_m": [
+        -5000.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        8
+      ],
+      "file": "vilnius_chunk_-10_8.dae",
+      "origin_m": [
+        -5000.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        9
+      ],
+      "file": "vilnius_chunk_-10_9.dae",
+      "origin_m": [
+        -5000.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        12
+      ],
+      "file": "vilnius_chunk_-10_12.dae",
+      "origin_m": [
+        -5000.0,
+        6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        13
+      ],
+      "file": "vilnius_chunk_-10_13.dae",
+      "origin_m": [
+        -5000.0,
+        6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        15
+      ],
+      "file": "vilnius_chunk_-10_15.dae",
+      "origin_m": [
+        -5000.0,
+        7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -10,
+        16
+      ],
+      "file": "vilnius_chunk_-10_16.dae",
+      "origin_m": [
+        -5000.0,
+        8000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        -10
+      ],
+      "file": "vilnius_chunk_-9_-10.dae",
+      "origin_m": [
+        -4500.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        -9
+      ],
+      "file": "vilnius_chunk_-9_-9.dae",
+      "origin_m": [
+        -4500.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        -5
+      ],
+      "file": "vilnius_chunk_-9_-5.dae",
+      "origin_m": [
+        -4500.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        -4
+      ],
+      "file": "vilnius_chunk_-9_-4.dae",
+      "origin_m": [
+        -4500.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        -3
+      ],
+      "file": "vilnius_chunk_-9_-3.dae",
+      "origin_m": [
+        -4500.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        -2
+      ],
+      "file": "vilnius_chunk_-9_-2.dae",
+      "origin_m": [
+        -4500.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        -1
+      ],
+      "file": "vilnius_chunk_-9_-1.dae",
+      "origin_m": [
+        -4500.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        0
+      ],
+      "file": "vilnius_chunk_-9_0.dae",
+      "origin_m": [
+        -4500.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        1
+      ],
+      "file": "vilnius_chunk_-9_1.dae",
+      "origin_m": [
+        -4500.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        2
+      ],
+      "file": "vilnius_chunk_-9_2.dae",
+      "origin_m": [
+        -4500.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        4
+      ],
+      "file": "vilnius_chunk_-9_4.dae",
+      "origin_m": [
+        -4500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        5
+      ],
+      "file": "vilnius_chunk_-9_5.dae",
+      "origin_m": [
+        -4500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        6
+      ],
+      "file": "vilnius_chunk_-9_6.dae",
+      "origin_m": [
+        -4500.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        7
+      ],
+      "file": "vilnius_chunk_-9_7.dae",
+      "origin_m": [
+        -4500.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        8
+      ],
+      "file": "vilnius_chunk_-9_8.dae",
+      "origin_m": [
+        -4500.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        9
+      ],
+      "file": "vilnius_chunk_-9_9.dae",
+      "origin_m": [
+        -4500.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        10
+      ],
+      "file": "vilnius_chunk_-9_10.dae",
+      "origin_m": [
+        -4500.0,
+        5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        11
+      ],
+      "file": "vilnius_chunk_-9_11.dae",
+      "origin_m": [
+        -4500.0,
+        5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        14
+      ],
+      "file": "vilnius_chunk_-9_14.dae",
+      "origin_m": [
+        -4500.0,
+        7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -9,
+        15
+      ],
+      "file": "vilnius_chunk_-9_15.dae",
+      "origin_m": [
+        -4500.0,
+        7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -14
+      ],
+      "file": "vilnius_chunk_-8_-14.dae",
+      "origin_m": [
+        -4000.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -13
+      ],
+      "file": "vilnius_chunk_-8_-13.dae",
+      "origin_m": [
+        -4000.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -11
+      ],
+      "file": "vilnius_chunk_-8_-11.dae",
+      "origin_m": [
+        -4000.0,
+        -5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -10
+      ],
+      "file": "vilnius_chunk_-8_-10.dae",
+      "origin_m": [
+        -4000.0,
+        -5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -9
+      ],
+      "file": "vilnius_chunk_-8_-9.dae",
+      "origin_m": [
+        -4000.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -8
+      ],
+      "file": "vilnius_chunk_-8_-8.dae",
+      "origin_m": [
+        -4000.0,
+        -4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -6
+      ],
+      "file": "vilnius_chunk_-8_-6.dae",
+      "origin_m": [
+        -4000.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -5
+      ],
+      "file": "vilnius_chunk_-8_-5.dae",
+      "origin_m": [
+        -4000.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -4
+      ],
+      "file": "vilnius_chunk_-8_-4.dae",
+      "origin_m": [
+        -4000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -2
+      ],
+      "file": "vilnius_chunk_-8_-2.dae",
+      "origin_m": [
+        -4000.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        -1
+      ],
+      "file": "vilnius_chunk_-8_-1.dae",
+      "origin_m": [
+        -4000.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        0
+      ],
+      "file": "vilnius_chunk_-8_0.dae",
+      "origin_m": [
+        -4000.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        1
+      ],
+      "file": "vilnius_chunk_-8_1.dae",
+      "origin_m": [
+        -4000.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        2
+      ],
+      "file": "vilnius_chunk_-8_2.dae",
+      "origin_m": [
+        -4000.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        7
+      ],
+      "file": "vilnius_chunk_-8_7.dae",
+      "origin_m": [
+        -4000.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        8
+      ],
+      "file": "vilnius_chunk_-8_8.dae",
+      "origin_m": [
+        -4000.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        9
+      ],
+      "file": "vilnius_chunk_-8_9.dae",
+      "origin_m": [
+        -4000.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        10
+      ],
+      "file": "vilnius_chunk_-8_10.dae",
+      "origin_m": [
+        -4000.0,
+        5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        11
+      ],
+      "file": "vilnius_chunk_-8_11.dae",
+      "origin_m": [
+        -4000.0,
+        5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        12
+      ],
+      "file": "vilnius_chunk_-8_12.dae",
+      "origin_m": [
+        -4000.0,
+        6000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -8,
+        16
+      ],
+      "file": "vilnius_chunk_-8_16.dae",
+      "origin_m": [
+        -4000.0,
+        8000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -14
+      ],
+      "file": "vilnius_chunk_-7_-14.dae",
+      "origin_m": [
+        -3500.0,
+        -7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -13
+      ],
+      "file": "vilnius_chunk_-7_-13.dae",
+      "origin_m": [
+        -3500.0,
+        -6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -9
+      ],
+      "file": "vilnius_chunk_-7_-9.dae",
+      "origin_m": [
+        -3500.0,
+        -4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -8
+      ],
+      "file": "vilnius_chunk_-7_-8.dae",
+      "origin_m": [
+        -3500.0,
+        -4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -7
+      ],
+      "file": "vilnius_chunk_-7_-7.dae",
+      "origin_m": [
+        -3500.0,
+        -3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -6
+      ],
+      "file": "vilnius_chunk_-7_-6.dae",
+      "origin_m": [
+        -3500.0,
+        -3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -5
+      ],
+      "file": "vilnius_chunk_-7_-5.dae",
+      "origin_m": [
+        -3500.0,
+        -2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -3
+      ],
+      "file": "vilnius_chunk_-7_-3.dae",
+      "origin_m": [
+        -3500.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        -2
+      ],
+      "file": "vilnius_chunk_-7_-2.dae",
+      "origin_m": [
+        -3500.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        2
+      ],
+      "file": "vilnius_chunk_-7_2.dae",
+      "origin_m": [
+        -3500.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        4
+      ],
+      "file": "vilnius_chunk_-7_4.dae",
+      "origin_m": [
+        -3500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        6
+      ],
+      "file": "vilnius_chunk_-7_6.dae",
+      "origin_m": [
+        -3500.0,
+        3000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        7
+      ],
+      "file": "vilnius_chunk_-7_7.dae",
+      "origin_m": [
+        -3500.0,
+        3500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        8
+      ],
+      "file": "vilnius_chunk_-7_8.dae",
+      "origin_m": [
+        -3500.0,
+        4000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        9
+      ],
+      "file": "vilnius_chunk_-7_9.dae",
+      "origin_m": [
+        -3500.0,
+        4500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        10
+      ],
+      "file": "vilnius_chunk_-7_10.dae",
+      "origin_m": [
+        -3500.0,
+        5000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        11
+      ],
+      "file": "vilnius_chunk_-7_11.dae",
+      "origin_m": [
+        -3500.0,
+        5500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        13
+      ],
+      "file": "vilnius_chunk_-7_13.dae",
+      "origin_m": [
+        -3500.0,
+        6500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        14
+      ],
+      "file": "vilnius_chunk_-7_14.dae",
+      "origin_m": [
+        -3500.0,
+        7000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        15
+      ],
+      "file": "vilnius_chunk_-7_15.dae",
+      "origin_m": [
+        -3500.0,
+        7500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    },
+    {
+      "chunk": [
+        -7,
+        16
+      ],
+      "file": "vilnius_chunk_-7_16.dae",
+      "origin_m": [
+        -3500.0,
+        8000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "aplinkkelis_west"
+    }
+  ]
+}

@@ -2272,7 +2272,7 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
         props[:] = furniture.off_buildings(props, rings)     # (no street tree in a house)
         if natural.TREES:               # (nor a made-up one by a mapped tree, natural.py)
             props[:] = natural.off_mapped(props, frame, tx, ty, _s.md, (furniture.G_STREET_TREE,))
-        props.extend(buildingsmod.doors(items, lines, x0, y0, drives, infer_fences=frontage_country != "FR", bands=bands))
+        props.extend(buildingsmod.doors(items, lines, x0, y0, drives, infer_fences=buildingsmod.invented_fences(frame, box, frontage_country), bands=bands))
         props.extend(buildingsmod.toll_booth_rows(items, x0, y0))
         drives.extend(buildingsmod.garage_drives(items, lines, x0, y0))
         chunks += drives
@@ -2458,6 +2458,8 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
                                           if _bridge_fps else None), records=rail_rec)
     if rail_props:
         props = (props or []) + rail_props
+    # (every bridge near: its lanes, the slab drawn round them, the railways': the props' clearance, carriagewaymask)
+    near_decks = list(deck_parts) + [ch for ch in ctx if ch.get("deck")] + list(rail_decks or ())
     mark("railways")
     bld = None
     garage_sound = ()
@@ -2487,7 +2489,8 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
                                clearance=clearance[0] if clearance else None)
         try:                # (Vilnius: trolleybus poles + wires, the 20 m pole thinning, then the KET street signs;
             import vilniussigns     # vilniussigns.streetscape is shared with earthd's anchor tiles)
-            vilniussigns.streetscape(frame, tx, ty, _s.md, elev, props, wires, near_roads, country)
+            vilniussigns.streetscape(frame, tx, ty, _s.md, elev, props, wires, near_roads, country,
+                                        decks=near_decks)
         except Exception as ex:
             log.warning("vilnius streetscape: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
         import fences
@@ -2577,11 +2580,12 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
                               rings_fn=lambda: buildingsmod_vp.near_rings(frame, tx, ty, _s.md, margin=14.0))
         except Exception as ex:
             log.warning("vilnius props: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
-        try:                # (P1-A: unified CarriagewayMask 0.40 m clearance + outward curb relocation + Z re-sample)
-            if props and near_roads:
+        try:                # (P1-A: unified CarriagewayMask 0.40 m clearance + outward curb relocation + Z re-sample;
+            if props and (near_roads or near_decks):    # the bridge decks and the painted strips between carriageways)
                 import carriagewaymask as _cm
-                _cm_mask = _cm.CarriagewayMask.from_roads(near_roads, margin_m=_cm.PROP_MARGIN_M)
-                props[:] = _cm_mask.enforce_props_clearance(props, elev_fn=elev, frame=frame)
+                _cm_mask = _cm.CarriagewayMask.from_roads(near_roads, margin_m=_cm.PROP_MARGIN_M, decks=near_decks,
+                                                          painted_gaps=country == "LT")
+                props[:] = _cm_mask.enforce_props_clearance(props, elev_fn=elev, frame=frame, wires=wires)
         except Exception as ex:
             log.warning("carriagewaymask props clearance: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
         try:                # (round72: strict river/water polygon exclusion on all riverside props)

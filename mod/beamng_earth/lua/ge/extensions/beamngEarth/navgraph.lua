@@ -457,6 +457,12 @@ M.SIGNAL_SHAPE = '/art/shapes/objects/s_trafficlight_boom_sn.dae'
 M.LT_DIR = '/levels/beamng_earth/art/shapes/beamngEarth/lt_traffic_lights/'
 M.LT_SHAPES = { [1] = M.LT_DIR .. 'lt_tl_pole_plain.dae', [2] = M.LT_DIR .. 'lt_tl_pole_arrow.dae',
                 [3] = M.LT_DIR .. 'lt_tl_cantilever_plain.dae', [4] = M.LT_DIR .. 'lt_tl_cantilever_backplate.dae' }
+-- Arm lengths in cm by code / 10 (vilniustrafficlights.ARMS_M; 0 = the 5.75 m shapes above)
+M.LT_ARMS = { 375, 475, 700, 850, 1000, 1200 }
+for i, cm in ipairs(M.LT_ARMS) do
+  M.LT_SHAPES[i * 10 + 3] = M.LT_DIR .. 'lt_tl_cantilever_plain_a' .. cm .. '.dae'
+  M.LT_SHAPES[i * 10 + 4] = M.LT_DIR .. 'lt_tl_cantilever_backplate_a' .. cm .. '.dae'
+end
 local ltReady = nil
 local function ltShape(v)
   local path = M.LT_SHAPES[tonumber(v) or 0]
@@ -465,7 +471,10 @@ local function ltShape(v)
     ltReady = true
     if loadJsonMaterialsFile then pcall(loadJsonMaterialsFile, M.LT_DIR .. 'main.materials.json') end
   end
-  if FS and not FS:fileExists(path) then return nil end
+  if FS and not FS:fileExists(path) then
+    local base = M.LT_SHAPES[tonumber(v) % 10]          -- (a missing length: the 5.75 m arm)
+    return base and FS:fileExists(base) and base or nil
+  end
   return path
 end
 local heads = {}        -- instance name -> {id, x, y}: the heads in the scene (kept across applies)

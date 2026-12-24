@@ -48,6 +48,7 @@ import railways as railwaysmod
 import roads as roadsmod
 import roadshape
 import seatiles
+import vilniuscity
 
 log = logging.getLogger("earthd.grading")
 
@@ -820,6 +821,36 @@ SEAM_MOUTH_GRADE = 0.08     # ... and goes back to its own profile at this grade
 SEAM_DECK_GRADE = 0.01      # a single span between two abutments is not tilted more than this by the ground at its ends: the
                             # rest of their difference is shared between the two approaches (_grade_match) ...
 SEAM_MATCH_MAX_M = 4.0      # ... at most this each (bad data: rather a steep deck)
+# ... but a bridge the raw elevation shows climbing keeps its slope (_slope_measured): each approach, read straight on past
+# its end over SLOPE_OK_FIT_M, is a straight line through the ground at that end which goes on at the span's own grade.
+# Ozo gatve over Vilnius's railway cutting (54.7128 N 25.2698 E, 2026-12-23) climbs 4.2 % on 3.9 and 4.3 % approaches; held
+# to SEAM_DECK_GRADE its approach was dug 1.1 m under the deck's end. Bad map ends (Zdrina, 3-4 m over 17 m; a line
+# ending down its bank) fail every one of these. BNE_SLOPE_OK=off: every single span matched, as before.
+SLOPE_OK_ON = os.environ.get("BNE_SLOPE_OK", "on") != "off"
+SLOPE_OK_FIT_M = (6.0, 30.0)    # m out from the end the approach's straight is fitted over
+SLOPE_OK_END_M = 0.2            # m the ground at the end lies off that straight at most ...
+SLOPE_OK_RMS_M = 0.08           # ... and the approach's own samples (rms)
+SLOPE_OK_BREAK = 0.03           # the approach's grade and the span's differ by this at most
+SLOPE_OK_GRADE = 0.08           # a span steeper than this is never taken as measured
+# One height per bridge end (_share_abut_ends): the roads leading onto one abutment are each raised by what their own
+# line has room for (_lift_approaches), so two could reach it metres apart and the deck met neither (Savanoriu pr.,
+# 54.6635 N 25.1260 E: 130.5 and 133.2 m at one point; Dariaus ir Gireno g., 54.6557 N 25.2716 E: 175.6 and 180.3 m).
+END_SHARE_MIN_M = 0.02          # m apart from which the ends are brought together, on the lowest (all can reach it) ...
+END_SHARE_GRADE = 0.04          # ... eased out along the road at this grade ...
+END_SHARE_RUN_M = (24.0, 160.0)     # ... over this far
+# The ground in front of a deck's free end, level across the deck's width (_level_at_decks): a deck ends on a level line,
+# and the ground there leaned with a banked curve, a slip road or the bank beside it: wedges up to 1.25 m at the deck's
+# corners on 29 of Vilnius's 206 road bridges, 2026-12-23. The road's own centre line is kept. BNE_END_LEVEL=off: as was.
+END_LEVEL_ON = os.environ.get("BNE_END_LEVEL", "on") != "off"
+END_LEVEL_M = 10.0              # m out from the deck's end the levelling fades out over
+END_LEVEL_HOLD_M = 1.5          # ... whole over the first of them
+END_LEVEL_UNDER_M = 4.0         # m in under the deck the ground is kept from standing over it
+END_LEVEL_PAD_M = 0.3           # m past the deck's edge levelled whole ...
+END_LEVEL_SIDE_M = 3.0          # ... then fading out over this
+END_LEVEL_EASE_M = 0.5          # m of height the last two limits (under the deck, another level) ease out over
+END_LEVEL_LANE_M = 1.5          # m beside the lanes of a road past the bridge end it fades out over: they keep their heights
+END_LEVEL_SHARE = 0.08          # of a deck's half width: how sharply the ground between two overlapping fronts changes over
+END_LEVEL_MAX_M = 2.0           # m: ground further than this off the end's height is another level's: left alone
 SEAM_FILLED_ON = os.environ.get("BNE_SEAM_FILLED", "on") != "off"   # (_grade_match reads each end as filled: fill_abutment)
 # BNE_DECK_STRUCT=abut (road revamp RS S2b part 2a, structures.ABUT): the decks of one structure side by side share one
 # abutment height at each common end (earthfast.structure_abutments; _struct_end, _pin_struct_ends). Off: never read.
@@ -945,7 +976,9 @@ class Plan:
                  "widen", "open_tunnel", "surface_width")
 
     def __init__(self, xy, z, half, abut=(False, False), cut=None, road_half=None):
-        self.xy, self.z, self.half, self.abut = xy, z, float(half), (bool(abut[0]), bool(abut[1]))
+        self.xy, self.z, self.half = xy, z, float(half)
+        # (True, or the deck it leads onto: (its half width (m), its direction out there x, y), _Planner._abut_decks)
+        self.abut = tuple(tuple(float(q) for q in v) if isinstance(v, (tuple, list)) else bool(v) for v in abut)
         # (n - 1, 6) per segment, NaN where none: a cutting's wall offset from the centre line, its top's height and
         # the top's offset, on the left, then the right (_add_cuts)
         self.cut = cut
@@ -1742,6 +1775,11 @@ def grade_rank(spec):
     return (GRADE_RANK_BUILT if spec.kind in roadsmod.BUILT else 0) + road_rank(spec)
 
 
+def _abut_flags(plans):
+    """(plans, 2) bool: does each plan lead onto a bridge at its (first, last) end (Plan.abut)."""
+    return np.array([[bool(v) for v in getattr(p, "abut", (False, False))] for p in plans], bool).reshape(-1, 2)
+
+
 def _nearest_on(p, x, y):
     """(distance, height, arc position from p's nearer end) of the point of Plan p's centreline nearest (x, y)
     (native/earthfast planset.rs)."""
@@ -1782,6 +1820,40 @@ def _replan(p, xy, z, abut=None, cut=False):
     q.surface_width = getattr(p, "surface_width", False)
     set_widen(q, getattr(p, "widen", None))
     return q
+
+
+def _share_abut_ends(plans, specs):
+    """The plans [(fid, Plan)] (specs beside them) whose ends lead onto the same bridge abutment (Plan.abut, within
+    CHAIN_JOIN_M), END_SHARE_MIN_M or more apart there: all at the lowest one's height, the others eased down to it over
+    END_SHARE_RUN_M at END_SHARE_GRADE. The one height the deck's end reads too (roads._path_curve: the graded ground).
+    Changed in place; how many ends were moved. Pure otherwise."""
+    ends = [(i, k, p.xy[k, 0], p.xy[k, 1]) for i, ((fid, p), sp) in enumerate(zip(plans, specs))
+            if sp is not None and TUNNEL_TAG not in str(fid) and len(p.xy) >= 2 for k in (0, -1) if p.abut[k]]
+    if len(ends) < 2:
+        return 0
+    at = np.array([e[2:] for e in ends], np.float64)
+    moved, done = 0, np.zeros(len(ends), bool)
+    for m in range(len(ends)):
+        if done[m]:
+            continue
+        same = ~done & (dnp.hypot(at[:, 0] - at[m, 0], at[:, 1] - at[m, 1]) <= CHAIN_JOIN_M)
+        done |= same
+        idx = np.flatnonzero(same)
+        zs = np.array([float(plans[ends[j][0]][1].z[ends[j][1]]) for j in idx])
+        low = float(zs.min())
+        for j, z0 in zip(idx, zs):
+            d = low - float(z0)
+            if -d < END_SHARE_MIN_M:
+                continue
+            i, k = ends[j][:2]
+            fid, p = plans[i]
+            s = np.r_[0.0, np.cumsum(dnp.hypot(*np.diff(np.asarray(p.xy, np.float64)[:, :2], axis=0).T))]
+            a = s if k == 0 else s[-1] - s
+            run = min(float(np.clip(1.5 * -d / END_SHARE_GRADE, *END_SHARE_RUN_M)), float(s[-1]))
+            t = np.clip(1.0 - a / max(run, 1e-6), 0.0, 1.0)
+            plans[i] = (fid, _replan(p, p.xy, np.asarray(p.z, np.float64) + d * t * t * (3.0 - 2.0 * t), cut=True))
+            moved += 1
+    return moved
 
 
 def couple_neighbours(plans, specs, trend):
@@ -3182,6 +3254,13 @@ class _Planner:
                 except Exception as e:      # each on its own rather than no grading
                     _caught(e)
                     log.debug("grading: corridors of %s: %s: %s", key, type(e).__name__, e)
+            if plans and vilniuscity.cell_tags(key):
+                try:            # Vilnius: Nemencines pl.'s two carriageways at one height where they touch
+                    for i, z in vilniuscity.level_carriageways(plans, feats, self.frame):
+                        plans[i] = (plans[i][0], _replan(plans[i][1], plans[i][1].xy, z, cut=True))
+                except Exception as e:      # each on its own rather than no grading
+                    _caught(e)
+                    log.warning("grading: levelled carriageways of %s: %s: %s", key, type(e).__name__, e)
             if WELD_ON and plans:
                 try:            # one road planned in pieces meets itself at one height (a dip across a junction)
                     weld_continuations(plans, pspecs)
@@ -3215,6 +3294,14 @@ class _Planner:
                 except Exception as e:
                     _caught(e)
                     log.debug("grading: p3b driveability of %s: %s: %s", key, type(e).__name__, e)
+            if SEAMS_ON and plans:
+                try:            # the roads onto one bridge end at one height (after every pass that moves an end)
+                    _share_abut_ends(plans, pspecs)
+                    if END_LEVEL_ON:
+                        self._abut_decks(plans)
+                except Exception as e:      # the ends as the passes left them rather than no grading
+                    _caught(e)
+                    log.debug("grading: bridge ends of %s: %s: %s", key, type(e).__name__, e)
             if (drivefeat.CALMING or drivefeat.UNPAVED) and plans:
                 # the mapped speed bumps / humps / tables in the roads' profiles (calming.py), after every pass that
                 # moves a road's heights (before the corners graded to them and the trim to the cell's box)
@@ -6405,6 +6492,37 @@ class _Planner:
             self._marks_seen("_gm_cache", k)
             return cache[k]
 
+    def _slope_measured(self, bridge, L):
+        """Does the raw elevation confirm the slope of the single span bridge (k, 2), L m long, at both ends: each
+        approach, read straight on past its end over SLOPE_OK_FIT_M, is a straight line that runs through the ground
+        at the end and goes on at the span's own grade (SLOPE_OK_*). False on coarse elevation or an unread one."""
+        if not SLOPE_OK_ON:
+            return False
+        rays = []
+        for at_end in (False, True):
+            u = roadsmod._dir_at(bridge, not at_end)
+            rays.append(roadsmod.abut_sag_ray(bridge[-1] if at_end else bridge[0], u if at_end else -u))
+        pts = np.concatenate([r[0] for r in rays])
+        la, lo, _ = self.frame.enu_to_geodetic(pts[:, 0], pts[:, 1], 0.0)
+        la, lo = np.asarray(la, np.float64), np.asarray(lo, np.float64)
+        n = len(rays[0][1])
+        z = np.asarray(self.elev(la, lo), np.float64).reshape(-1)
+        grade = float(z[n] - z[0]) / L
+        if not np.isfinite(grade) or abs(grade) > SLOPE_OK_GRADE:
+            return False
+        if self._coarse_ll(np.array([[lo[0], la[0]]])) or self._coarse_ll(np.array([[lo[n], la[n]]])):
+            return False
+        for (_p, d), ze, out in zip(rays, (z[:n], z[n:]), (-grade, grade)):
+            m = (d >= SLOPE_OK_FIT_M[0]) & (d <= SLOPE_OK_FIT_M[1])
+            if not np.isfinite(ze[m]).all():
+                return False
+            b, a = dnp.polyfit(d[m], ze[m], 1)
+            rms = float(np.sqrt(np.mean(dnp.sq(ze[m] - (a + b * d[m])))))
+            if abs(float(a) - float(ze[0])) > SLOPE_OK_END_M or rms > SLOPE_OK_RMS_M or \
+                    abs(float(b) - out) > SLOPE_OK_BREAK:
+                return False
+        return True
+
     def _grade_match_calc(self, xy):
         la, lo, _ = self.frame.enu_to_geodetic(np.array([xy[0]]), np.array([xy[1]]), 0.0)
         home = mapcells.cell_of(float(la[0]), float(lo[0]))
@@ -6447,6 +6565,8 @@ class _Planner:
             # turning the match round and stepping 0.29 m onto the deck, test_drivability)
             z = np.maximum(z, [self._end_filled(bridge, False, past=True), self._end_filled(bridge, True, past=True)])
         deficit = abs(float(z[1] - z[0])) - SEAM_DECK_GRADE * L
+        if deficit >= 2 * APPROACH_MIN_LIFT and self._slope_measured(bridge, L):
+            return None             # (the bridge really climbs: its ends are the ground's, not bad map ends)
         if deficit < 2 * APPROACH_MIN_LIFT:
             return None
         half = min(deficit / 2.0, SEAM_MATCH_MAX_M)
@@ -7748,6 +7868,140 @@ class _Planner:
         return self._plan_set(self._keys(lat, lon), roads_only)[0]
 
     @staticmethod
+    def _deck_fronts(plans, pack):
+        """[(end (2,), outward unit direction (2,), half width, lanes)] of the bridge ends roads of plans lead onto
+        (Plan.abut's decks: _abut_decks), each once.
+        lanes ((k, 2), (k, 2), (k,)): the carriageways' segments round it, and their half widths, of the roads that do not
+        lead onto that end (nor go on from a road that does): the levelling keeps off them. Kept with the pack."""
+        got = pack.__dict__.get("deck_fronts")
+        if got is not None:
+            return got
+        ends = [(i, k, np.asarray(p.xy[k], np.float64)[:2]) for i, p in enumerate(plans) for k in (0, -1) if p.abut[k]]
+        out, done = [], set()
+        reach = END_LEVEL_M + END_LEVEL_SIDE_M + END_LEVEL_LANE_M
+        tips = np.array([[p.xy[0][:2], p.xy[-1][:2]] for p in plans], np.float64).reshape(-1, 2, 2)
+        for i, k, at in ends:
+            if (i, k) in done:
+                continue
+            same = [(a, b) for a, b, q in ends if dnp.hypot(*(q - at)) <= CHAIN_JOIN_M]
+            done.update(same)
+            decks = [plans[a].abut[b] for a, b in same if plans[a].abut[b] is not True]
+            if not decks:
+                continue
+            half, *u = max(decks)
+            own = {a for a, _b in same}
+            for a in list(own):             # (a road's short first piece: the ones it goes on into are its own too)
+                for tip in tips[a]:
+                    if dnp.hypot(*(tip - at)) <= reach:
+                        own.update(np.flatnonzero((dnp.hypot(tips[:, :, 0] - tip[0], tips[:, :, 1] - tip[1])
+                                                   <= CHAIN_JOIN_M).any(axis=1)).tolist())
+            la, lb, lh = [], [], []
+            r = reach + half
+            for a, p in enumerate(plans):
+                if a in own or p.rank < 0 or p.bbox[0] > at[0] + r or p.bbox[2] < at[0] - r or \
+                        p.bbox[1] > at[1] + r or p.bbox[3] < at[1] - r:
+                    continue
+                q = np.asarray(p.xy, np.float64)[:, :2]
+                la.append(q[:-1])
+                lb.append(q[1:])
+                lh.append(np.full(len(q) - 1, p.road_half))
+            lanes = (np.concatenate(la), np.concatenate(lb), np.concatenate(lh)) if la else None
+            out.append((at, np.array(u), half, lanes))
+        pack.__dict__["deck_fronts"] = out
+        return out
+
+    def _abut_decks(self, plans):
+        """The plans' ends that lead onto a bridge (Plan.abut) with that deck in place of True: (half width (m), its unit
+        direction out at that end x, y), from the end's own map cell (the widest deck ending within APPROACH_TOUCH_M).
+        What _deck_fronts levels: kept with the plan, so no road data is read again where the plans came from the cache.
+        Changed in place."""
+        ends = [(i, k) for i, (_f, p) in enumerate(plans) for k in (0, 1) if p.abut[k]]
+        if not ends:
+            return
+        at = np.array([plans[i][1].xy[-k][:2] for i, k in ends], np.float64)
+        la, lo, _ = self.frame.enu_to_geodetic(at[:, 0], at[:, 1], 0.0)
+        for (i, k), q, home in zip(ends, at, mapcells.cells_of(np.asarray(la, np.float64), np.asarray(lo, np.float64))):
+            c = self._cell_enu(home, ground=False)
+            if not len(c["ends"]):
+                continue
+            hit = np.flatnonzero(dnp.hypot(c["ends"][:, 0] - q[0], c["ends"][:, 1] - q[1]) <= APPROACH_TOUCH_M)
+            if not len(hit):
+                continue
+            h = int(max(hit, key=lambda h: (c["bridge_half"][c["end_of"][int(h)]], -int(h))))
+            b = c["end_of"][h]
+            last = h > 0 and c["end_of"][h - 1] == b        # (a bridge's two ends, first then last: _cell_enu_calc)
+            u = roadsmod._dir_at(c["bridges"][b], not last)
+            u = u if last else -u
+            p = plans[i][1]
+            deck = (float(c["bridge_half"][b]), float(u[0]), float(u[1]))
+            p.abut = (deck, p.abut[1]) if k == 0 else (p.abut[0], deck)
+
+    def _level_at_decks(self, e, n, z, plans, pack, lift):
+        """z, the graded heights at the points (e, n), level across in front of each bridge end (_deck_fronts): at the
+        height of the road's own centre line there, whole at the deck's end line and over its width, faded out over
+        END_LEVEL_M along the approach, END_LEVEL_SIDE_M past the deck's edge and, off the deck's width, END_LEVEL_LANE_M
+        before the lanes of a road that does not lead onto that end; in under the deck only lowered. Where two decks'
+        fronts overlap, each point follows the one whose axis is nearer for its width (END_LEVEL_SHARE). Ground
+        END_LEVEL_MAX_M or more off that height (a road below, a wall's foot) is left. z itself when nothing changes."""
+        fronts = self._deck_fronts(plans, pack)
+        if not fronts:
+            return z
+        x0, y0, x1, y1 = float(e.min()), float(n.min()), float(e.max()), float(n.max())
+        tot, sw = None, None
+        d_ = np.arange(0.0, END_LEVEL_M + 1e-6, 1.0)
+        for p, u, half, lanes in fronts:
+            r = END_LEVEL_M + END_LEVEL_SIDE_M + half
+            if p[0] + r < x0 or p[0] - r > x1 or p[1] + r < y0 or p[1] - r > y1:
+                continue
+            idx = np.flatnonzero((np.abs(e - p[0]) <= r) & (np.abs(n - p[1]) <= r))
+            if not len(idx):
+                continue
+            dx, dy = e[idx] - p[0], n[idx] - p[1]
+            d = dx * u[0] + dy * u[1]
+            a = np.abs(dy * u[0] - dx * u[1])
+            on = (d > -END_LEVEL_UNDER_M) & (d < END_LEVEL_M) & (a < half + END_LEVEL_PAD_M + END_LEVEL_SIDE_M)
+            if not on.any():
+                continue
+            idx, d, a = idx[on], d[on], a[on]
+            q = p[None] + d_[:, None] * u[None]
+            z0 = float(grade_points(q[:1, 0], q[:1, 1], z[idx[:1]], pack, lift)[0])
+            zc = np.asarray(grade_points(q[:, 0], q[:, 1], np.full(len(q), z0), pack, lift), np.float64)
+            level = np.where(d >= 0.0, dnp.interp(d, d_, zc), z0 + ABUT_UNDER_GRADE * d)
+            t = np.clip(np.where(d >= 0.0, (d - END_LEVEL_HOLD_M) / (END_LEVEL_M - END_LEVEL_HOLD_M),
+                                 -d / END_LEVEL_UNDER_M), 0.0, 1.0)
+            v = np.clip((a - half - END_LEVEL_PAD_M) / END_LEVEL_SIDE_M, 0.0, 1.0)
+            w = (1.0 - t * t * (3.0 - 2.0 * t)) * (1.0 - v * v * (3.0 - 2.0 * v))
+            if lanes is not None:
+                # (in front of the deck itself every lane meets its end, whichever road it is of)
+                w = w * np.maximum(self._off_lanes(e[idx], n[idx], lanes), np.clip((half - a) / 0.3, 0.0, 1.0))
+            dz = level - z[idx]
+            w = w * np.clip((END_LEVEL_MAX_M - np.abs(dz)) / END_LEVEL_EASE_M, 0.0, 1.0)
+            w = np.where(dz > 0.0, w * np.clip(1.0 + d / END_LEVEL_EASE_M, 0.0, 1.0), w)
+            if tot is None:
+                tot, sw = np.zeros(len(z)), np.zeros(len(z))
+            share = dnp.exp(-a / half / END_LEVEL_SHARE)
+            tot[idx] += share * w * dz
+            sw[idx] += share
+        if tot is None:
+            return z
+        hit = sw > 0.0
+        out = np.array(z, np.float64, copy=True)
+        out[hit] += tot[hit] / sw[hit]
+        return out
+
+    @staticmethod
+    def _off_lanes(x, y, lanes):
+        """(n,) 0 at points on one of the carriageways lanes (segments' ends (k, 2), (k, 2), half widths (k,)), 1 from
+        END_LEVEL_LANE_M off all of them, smooth between. Pure."""
+        a, b, h = lanes
+        ab = b - a
+        px, py = x[:, None] - a[None, :, 0], y[:, None] - a[None, :, 1]
+        t = np.clip((px * ab[None, :, 0] + py * ab[None, :, 1]) / np.maximum(dnp.sq(ab).sum(axis=1), 1e-12)[None], 0.0, 1.0)
+        off = (dnp.hypot(px - t * ab[None, :, 0], py - t * ab[None, :, 1]) - h[None]).min(axis=1)
+        t = np.clip(off / END_LEVEL_LANE_M, 0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+
+    @staticmethod
     def _keys(lat, lon, reach_m=None):
         """The map cells whose plans can reach the points (reach_m: those within that distance)."""
         lat = np.asarray(lat, np.float64)
@@ -8069,6 +8323,8 @@ class _Planner:
             return base
         batter = self._batter_window(pack, e, n) if BATTER_ON and pack.n else None
         out = grade_points(e, n, base.ravel(), pack, lift, batter) if plans else np.array(base.ravel(), np.float64, copy=True)
+        if END_LEVEL_ON and plans and not roads_only:
+            out = self._level_at_decks(e, n, out, plans, pack, lift)
         race = None
         if roads_only:
             pass            # (a portal on a raceway's band: the graded ground, never the smoothed surface: above)
@@ -8753,7 +9009,8 @@ def trim_plan(p, box):
         if pw is not None:
             pw = np.r_[pw[i] + (pw[i + 1] - pw[i]) * t0, pw[i + 1:j + 1], pw[j] + (pw[j + 1] - pw[j]) * t1]
         if dnp.hypot(*(pxy[-1] - pxy[0])) > 1e-6 or len(pxy) > 2:
-            q = Plan(pxy, pz, p.half, (p.abut[0] and i == 0 and t0 == 0.0, p.abut[1] and j == n - 1 and t1 == 1.0),
+            q = Plan(pxy, pz, p.half, (p.abut[0] if i == 0 and t0 == 0.0 else False,
+                                           p.abut[1] if j == n - 1 and t1 == 1.0 else False),
                      None if p.cut is None else np.asarray(p.cut)[i:j + 1].copy(), p.road_half)
             q.rid = getattr(p, "rid", -1)
             q.max_wall = getattr(p, "max_wall", WALL_MAX_H_M)
@@ -8912,7 +9169,7 @@ def merge_plan_set(plans):
         xy, off, z, *_per_plan([getattr(p, "bank", None) for p in plans]), *_per_plan(wds),
         np.array([p.half for p in plans], f64), np.array([getattr(p, "road_half", p.half) for p in plans], f64),
         np.array([r if r is not None and r >= 0 else -1 for r in rids], np.int64), _plan_ranks(plans, None),
-        np.array([getattr(p, "abut", (False, False)) for p in plans], bool).reshape(-1, 2),
+        _abut_flags(plans),
         _plan_flags(plans), np.array([p.bbox for p in plans], f64).reshape(-1, 4),
         *_per_plan([getattr(p, "cut", None) for p in plans], 6),
         np.array([float(np.max(w)) if w is not None and len(w) else 0.0 for w in wds], f64), bool(WELD_ON),
@@ -9006,7 +9263,7 @@ class PlanPack:
             np.array([getattr(p, "road_half", p.half) for p in plans], f64),
             np.array([r if r is not None and r >= 0 else -1 for r in rids], np.int64),
             np.array([int(getattr(p, "rank", GRADE_RANK_NONE)) for p in plans], np.int64),
-            np.array([getattr(p, "abut", (False, False)) for p in plans], bool).reshape(-1, 2),
+            _abut_flags(plans),
             _plan_flags(plans), np.array([p.bbox for p in plans], f64).reshape(-1, 4),
             *_per_plan([getattr(p, "cut", None) for p in plans], 6), float(DUPE_XY_M),
             -dmath.cos(math.radians(CONT_TURN_DEG)), float(CONT_JOIN_M), -dmath.cos(math.radians(LINK_TURN_DEG)),
@@ -10192,7 +10449,7 @@ def share_corridors(plans, specs, decks=()):
     key = np.array([_corridor_key(p, sp, f) for (f, p), sp in zip(plans, specs)], np.int64)
     if (key >= 0).sum() < 2:
         return 0
-    abut = np.array([p.abut for p in ps], bool).reshape(-1, 2)
+    abut = _abut_flags(ps)
     wall = np.concatenate([_wall_vertices(p) for p in ps]) if ps else np.zeros(0, bool)
     zn, changed = fast._ef.plan_share_corridors(xy, off, z, wall, rh, key, abut, float(CORRIDOR_ANG_DEG),
                                                 float(CORRIDOR_BANK), float(CORRIDOR_GAP_M),
@@ -10241,7 +10498,7 @@ def weld_continuations(plans, specs=None):
     plain = not isinstance(plans[0], tuple)
     ps = list(plans) if plain else [p for _f, p in plans]
     xy, off, z = _plan_lines(ps)
-    abut = np.array([p.abut for p in ps], bool).reshape(-1, 2)
+    abut = _abut_flags(ps)
     zn, changed = fast._ef.plan_weld(xy, off, z, abut, _plan_ranks(ps, specs), float(CHAIN_JOIN_M),
                                      float(WELD_MAX_STEP_M), float(WELD_TAPER_M))
     for i in np.flatnonzero(changed).tolist():

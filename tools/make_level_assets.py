@@ -292,7 +292,7 @@ for i, (name, gm, tile, dsize, strength, far) in enumerate((
         ("bngEarthGroundPavers", "ASPHALT_OLD", "pavers", 1, 0.5, 0.15),
         ("bngEarthGroundBrick", "COBBLESTONE", "brick", 1, 0.85, 0.3),
         # cobbled roads and squares (the layer had t_asphalt_02's grain): Italy's setts, persistentId kept
-        ("bngEarthGroundCobble", "COBBLESTONE", "cobble", 1, 0.6, 0.2))):
+        ("bngEarthGroundCobble", "COBBLESTONE", "cobble", 0.5, 0.6, 0.2))):
     pid = "3b0f6f0e-8f5e-4a51-9a59-0b8e2f6a1c37" if name == "bngEarthGroundCobble" else \
         f"3b0f6f0e-8f5e-4a51-9a59-0b8e2f6a1c{60 + i}"
     made = surface(name, gm, pid, "asphalt/asphalt/t_asphalt", dsize, "asphalt/macro_asphalt/t_macro_asphalt", 16,

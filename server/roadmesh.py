@@ -2147,6 +2147,27 @@ def barrier_solid(edge, inward, z, h, v=None, section=JERSEY):
     return P, T, UV
 
 
+def _walls_in_metres(P, T, UV, first):
+    """(P, T, UV) of a closed slab (deck_slab_solid) with its walls' uv in metres (UV_M): two triangles per outline
+    edge from triangle first on, in the outline's order, their vertices copies of the top's and the underside's with
+    the top's uv (no change down the wall: its texture smeared over the whole depth). Pure."""
+    walls = T[first:]
+    if len(walls) == 0 or len(walls) % 2:
+        return P, T, UV
+    quad = walls.reshape(-1, 6)
+    top = P[quad].reshape(len(quad), 6, 3)
+    a, b = top[:, 1], top[:, 0]                 # (deck_slab_solid's winding: the edge's start, its end, start below)
+    along = dnp.hypot(b[:, 0] - a[:, 0], b[:, 1] - a[:, 1])
+    s = np.r_[0.0, np.cumsum(along)]
+    d = (b - a)[:, :2] / np.maximum(along, 1e-9)[:, None]
+    u = ((top[..., :2] - a[:, None, :2]) * d[:, None]).sum(2) + s[:-1, None]
+    v = np.maximum(a[:, 2], b[:, 2])[:, None] - top[..., 2]
+    n = len(P)
+    return (np.concatenate([P, top.reshape(-1, 3)]),
+            np.concatenate([T[:first], np.arange(n, n + 6 * len(quad)).reshape(-1, 3)]),
+            np.concatenate([UV, np.stack([u, v], axis=2).reshape(-1, 2) * UV_M]))
+
+
 def _slabs_from_tops(P, T, UV, M, tops, side):
     """Close each slab at its design depth using the drawn top triangles for its underside.
     The welded outline has walls only at exposed edges. Taking each piece separately left 13 cm slivers
@@ -2167,6 +2188,7 @@ def _slabs_from_tops(P, T, UV, M, tops, side):
         P2, T2, UV2 = xyz.reshape(-1, 3), tris.reshape(-1, 3), uv.reshape(-1, 2)
         M2 = np.full(len(T2), side)
         M2[:len(tt)] = mt
+        P2, T2, UV2 = _walls_in_metres(P2, T2, UV2, 2 * len(tt))
         add.append((P2, T2, UV2, M2))
         drop.update(idx)
     keep = [i for i in range(len(P)) if i not in drop]
@@ -2274,6 +2296,11 @@ def deck(chunks, origin, piers=(), context=(), beams=(), ground=(), parapets=Non
             vb = vb[j] + f * (vb[j + 1] - vb[j])
             if np.ndim(up) == 2:
                 up = up[j] + f[:, None] * (up[j + 1] - up[j])
+        if mi == side:
+            # the concrete in metres both ways (UV_M): along by the rows' own length, across by what lies between
+            # them. In shares of the road's tile it was up to 44 m a repeat (Rapolas's QA round 5, B2)
+            ua, ub = np.zeros(len(a)), dnp.norm(b - a, axis=1) * UV_M
+            va = vb = np.r_[0.0, np.cumsum(dnp.norm(np.diff((a + b) / 2, axis=0), axis=1))] * UV_M
         k = len(a)
         P.append(np.concatenate([a, b]))
         UV.append(np.column_stack((np.concatenate((np.full(k, ua), np.full(k, ub))), np.concatenate((va, vb)))))
@@ -2371,7 +2398,7 @@ def deck(chunks, origin, piers=(), context=(), beams=(), ground=(), parapets=Non
             h = np.minimum(h, BRIDGE_CURB_H if BRIDGE_RAILS and n in low_parapet_decks and not parapet.get("nose")
                            else parapet_h)
             pz = active_field.at(parapet['edge']) if active_field is not None else parapet['z']
-            bp, bt_, buv = barrier_solid(parapet["edge"], -parapet["out"], pz, h, parapet["v"])
+            bp, bt_, buv = barrier_solid(parapet["edge"], -parapet["out"], pz, h)
             P.append(bp - origin)
             UV.append(buv)
             T.append(bt_ + nv)
@@ -2392,7 +2419,7 @@ def deck(chunks, origin, piers=(), context=(), beams=(), ground=(), parapets=Non
     for run in parapets:
         if run["deck"] < 0:
             h = np.minimum(parapet_heights(run["mid"], run["ends"]), BRIDGE_CURB_H if BRIDGE_RAILS and run["deck"] in low_parapet_decks else parapet_h)
-            bp, bt, buv = barrier_solid(run["edge"], -run["out"], run["z"], h, run["v"])
+            bp, bt, buv = barrier_solid(run["edge"], -run["out"], run["z"], h)
             P.append(bp - origin)
             UV.append(buv)
             T.append(bt + nv)
@@ -2575,14 +2602,15 @@ def _pad(ring, centre, origin, P, T, UV, M, top, side, field=None):
         ring = np.c_[xy[:-1], field.at(xy[:-1])]
         k = len(ring)
         i = np.arange(k)
-    a = ring - [0, 0, PAD_DROP if field is None else 0.0]
+    a = np.vstack([ring, ring[:1]]) - [0, 0, PAD_DROP if field is None else 0.0]    # (closed: its first point twice)
     b = a - [0, 0, PAD_SKIRT]
     sk = np.vstack([a, b]) - o
     P.append(sk)
-    UV.append(np.c_[np.r_[np.zeros(k), np.ones(k)] * 0.1, np.r_[i, i] * 0.25])
-    j = (i + 1) % k
+    s = np.r_[0.0, np.cumsum(dnp.hypot(*np.diff(a[:, :2], axis=0).T))]     # (uv in metres: UV_M)
+    UV.append(np.c_[np.r_[np.zeros(k + 1), np.full(k + 1, PAD_SKIRT)], np.r_[s, s]] * UV_M)
+    j = i + 1
     # (outward: the ring runs counter-clockwise, so (a_i, b_j, a_j) and (a_i, b_i, b_j) face out)
-    T.append(np.concatenate([np.c_[i, k + j, j], np.c_[i, k + i, k + j]]) + nv)
+    T.append(np.concatenate([np.c_[i, k + 1 + j, j], np.c_[i, k + 1 + i, k + 1 + j]]) + nv)
     M.append(np.full(2 * k, side))
 
 
@@ -3165,14 +3193,18 @@ def _pier(p, origin, P, T, UV, M, mat):
         top = [cc + t * a * ht + nrm * b * hn for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         bot = [cc + t * a * (ht + grow * 0.5) + nrm * b * (hn + grow) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         nv = sum(len(a) for a in P)
-        V = np.array([[*q, z1] for q in top] + [[*q, z0] for q in bot]) - np.asarray(origin, np.float64)
+        # its uv in metres (UV_M): round the sides by the box's own measures (the first corner twice), the top flat
+        round_ = np.r_[0.0, 2 * ht, 2 * (ht + hn), 2 * (2 * ht + hn), 4 * (ht + hn)]
+        V = (np.array([[*q, z1] for q in top + top[:1]] + [[*q, z0] for q in bot + bot[:1]] + [[*q, z1] for q in top])
+             - np.asarray(origin, np.float64))
         P.append(V)
-        UV.append(np.c_[np.r_[0, 1, 0, 1, 0, 1, 0, 1] * 0.25, np.r_[0, 0, 0, 0, 1, 1, 1, 1] * (z1 - z0) / 8.0])
+        UV.append(np.concatenate([np.c_[round_, np.zeros(5)], np.c_[round_, np.full(5, z1 - z0)],
+                                  [[-ht, -hn], [ht, -hn], [ht, hn], [-ht, hn]]]) * UV_M)
         tri = []
         for i in range(4):                      # sides (outward: the corners go counter-clockwise from above)
-            a, b = i, (i + 1) % 4
-            tri += [(a, b + 4, b), (a, a + 4, b + 4)]
-        tri += [(0, 1, 2), (0, 2, 3)]           # top
+            a, b = i, i + 1
+            tri += [(a, b + 5, b), (a, a + 5, b + 5)]
+        tri += [(10, 11, 12), (10, 12, 13)]     # top
         tri = np.array(tri, np.int64)
         # outward winding: check one side's normal against the outward direction, flip all if wrong
         Vn = V[tri]

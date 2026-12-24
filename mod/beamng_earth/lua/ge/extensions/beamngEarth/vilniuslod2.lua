@@ -63,6 +63,7 @@ M.FAST_CHECK_S = 0.05
 M.FAST_MAX_SPAWNS = 1
 M.FAST_MAX_DT_S = 0.022
 M.FAST_SPIKE_NEAR_M = 1200
+M.SWAP_NEAR_M = 300          -- a chunk nearer than this does not wait for a ground block swap's quiet frames
 
 local loadedMats = false
 local chunks = nil           -- manifest chunks: { file, zone, x0, y0, x1, y1 } (local m from the origin)
@@ -105,6 +106,12 @@ M.NIGHT_RAMP = 0.04          -- (of a day: ~58 min of dusk and of dawn)
 M.NIGHT_NITS = 60            -- (nightlights.lua: the French houses' lit glass 60, the facade sheet's windows 200)
 M.NIGHT_STEPS = 16
 M.NIGHT_PER_UPDATE = 2
+M.NIGHT_SHARED = 'vilnius_gf_openings'   -- the ground-floor strips' one sheet (scripts/vilnius_ground_floor.py)
+-- The modelled shop rooms (scripts/vilnius_shop_rooms.py): their lamps are on by day as well, brighter then (the eye is
+-- used to daylight), and come down to ROOM_NITS at night.
+M.NIGHT_ROOMS = 'vilnius_gf_rooms'
+M.ROOM_NITS = 90
+M.ROOM_NITS_DAY = 400
 local night = { since = 1e9, q = 0, applied = {}, hasMap = {}, errors = 0 }
 
 -- Pure: the glow level (0 .. 1) at the stock time of day t (0 = noon, 0.5 = midnight).
@@ -135,6 +142,12 @@ local function chunkMat(c)
   return c.mat
 end
 
+-- Pure: glow factor and nits of a material at level q.
+function M.nightGlow(name, q)
+  if name == M.NIGHT_ROOMS then return 1, M.ROOM_NITS_DAY + (M.ROOM_NITS - M.ROOM_NITS_DAY) * q end
+  return q, q > 0 and M.NIGHT_NITS * q or -1
+end
+
 -- The level q onto one material; false when it is not there (yet).
 local function nightApply(name, q)
   local m = scenetree.findObject(name)
@@ -145,8 +158,9 @@ local function nightApply(name, q)
       night.hasMap[name] = type(em) == 'string' and em ~= ''
     end
     if not night.hasMap[name] then return end
-    m:setField('emissiveFactor', 0, string.format('%.3f %.3f %.3f', q, q, q))
-    m:setField('emissiveIntensityNits', 0, tostring(q > 0 and M.NIGHT_NITS * q or -1))
+    local f, nits = M.nightGlow(name, q)
+    m:setField('emissiveFactor', 0, string.format('%.3f %.3f %.3f', f, f, f))
+    m:setField('emissiveIntensityNits', 0, tostring(nits))
     m:flush()
     m:reload()
   end)
@@ -445,11 +459,19 @@ local function loadLandmarks()
     if FS:fileExists(mp) then pcall(loadJsonMaterialsFile, mp) end
   end
   lm.radius = num(man.load_radius_m, M.LM_RADIUS_M)
+  local matSeen = {}
   for _, e in ipairs(man.landmarks) do
+    -- (an entry's own materials file, e.g. the Neris quay's: loaded once)
+    if e.materials and not matSeen[e.materials] then
+      matSeen[e.materials] = true
+      local mp = M.BASE_VFS .. '/' .. tostring(e.materials)
+      if FS:fileExists(mp) then pcall(loadJsonMaterialsFile, mp) end
+    end
     local o, sz = e.origin_m, num(e.size_m, 500)
     local f = e.file and (M.BASE_VFS .. '/' .. tostring(e.file)) or nil
     if type(o) == 'table' and o[1] and o[2] and f and FS:fileExists(f) then
       lm.list[#lm.list + 1] = { file = f, id = e.id, collide = e.collide and true or false,
+                                radius = num(e.radius_m, lm.radius),
                                 x0 = o[1], y0 = o[2], x1 = o[1] + sz, y1 = o[2] + sz }
     end
   end
@@ -509,13 +531,26 @@ local function updateLandmarks(x, y, spike)
   for i, c in ipairs(lm.list) do
     local d = boxDist(c, x, y)
     if lm.loaded[i] then
-      if d > lm.radius + M.UNLOAD_EXTRA_M then despawnLandmark(i) end
-    elseif d <= lm.radius and (not spike or d < M.SPIKE_NEAR_M) then
+      if d > c.radius + M.UNLOAD_EXTRA_M then despawnLandmark(i) end
+    elseif d <= c.radius and (not spike or d < M.SPIKE_NEAR_M) then
       spawnLandmark(i)
       return              -- (one spawn a check, as the chunks)
     end
   end
 end
+
+-- Highway Streaming Mode (vilniushighway.lua) and the ground block swaps' quiet frames; nil: the module is not there.
+local hwMod = nil
+local function highwayMod()
+  if hwMod == nil then
+    local ok, m = pcall(require, 'beamngEarth/vilniushighway')
+    hwMod = ok and type(m) == 'table' and m or false
+  end
+  return hwMod or nil
+end
+local function fastNow() return lastSpeed >= M.FAST_SPEED_MS or (hwMod and hwMod.active) or false end
+M.JUMP_FACTOR = 4            -- chunks this many times the unload distance away (a teleport) all go at once
+local gone = {}              -- chunks to delete: { i, how many times its unload distance it is away }
 
 local function despawnChunk(i)
   local id = loaded[i]
@@ -585,6 +620,13 @@ local function nightUpdate(fdt)
       if n >= M.NIGHT_PER_UPDATE then break end
     end
   end
+  local shared = M.NIGHT_SHARED
+  if n == 0 and next(lm.loaded) and (night.applied[shared] or 0) ~= q then
+    nightApply(shared, q)
+    night.applied[shared] = q
+  elseif n == 0 and next(lm.loaded) and night.applied[M.NIGHT_ROOMS] ~= q and nightApply(M.NIGHT_ROOMS, q) then
+    night.applied[M.NIGHT_ROOMS] = q
+  end
 end
 
 function M.nightState()
@@ -615,7 +657,8 @@ function M.update(dt)
     avgDt = avgDt and (avgDt * 0.9 + math.min(fdt, 0.25) * 0.1) or fdt
   end
   local baseCheckS = cfg.checkS or M.CHECK_S
-  local checkInterval = (lastSpeed >= M.FAST_SPEED_MS) and math.min(baseCheckS, M.FAST_CHECK_S) or baseCheckS
+  local hw = highwayMod()
+  local checkInterval = fastNow() and math.min(baseCheckS, M.FAST_CHECK_S) or baseCheckS
   sinceCheck = sinceCheck + fdt
   if sinceCheck < checkInterval then return end
   sinceCheck = 0
@@ -629,6 +672,7 @@ function M.update(dt)
   end
   local want = _want
   local nWant = 0
+  for k = #gone, 1, -1 do gone[k] = nil end
   for i, c in ipairs(chunks) do
     local d = boxDist(c, x, y)
     local da = segDist(c, vx, vy, ax, ay)
@@ -648,14 +692,28 @@ function M.update(dt)
       end
     elseif loaded[i] and ((d > cfg.radius + M.UNLOAD_EXTRA_M and da > cfg.aheadR + M.UNLOAD_EXTRA_M)
         or (behind and boxDist(c, vx, vy) > cfg.behindR + M.UNLOAD_EXTRA_M)) then
-      despawnChunk(i)
+      -- (how far past its unload distance: the nearest of the rules it is out by)
+      local over = d / (cfg.radius + M.UNLOAD_EXTRA_M)
+      if behind then over = math.max(over, boxDist(c, vx, vy) / (cfg.behindR + M.UNLOAD_EXTRA_M)) end
+      if over >= M.JUMP_FACTOR then despawnChunk(i) else gone[#gone + 1] = { i, over } end
     end
+  end
+  -- One chunk a check, the farthest first; in highway mode only past KEEP_FACTOR times the distance, and none in the
+  -- frames round a ground block swap
+  if #gone > 0 and not (hw and hw.afterSwap()) then
+    local far = gone[1]
+    for k = 2, #gone do if gone[k][2] > far[2] then far = gone[k] end end
+    if not (hw and hw.active) or far[2] > hw.KEEP_FACTOR then despawnChunk(far[1]) end
   end
   for k = nWant + 1, #want do want[k] = nil end
   table.sort(want, _wantCmp)
-  local nearThresh = (lastSpeed >= M.FAST_SPEED_MS) and M.FAST_SPIKE_NEAR_M or M.SPIKE_NEAR_M
+  local nearThresh = fastNow() and M.FAST_SPIKE_NEAR_M or M.SPIKE_NEAR_M
   local dtHot = fdt > M.SPAWN_MAX_DT_S
   local skipForDt = dtHot and (fdt > 1.15 * (avgDt or 0.016) or dtSkipStreak < M.MAX_DT_SKIP_STREAK)
+  if hw and hw.afterSwap() and #want > 0 and want[1].rawDist > M.SWAP_NEAR_M then
+    updateSky(x, y, true)
+    return
+  end
   local gated = (spike or spikeCooldown > 0 or skipForDt) and #want > 0 and want[1].rawDist > nearThresh
   if gated and spikeSkipStreak < M.MAX_SPIKE_SKIP_STREAK then
     spikeSkipStreak = spikeSkipStreak + 1
@@ -677,13 +735,14 @@ function M.update(dt)
   local maxSpawns = cfg.maxSpawns or M.MAX_SPAWNS_PER_CHECK
   if #want > 0 and want[1].rawDist <= nearThresh then
     maxSpawns = math.max(maxSpawns, M.NEAR_MAX_SPAWNS)
-  elseif lastSpeed >= M.FAST_SPEED_MS and not spike and not dtHot and (not avgDt or avgDt <= M.FAST_MAX_DT_S) then
+  elseif fastNow() and not spike and not dtHot and (not avgDt or avgDt <= M.FAST_MAX_DT_S) then
     maxSpawns = math.max(maxSpawns, M.FAST_MAX_SPAWNS)
   end
   local spentMs = 0
   for k = 1, math.min(#want, maxSpawns) do
     if k > 1 and (want[k].rawDist > nearThresh or spentMs >= M.NEAR_CHECK_BUDGET_MS) then break end
     spentMs = spentMs + (spawnChunk(want[k].i) or 0)
+    if hw then hw.noteSpawn() end
   end
   updateSky(x, y, spike or spikeCooldown > 0 or dtHot)
 end

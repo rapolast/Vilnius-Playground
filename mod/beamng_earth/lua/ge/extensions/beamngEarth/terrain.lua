@@ -175,7 +175,7 @@ M.LOOKS = {
   bngEarthGroundGolfBunker = golfLook('sand/t_sand/t_sand', 2, 'sand/t_macro_sand/t_macro_sand', 32, 0.95, 0.55),
   bngEarthGroundPavers = tileLook('pavers', 2, 0.5, 0.15),
   bngEarthGroundBrick = tileLook('brick', 2, 0.85, 0.3),
-  bngEarthGroundCobble = tileLook('cobble', 2, 0.6, 0.2),
+  bngEarthGroundCobble = tileLook('cobble', 1, 0.6, 0.2),   -- (12 cm setts, as in the Vilnius Old Town)
   beamngEarthDirt = vergeLook('soil/dirt_crumbly/t_dirt_crumbly', 4, 'soil/macro_clumply/t_macro_clumpy', 32, 0.34),
   -- forest floor, dry grass, crop soil, beach sand (server/surface.py FOREST .. SAND)
   bngEarthGroundForest = vergeLook('forest/t_forest_ground_02/t_forest_ground_02', 4, 'forest/t_macro_forest/t_macro_forest', 32, 0.32, 0.08, 0.05),

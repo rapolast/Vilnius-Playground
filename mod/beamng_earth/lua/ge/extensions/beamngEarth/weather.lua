@@ -1639,6 +1639,10 @@ local function hideOthersInMap(mapOn)
 end
 
 local viewFog       -- (below: a fixed view distance's fog)
+-- The player's own fog, set with the Time & Weather menu's sliders in manual weather (Vilnius, 2026-12-23): while there
+-- is one the fixed view distance adds no fog. { at = when set, was = the choice before it, mapFog = the density the 3D
+-- map took away }, nil = none. Not in S: vilniuslook.lua restores it at a level's start, maybe before onLevel.
+local fogChoice = nil
 local function apply(e)
   local c = S.cur
   setIf(e.getCloudCover, e.setCloudCover, c.coverage, 0.005)
@@ -1823,6 +1827,14 @@ end
 -- paused weather never runs apply): raised to the floor while driving, the density it replaced put back when the floor
 -- goes (the setting, or the 3D map open), unless something else set the fog meanwhile.
 viewFog = function(e, mapOn)
+  if fogChoice then       -- (the player's fog: left alone, only what the 3D map took away is put back)
+    S.viewFogBase, S.viewFogSet = nil, nil
+    if fogChoice.mapFog and not mapOn and e.setFogDensity then
+      envCall(e.setFogDensity, fogChoice.mapFog)
+      fogChoice.mapFog = nil
+    end
+    return
+  end
   -- (no floor wanted and none owned: no engine read, nothing written, read from the settings every time: the cases below
   -- that return without a write, a strict subset of them. viewFogBase and viewFogSet are only ever set and cleared
   -- together, so base nil = not owned; a floor of 0 from the settings alone (not 'fixed', or no valid km) is 0 whatever
@@ -1853,6 +1865,38 @@ M._viewFog = function(e, mapOn, groundZ)       -- tests (groundZ: the ground und
   viewFog(e, mapOn)
 end
 M._viewFogOwned = function() return S.viewFogBase, S.viewFogSet end    -- tests
+
+-- An onEnvironmentChanged table: did the player set the fog? Before, the view distance's fog overwrote it 0.25 s later,
+-- and a low fog height sent the density to the menu's maximum (the height compensation, exp(groundZ / height)).
+local function noteFogChoice(changes)
+  if mode == 'preset' or (changes.fogDensity == nil and changes.fogAtmosphereHeight == nil) then return end
+  if S.clock < S.graceUntil then      -- (the level's own start sets a whole state; the menu's slider its one value)
+    if mode ~= 'manual' then return end
+    for k in pairs(changes) do if k ~= 'fogDensity' and k ~= 'fogAtmosphereHeight' then return end end
+  end
+  local fog = { fogDensity = changes.fogDensity, fogAtmosphereHeight = changes.fogAtmosphereHeight }
+  if #M.changedKeys(fog, env()) == 0 then return end
+  local was = fogChoice
+  if was then was.was = nil end
+  fogChoice = { at = S.clock, was = was, mapFog = changes.fogDensity == nil and was and was.mapFog or nil }
+end
+
+-- The player's fog as { density, height } (engine units), nil when they set none. vilniuslook.lua saves it.
+function M.fogChoice()
+  local e = env()
+  if not (fogChoice and e and e.getFogDensity) then return nil end
+  return { density = fogChoice.mapFog or tonumber((e.getFogDensity())),
+    height = e.getFogAtmosphereHeight and tonumber((e.getFogAtmosphereHeight())) or nil }
+end
+-- Sets it (a saved one); no density: no choice, the fixed view distance has its fog again.
+function M.setFogChoice(density, height)
+  density, height = tonumber(density), tonumber(height)
+  local e = env()
+  if not (density and e) then fogChoice = nil return end
+  fogChoice = { at = -math.huge }
+  envCall(e.setFogDensity, density)
+  if height then envCall(e.setFogAtmosphereHeight, height) end
+end
 
 -- Are our rain or snow objects shown (the owner must run until they are hidden)?
 local function precipShown()
@@ -1992,6 +2036,7 @@ local function update(dt)
       hideCloudsHigh(camH)
       if camH and camH >= M.FOG_FADE_TO_M then
         local have = e.getFogDensity and tonumber((e.getFogDensity()))
+        if fogChoice and have and have > 0 then fogChoice.mapFog = have end
         if not have or have ~= 0 then envCall(e.setFogDensity, 0) end
       end
     end
@@ -2128,6 +2173,7 @@ end
 -- passed, possibly with unchanged values). Our own writes are not changes (applying).
 function M.onEnvironmentChanged(changes)
   if applying or type(changes) ~= 'table' then return end
+  if S.inOurLevel and not S.mission and not bigMapBusy() then noteFogChoice(changes) end
   if S.clock < S.graceUntil or S.mission or not S.inOurLevel then return end
   if changes.gravity ~= nil then -- gravity is its own setting: the game's value is kept
     S.gravityOverride = S.clock
@@ -2157,6 +2203,8 @@ end
 function M.onAnyMissionChanged(state)
   if state == 'started' then
     S.mission = true
+    -- (the mission's own setup, just before: not the player's fog)
+    if fogChoice and fogChoice.at >= S.clock - M.MISSION_SETUP_S then fogChoice = fogChoice.was end
     if cloudctl then cloudctl.clear() end
     pcall(releaseTrafficWind)
     pcall(restoreSun)
@@ -2237,6 +2285,7 @@ function M.setMode(m)
   mode = m
   S.pending = nil
   if mode ~= 'manual' then
+    fogChoice = nil
     if was == 'manual' then
       S.gravityOverride, S.cur, S.quietUntil, S.windSent = nil, nil, 0, nil
       local sk = sky()

@@ -37,10 +37,10 @@ TOWN_MIN_Z_DEFAULT = 12.5       # a locality without a class (a city's district)
 STREET_MIN_Z = 13.0             # the view's zoom from which street names are read
 STREET_RADIUS_M = 3500.0
 STREET_CLASS_Z = {"motorway": 11.5, "trunk": 12.0, "primary": 13.0, "secondary": 13.5, "tertiary": 14.0,
-                  "residential": 14.8, "unclassified": 14.8, "living_street": 15.2, "pedestrian": 15.8,
+                  "residential": 14.8, "unclassified": 14.8, "living_street": 15.2, "pedestrian": 15.8, "pedestrian_street": 15.8,
                   "service": 16.5}
 STREET_CLASS_RANK = {"motorway": 50, "trunk": 51, "primary": 52, "secondary": 53, "tertiary": 54, "residential": 56,
-                     "unclassified": 56, "living_street": 57, "pedestrian": 58, "service": 59}
+                     "unclassified": 56, "living_street": 57, "pedestrian": 58, "pedestrian_street": 58, "service": 59}
 POI_MIN_Z = 15.0
 POI_RADIUS_M = 1800.0
 POI_MAX = 300

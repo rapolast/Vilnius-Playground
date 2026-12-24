@@ -54,10 +54,47 @@ OSM_BUS_COLUMNS = ("osm_bus_lanes", "osm_bus_lanes_forward", "osm_bus_lanes_back
 # BNE_VILNIUS_WALKS=off: no tags joined, nothing painted.
 WALKS_ON = os.environ.get("BNE_VILNIUS_WALKS", "on").strip().lower() != "off"
 WALKS_FILE = "vilnius_osm_walks.json"
+RIVERBANK_FILE = "vilnius_riverbank.json"     # (scripts/vilnius_riverbank.py: the modelled Neris quay's ground zones)
+HILL_FILE = "vilnius_hill.json"                # (Gediminas Hill: its ground by the photos, and where nothing grows)
 WALK_CLASSES = ("footway", "path", "cycleway", "pedestrian", "bridleway")      # (steps: never painted)
 WALK_SKIP_FLAGS = ("is_indoor", "is_under_construction", "is_abandoned", "is_covered")
 WALK_WIDTH_M = (0.6, 6.0)
+PEDESTRIAN_WIDTH_M = 16.0       # the widest a pedestrian street's own mapped width may be
+# (an Old Town pedestrian street is paved from house to house: 4 m left bare ground on both sides of Pilies g., 6-11 m
+# wide. The paint is on the ground, under the houses it reaches; round_qa_dec23)
+PEDESTRIAN_OLD_TOWN_M = 10.0
 WALK_DEFAULT_M = {"bike": 2.5, "footway": 1.8, "sidewalk": 2.0, "pedestrian": 4.0, "path": 1.5, "bridleway": 1.5}
+# Named pedestrian streets of the Old Town, Uzupis and Naujamiestis drawn as real streets (Rapolas, 2026-12-23,
+# QA_MISSING_STREETS.md fix 1; Pilies and Arkliu g. have a cobbled carriageway between low kerbs and sidewalks):
+# _promote_pedestrian gives them roads.STYLE's class PED_STREET, which no traffic, marking, guard rail, pole or sign rule
+# knows. Only lines named as a street: a square (a., aikste, skv.), a closed ring or a way without a name stays painted
+# ground. BNE_VILNIUS_PED_STREETS=off: as before.
+PED_ON = os.environ.get("BNE_VILNIUS_PED_STREETS", "on").strip().lower() != "off"
+PED_STREET = "pedestrian_street"
+PED_NAME_ENDS = (" g.", " gatv\u0117", " skg.", " skersgatvis")
+PED_DISTRICTS = ("senamiestis", "uzupis", "naujamiestis")
+PED_CENTRE_BOX = (54.6800, 25.2660, 54.6905, 25.2910)   # ... and Naujamiestis north of vilniusprops' polygon (Gedimino pr.)
+PED_MIN_WIDTH_M = 4.0           # a mapped width under this is not the carriageway's (Vilniaus g. w514446741: 3)
+PED_RING_M = 2.0                # a line whose ends are this near each other is a square's outline
+# Ways Overture's 2026-11 release still flags is_under_construction that OpenStreetMap has open: every one lies on the
+# same-named primary / tertiary line of the 2026-12-11 extract (vilnius_streets.json; all sampled points within 2 m,
+# QA_MISSING_STREETS.md fix 4). roads.unbuilt_mask keeps every other flagged way out.
+BUILT_WAYS = frozenset((
+    330287181, 1424888042, 386745259, 1283708829, 1283708825, 1283708824, 1283708821, 1417577098, 1417577097,
+    1358198411,                 # Nemencines pl.
+    1509968598))                # Dziaugsmo g.
+# (cell_tags) lat0, lon0, lat1, lon1 of the places whose roads differ from the map data's by the two rules above
+CHANGED_BOXES = ((54.6690, 25.2560, 54.6905, 25.3080), (54.7738, 25.3833, 54.8018, 25.4042),
+                 (54.6772, 25.3868, 54.6781, 25.3978),
+                 (54.7585, 25.3120, 54.8115, 25.4440))      # (the city's 2025 ground model came in here: new heights)
+CHANGED_TAG = "vcity2"
+# level_carriageways: the street, where (its unmasked stretch: on the global model where the city's ground tiles are
+# missing), over how much of its south end the
+# levelling comes in, and the gaps between the two asphalts' edges it holds wholly at and ends at (m)
+LEVEL_STREET = "Nemen\u010din\u0117s pl."
+LEVEL_BOX = CHANGED_BOXES[1]
+LEVEL_EASE_M = 110.0
+LEVEL_GAP_M = (4.0, 10.0)
 DIRT_TRAIL_M = (0.9, 1.2)       # a dirt trail's default and widest painted width (narrow, subtle)
 BIKE_PAVED = ("", "paved", "asphalt", "chipseal", "unknown")
 PAVER_SURFACES = ("paving_stones", "sett", "cobblestone", "unhewn_cobblestone", "concrete", "concrete:plates",
@@ -102,12 +139,70 @@ def walks_path():
     return os.path.join(os.path.dirname(path()), WALKS_FILE)
 
 
+def riverbank_path():
+    return os.path.join(os.path.dirname(path()), RIVERBANK_FILE)
+
+
+_RIVERBANK = None
+
+
+def riverbank():
+    """The modelled Neris quay (scripts/vilnius_riverbank.py): {"paving": [lon / lat rings], "river": [rings],
+    "grass_reach_m": m, "steps": frozenset of OSM way ids}, or None without the file. Read once a process."""
+    global _RIVERBANK
+    if not ON:
+        return None
+    with _LOCK:
+        if _RIVERBANK is None:
+            try:
+                with open(riverbank_path(), encoding="utf-8") as fh:
+                    d = json.load(fh)
+                _RIVERBANK = {"paving": [np.asarray(r, np.float64) for r in d["paving"]],
+                              "river": [np.asarray(r, np.float64) for r in d["river"]],
+                              "grass_reach_m": float(d["grass_reach_m"]),
+                              "steps": frozenset(int(str(s).lstrip("w")) for s in d["steps"])}
+            except FileNotFoundError:
+                _RIVERBANK = False
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                log.warning("vilniuscity: %s: %s: %s", riverbank_path(), type(e).__name__, e)
+                _RIVERBANK = False
+        return _RIVERBANK or None
+
+
+def hill_path():
+    return os.path.join(os.path.dirname(path()), HILL_FILE)
+
+
+_HILL = None
+
+
+def hill():
+    """Gediminas Hill as the photos show it: {"bare": rings no plant stands in, "grass", "loose", "pavers", "cobble",
+    "lawn": rings of ground} (lon / lat), or None without the file. Read once a process."""
+    global _HILL
+    if not ON:
+        return None
+    with _LOCK:
+        if _HILL is None:
+            try:
+                with open(hill_path(), encoding="utf-8") as fh:
+                    d = json.load(fh)
+                _HILL = {k: [np.asarray(r, np.float64).reshape(-1, 2) for r in d[k]]
+                         for k in ("bare", "grass", "loose", "pavers", "cobble", "lawn")}
+            except FileNotFoundError:
+                _HILL = False
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                log.warning("vilniuscity: %s: %s: %s", hill_path(), type(e).__name__, e)
+                _HILL = False
+        return _HILL or None
+
+
 def key():
     """A hash of the data files (revisit.code_key: road tiles built again when they change), '' without any."""
     if not ON:
         return ""
     h, got = hashlib.sha1(), False
-    for p in (path(), widths_path()) + ((walks_path(),) if WALKS_ON else ()):
+    for p in (path(), widths_path()) + ((walks_path(),) if WALKS_ON else ()) + (riverbank_path(), hill_path()):
         try:
             with open(p, "rb") as fh:
                 h.update(fh.read())
@@ -514,8 +609,163 @@ def _join_walks(feats):
         take = hit & (src != "") & np.asarray([_empty(v) for v in vals.tolist()], bool)
         vals[take] = src[take]
         feats.attrs[attr] = np.asarray(["" if _empty(v) else str(v) for v in vals.tolist()], dtype=str)
+    if "surface" in tab:        # (the OSM surface where the streamed map says "unknown" or nothing: Mesiniu g.'s cobbles)
+        import roads
+        cur = feats.attrs.get("osm_surface")
+        vals = np.full(n, None, object) if cur is None else np.asarray(cur, object).copy()
+        src = tab["surface"][pos]
+        drawn = PAVER_SURFACES + GRAVEL_SURFACES + DIRT_SURFACES + ASPHALT_SURFACES     # (walk_paint's)
+        lost = []
+        for i in np.flatnonzero(hit & (src != "") & (src != "unknown")).tolist():
+            have = str(roads._surface_value(feats, i) or "").strip().lower()
+            # (nothing mapped: walk_paint's pavers stand where the tag is one it leaves out, a wooden bridge's)
+            if have == "unknown" or (have in ("", "nan", "none") and str(src[i]) in drawn):
+                lost.append(i)
+        if lost:
+            vals[lost] = src[lost].astype(object)
+            feats.attrs["osm_surface"] = vals
+            for memo in ("_map_surface_values", "_road_specs", "_osm_surface_col", "_spec_inputs"):
+                feats.__dict__.pop(memo, None)
     feats.__dict__.pop("_vilnius_walk_paint", None)
     feats.__dict__["_vilniuswalks_done"] = feats.attrs.get("class")
+    return True
+
+
+def built_mask(feats):
+    """(n,) bool: the ways BUILT_WAYS says are open, whatever the streamed map's construction flag says."""
+    n = len(feats)
+    rec = feats.attrs.get("src_record") if ON else None
+    if rec is None:
+        return np.zeros(n, bool)
+    return np.isin(_way_ids(feats), np.fromiter(BUILT_WAYS, np.int64, len(BUILT_WAYS)))
+
+
+def cell_tags(key):
+    """() or (tag,): cell key ("z/x/y" or (z, x, y)) or one of the eight round it holds a road of CHANGED_BOXES: its
+    facts and plans (keyed by the map data, not the code) are made anew, every other cell's stay."""
+    if not ON:
+        return ()
+    try:
+        import mapcells
+        z, x, y = (int(v) for v in (key.split("/") if isinstance(key, str) else key))
+        lo0, la0, _, _ = mapcells.CellKey(z, x - 1, y + 1).bounds()
+        _, _, lo1, la1 = mapcells.CellKey(z, x + 1, y - 1).bounds()
+    except (TypeError, ValueError):
+        return ()
+    hit = any(la0 <= b[2] and la1 >= b[0] and lo0 <= b[3] and lo1 >= b[1] for b in CHANGED_BOXES)
+    return (CHANGED_TAG + ("" if PED_ON else "-noped"),) if hit else ()
+
+
+def level_carriageways(plans, feats, frame):
+    """[(index, new z)]: the two carriageways of LEVEL_STREET (LEVEL_BOX) at one height where they run side by side. The
+    ground there was only the ~30 m global model (now the city's, data/lithuania/terrarium): each carriageway took its
+    own heights off it, and the two stood up to 2 m apart where their asphalt meets. Both go to the mean of
+    the two, wholly where LEVEL_GAP_M[0] or less lies between their edges, not at all past LEVEL_GAP_M[1]. plans:
+    grading's [(feature id, Plan)] in frame (ENU m), not changed here."""
+    names = feats.attrs.get("name") if ON and feats is not None and len(feats) else None
+    if names is None:
+        return []
+    own = {str(feats.ids[i]) for i in np.flatnonzero(np.asarray(names) == LEVEL_STREET)}
+    la0, lo0, la1, lo1 = LEVEL_BOX
+    lines = []
+    for j, (fid, p) in enumerate(plans):
+        if fid not in own or len(p.xy) < 2:
+            continue
+        xy = np.asarray(p.xy, np.float64)[:, :2]
+        lat, lon, _ = frame.enu_to_geodetic(xy[:, 0], xy[:, 1], 0.0)
+        lat, lon = np.asarray(lat), np.asarray(lon)
+        # (eased in from the box's south end, where the road goes on over the lidar ground as it was)
+        w = np.clip((lat - la0) * 111320.0 / LEVEL_EASE_M, 0.0, 1.0) * ((lat <= la1) & (lon >= lo0) & (lon <= lo1))
+        lines.append((j, xy, np.asarray(p.z, np.float64), float(p.road_half), w * w * (3.0 - 2.0 * w)))
+    out = []
+    for j, P, z, rh, ease in lines:
+        if not ease.any():
+            continue
+        g = np.gradient(P, axis=0)
+        g /= np.maximum(np.hypot(g[:, 0], g[:, 1]), 1e-9)[:, None]
+        best, zq = np.full(len(P), np.inf), z.copy()
+        for k, Q, qz, qh, _w in lines:
+            if k == j:
+                continue
+            a, d = Q[:-1], np.diff(Q, axis=0)
+            ll = np.maximum((d * d).sum(1), 1e-12)
+            t = np.clip(((P[:, None] - a[None]) * d[None]).sum(2) / ll[None], 0.0, 1.0)
+            dist = np.hypot(*np.moveaxis(a[None] + t[..., None] * d[None] - P[:, None], 2, 0))
+            # (only a line drawn the other way: the other carriageway, never this one's next piece)
+            dist[(g @ d.T) / np.sqrt(ll)[None] > -0.8] = np.inf
+            s, r = dist.argmin(1), np.arange(len(P))
+            gap = dist[r, s] - rh - qh
+            take = gap < best
+            best[take] = gap[take]
+            zq[take] = (qz[s] + (qz[s + 1] - qz[s]) * t[r, s])[take]
+        u = np.clip((best - LEVEL_GAP_M[0]) / (LEVEL_GAP_M[1] - LEVEL_GAP_M[0]), 0.0, 1.0)
+        dz = 0.5 * (zq - z) * (1.0 - u * u * (3.0 - 2.0 * u)) * ease
+        if np.abs(dz).max() > 0.01:
+            out.append((j, z + dz))
+    return out
+
+
+def _promote_pedestrian(feats):
+    """The named pedestrian streets (PED_*) of the layer as roads.STYLE's PED_STREET, with a sidewalk each side, in
+    place. True when there was one."""
+    cls = feats.attrs.get("class")
+    names = feats.attrs.get("name")
+    if not (ON and PED_ON) or cls is None or names is None:
+        return False
+    import mapgeom
+    import roads
+    import vilniusprops
+    c = np.asarray(cls).astype(str)
+    cand = np.flatnonzero(c == "pedestrian")
+    sub = feats.attrs.get("subtype")
+    if sub is not None and len(cand):
+        cand = cand[np.asarray(sub).astype(str)[cand] == "road"]
+    if not len(cand):
+        return False
+    rules = getattr(feats, "rules", None) or {}
+    skip = _rows_by_feature(rules.get("flags"), WALK_SKIP_FLAGS) | _nonzero_level(rules.get("level"))
+    picked = []
+    for i in cand.tolist():
+        name = str(names[i] or "").strip().lower()
+        if i in skip or not name.endswith(PED_NAME_ENDS) or int(feats.kind[i]) != mapgeom.LINE:
+            continue
+        a = feats.coord_off[feats.ring_off[feats.part_off[i]]]
+        b = feats.coord_off[feats.ring_off[feats.part_off[i + 1]]]
+        if b - a < 2:
+            continue
+        ll = np.asarray(feats.lonlat[a:b], np.float64)
+        (x0, x1), (y0, y1) = _xy(ll[[0, -1], 0], ll[[0, -1], 1])
+        if len(ll) > 3 and math.hypot(x1 - x0, y1 - y0) < PED_RING_M:
+            continue
+        lon, lat = ll[len(ll) // 2]
+        b = PED_CENTRE_BOX
+        if (b[0] <= lat <= b[2] and b[1] <= lon <= b[3]) or any(
+                vilniusprops._in_poly(float(lat), float(lon), vilniusprops._POLY[d]) for d in PED_DISTRICTS):
+            picked.append(i)
+    if not picked:
+        return False
+    c = c.astype(object)
+    c[picked] = PED_STREET
+    feats.attrs["class"] = c.astype(str)
+    sw = feats.attrs.get("osm_sidewalk")
+    sw = np.full(len(feats), "", object) if sw is None else np.asarray(sw, object).copy()
+    for i in picked:
+        if str(sw[i]).strip().lower() not in ("left", "right"):
+            sw[i] = "both"
+    feats.attrs["osm_sidewalk"] = np.asarray(["" if _empty(v) else str(v) for v in sw.tolist()], dtype=str)
+    t = rules.get("width")
+    if t is not None and len(t.feature):        # (a mapped width too narrow for the street: the class's own instead)
+        try:
+            thin = np.isin(np.asarray(t.feature), picked) & (np.asarray(t.value, np.float64) < PED_MIN_WIDTH_M)
+        except (TypeError, ValueError):
+            thin = np.zeros(len(t.feature), bool)
+        if thin.any():
+            feats.rules["width"] = type(t)(*(np.asarray(v)[~thin] for v in (t.feature, t.value, t.start, t.end)))
+    for memo in ("_road_specs", "_width_rejected", "_width_table", "_unbuilt", "_osm_surface_col",
+                 "_map_surface_values", "_spec_inputs", "_vilnius_walk_paint", "_vilnius_walk_segments"):
+        feats.__dict__.pop(memo, None)
+    if "_vilniuswalks_done" in feats.__dict__:
+        feats.__dict__["_vilniuswalks_done"] = feats.attrs["class"]
     return True
 
 
@@ -536,6 +786,17 @@ def _nonzero_level(table):
     except (TypeError, ValueError):
         return set()
     return set(np.asarray(table.feature)[np.isfinite(v) & (v != 0)].tolist())
+
+
+def _old_town_way(feats, i):
+    """Does the way's middle point lie in the Old Town or Uzupis?"""
+    try:
+        import vilniusprops
+        ring = np.concatenate([np.asarray(r, np.float64)[:, :2] for part in feats.parts(i) for r in part])
+        lo, la = ring[len(ring) // 2]
+        return vilniusprops.district(float(la), float(lo)) == "heritage"
+    except Exception:
+        return False
 
 
 def walk_paint(feats):
@@ -579,6 +840,7 @@ def walk_paint(feats):
         if lay is not None and lay != 0:
             continue
         c = cls[i]
+        wmax = PEDESTRIAN_WIDTH_M if c == "pedestrian" else WALK_WIDTH_M[1]
         bike = c == "cycleway" or (bic is not None and str(bic[i]) == "designated")
         sidewalk = (fw is not None and str(fw[i]) == "sidewalk") or (
             subcl is not None and str(subcl[i]) == "sidewalk") or roads._rule_value(sub_rule, i) == "sidewalk"
@@ -605,19 +867,21 @@ def walk_paint(feats):
                 continue            # (a path with no surface: most likely an informal one)
         else:
             continue                # (wood, metal, steps-like or unknown values: boardwalks and the like)
-        w = roads._osm(feats, "width", i, *WALK_WIDTH_M)
+        w = roads._osm(feats, "width", i, WALK_WIDTH_M[0], wmax)
         if w is None:
             rv = roads._rule_value(rules.get("width"), i)
             try:
                 w = float(rv) if rv is not None else None
             except (TypeError, ValueError):
                 w = None
-            if w is not None and not (WALK_WIDTH_M[0] <= w <= WALK_WIDTH_M[1]):
+            if w is not None and not (WALK_WIDTH_M[0] <= w <= wmax):
                 w = None
         if kind == "dirt":
             w = min(w if w is not None else DIRT_TRAIL_M[0], DIRT_TRAIL_M[1])
         elif w is None:
             w = WALK_DEFAULT_M["bike" if bike else "sidewalk" if sidewalk else c]
+        if c == "pedestrian" and kind == "pavers" and not sidewalk and w < PEDESTRIAN_OLD_TOWN_M and _old_town_way(feats, i):
+            w = PEDESTRIAN_OLD_TOWN_M       # (a mapped width is the carriageway's between the kerbs: Pilies g. 6 m)
         got[i] = (kind, float(w))
     feats.__dict__["_vilnius_walk_paint"] = got
     return got
@@ -633,6 +897,10 @@ def join(feats):
         walks = _join_walks(feats)
     except Exception as ex:          # (the roads as they are)
         log.debug("vilnius walk tags: %s: %s", type(ex).__name__, ex)
+    try:
+        walks = _promote_pedestrian(feats) or walks
+    except Exception as ex:          # (the roads as they are)
+        log.warning("vilnius pedestrian streets: %s: %s", type(ex).__name__, ex)
     city = _join_city(feats)
     try:
         court = _join_courtyards(feats)

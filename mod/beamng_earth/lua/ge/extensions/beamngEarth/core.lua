@@ -915,6 +915,7 @@ end
 
 local function commitAnchor(msg, purpose)
   if st.rebasing then finishRebase() end -- never mix two frame changes
+  pcall(function() require('beamngEarth/vilniusholes').noteAnchor(msg.lat, msg.lon) end)   -- (Vilnius: ground cut under landmarks)
   -- the anchor's region's gas station shapes loaded now (in this heavy slot), not at its first station
   if msg.fuelShapes then
     local gt = stopwatch.new()
@@ -964,6 +965,29 @@ local COMMIT_LOG = 20
 local COMMIT_SLOW_MS = 300     -- a commit frame this slow is logged with its materials
 local frameTimer = hptimer and hptimer() or nil
 
+-- Highway Streaming Mode and the ground block swaps' rules (vilniushighway.lua); false: not there.
+function M._highway()
+  if M._hwMod == nil then
+    local ok, m = pcall(require, 'beamngEarth/vilniushighway')
+    M._hwMod = ok and type(m) == 'table' and m or false
+  end
+  return M._hwMod
+end
+-- Once a frame: the state, and a slice of the ground cut of the blocks to come (vilniusholes.lua precut).
+function M._hwUpdate()
+  local hw = M._highway()
+  if not hw then return end
+  hw.update(st.player)
+  local vh = package.loaded['beamngEarth/vilniusholes']
+  if hw.PRECUT and vh and vh.precutStep then vh.precutStep() end
+end
+-- A block's message came: its ground cut is made ahead of its swap.
+function M._precut(tr)
+  local hw, vh = M._highway(), package.loaded['beamngEarth/vilniusholes']
+  if not hw or not hw.PRECUT or not vh or not vh.precut or type(tr.ter) ~= 'string' then return end
+  local x, y = follow.blockOrigin(tr.cx, tr.cy)
+  pcall(vh.precut, tr.ter, tonumber(tr.squareSize) or follow.SQUARE_SIZE, x, y)
+end
 local function commitTerrain(msg, quiet)
   local sw = stopwatch.new()
   local ok, err, swapped = loadBlock(msg, msg.anchorId)
@@ -987,6 +1011,7 @@ local function commitTerrain(msg, quiet)
   if #st.commits > COMMIT_LOG then table.remove(st.commits, 1) end
   st.commitFrames = c
   M._psum.mod.note('swap')
+  if M._hwMod then M._hwMod.noteSwap() end
   st.block = { cx = msg.cx, cy = msg.cy }
   net.send({ type = 'commit_terrain', anchorId = st.anchorId, cx = msg.cx, cy = msg.cy })
   st.lastFollowMs = sw()
@@ -1706,6 +1731,7 @@ local function onMessage(msg)
     local r = p.refresh
     if r and r.terrainTicket and msg.terrainTicket and r.terrainTicket <= msg.terrainTicket then r = nil end
     p.ready, p.msg, p.refresh = true, r or msg, nil
+    M._precut(p.msg)
     if p.sentAt then st.terrainLatency = st.clock - p.sentAt; pcall(M._psum.mod.block, st.terrainLatency) end
     st.terrainErrorAt = nil
   elseif t == 'terrain_refresh' then
@@ -1729,10 +1755,20 @@ local function onMessage(msg)
       -- (not the block loaded already, its .ter a revision's own path: a refresh repeated after its answer took it imported
       -- it again, an extra reloadCollision hitch, tq187 final review #6)
       if not (type(msg.ter) == 'string' and st.blockMsg and st.blockMsg.ter == msg.ter) then
-        if windowMinimized() then st.deferredRefresh = msg else commitTerrain(msg) end
+        if windowMinimized() then st.deferredRefresh = msg
+        elseif M._refreshWaits() then
+          -- (the newest wins; the wait counts from the first)
+          if not st.deferredRefresh then st.refreshSince = st.clock end
+          st.deferredRefresh = msg
+          M._precut(msg)
+        else
+          st.deferredRefresh = nil
+          commitTerrain(msg)
+        end
       end
     elseif p and p.ready and p.msg and msg.cx == p.cx and msg.cy == p.cy and msg.size == terrain.SIZE then
       p.msg = msg
+      M._precut(msg)
     elseif p and not p.ready and p.anchorId == msg.anchorId and msg.cx == p.cx and msg.cy == p.cy
         and msg.size == terrain.SIZE then
       p.refresh = msg     -- the request still unanswered: kept for its answer ('terrain_ready'), the newer of the two
@@ -2104,6 +2140,14 @@ end
 -- dropped until the block that follows it is committed and has ground under it.
 local dropHold = drophold.new()
 local dropHoldFailed = false
+-- May a refresh of the block in use wait for a quiet frame (vilniushighway.lua)? Not while the car is held for its
+-- ground, stands paused, or something else is about to replace the block.
+function M._refreshWaits()
+  local hw = M._highway()
+  return hw and hw.DEFER_REFRESH and st.active and st.player and not st.paused and not dropHold.active
+    and st.guard.mode ~= 'hold' and not st.guard.pausedByUs and not st.pending and not st.swap and not st.viewFrame
+    and not gov.cover and true or false
+end
 M.dropHoldState = function() return dropHold end      -- (tests, tools)
 
 -- Whether the ground where the player is has loaded (the status bar's "Loading the ground" is over: loadLine's
@@ -2390,9 +2434,19 @@ local function updateWorld(dt)
   M.applyBaseLater()
   local dr = st.deferredRefresh
   if dr then
-    st.deferredRefresh = nil
-    if dr.anchorId == st.anchorId and st.block and dr.cx == st.block.cx and dr.cy == st.block.cy then
-      commitTerrain(dr)
+    if not (dr.anchorId == st.anchorId and st.block and dr.cx == st.block.cx and dr.cy == st.block.cy) then
+      st.deferredRefresh, st.refreshSince = nil, nil
+    else
+      -- (a quiet frame, REFRESH_MAX_S at most: the block in use may be a provisional one, without its road grading)
+      local hw = M._highway()
+      local waited = st.refreshSince and st.clock - st.refreshSince or math.huge
+      if not M._refreshWaits() or waited < 0 or waited >= hw.REFRESH_MAX_S
+          or (not hw.justSpawned() and gov:requestHeavy()) then
+        gov:requestHeavy(true)
+        st.deferredRefresh, st.refreshSince = nil, nil
+        commitTerrain(dr)
+        return
+      end
     end
   end
   if mapOpen and action == 'prefetch' then action = nil end
@@ -2460,7 +2514,9 @@ local function updateWorld(dt)
     -- distance it is urgent: the car's ground comes before the frame budget (a far-tile import backlog
     -- held commits for seconds at 90 m/s, 2026-10-12)
     local urgent = b ~= nil and follow.cheb(pl.x, pl.y, b.cx, b.cy) > follow.HARD_COMMIT_DIST
-    if gov:requestHeavy(urgent) then
+    -- (not in the frame after a building chunk was made, unless urgent: vilniushighway.lua)
+    local hw = M._highway()
+    if (urgent or not (hw and hw.justSpawned())) and gov:requestHeavy(urgent) then
       local tp = st.terrainPending
       st.terrainPending = nil
       commitTerrain(tp.msg)
@@ -3576,6 +3632,7 @@ local function onUpdate(dtReal, dtSim)
   end
 
   updatePlayer(dtReal)
+  pcall(M._hwUpdate)          -- (Highway Streaming Mode: vilniushighway.lua)
   -- Rebase commits can change the anchor after the previous frame's player sample. Route only with
   -- this frame's position, once the vehicle move has become visible in the matching world frame.
   if st.inOurLevel and not st.lagProbe then gps.update(st.anchor, st.player) end
@@ -3666,7 +3723,7 @@ local function onUpdate(dtReal, dtSim)
     if package.loaded['beamngEarth/keepup'] and package.loaded['beamngEarth/keepup'].on then
       pcall(package.loaded['beamngEarth/keepup'].tick, st)
     end
-    navgraph.update(st.anchorId, pb, gov)
+    if not (M._hwMod and M._hwMod.afterSwap()) then navgraph.update(st.anchorId, pb, gov) end   -- (a swap's quiet frames)
     t = mark('navgraph', t)
     do
       local ok, err = pcall((M._rumble or M._lazy('rumble')).update, dtReal, navgraph.currentGraph(), not st.paused)

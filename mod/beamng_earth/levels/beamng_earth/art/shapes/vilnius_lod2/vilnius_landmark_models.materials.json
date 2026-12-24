@@ -1,0 +1,1366 @@
+{
+  "bt_white_steel": {
+    "name": "bt_white_steel",
+    "mapTo": "bt_white_steel",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_white_steel",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.92,
+          0.92,
+          0.89,
+          1.0
+        ],
+        "roughnessFactor": 0.42,
+        "metallicFactor": 0.1,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_white_rail": {
+    "name": "bt_white_rail",
+    "mapTo": "bt_white_rail",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_white_rail",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.94,
+          0.94,
+          0.92,
+          1.0
+        ],
+        "roughnessFactor": 0.38,
+        "metallicFactor": 0.25,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_deck": {
+    "name": "bt_deck",
+    "mapTo": "bt_deck",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_deck",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.47,
+          0.47,
+          0.48,
+          1.0
+        ],
+        "roughnessFactor": 0.88,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_line": {
+    "name": "bt_line",
+    "mapTo": "bt_line",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_line",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.93,
+          0.93,
+          0.9,
+          1.0
+        ],
+        "roughnessFactor": 0.65,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_concrete": {
+    "name": "bt_concrete",
+    "mapTo": "bt_concrete",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_concrete",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.7,
+          0.69,
+          0.66,
+          1.0
+        ],
+        "roughnessFactor": 0.82,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_paving": {
+    "name": "bt_paving",
+    "mapTo": "bt_paving",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_paving",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.66,
+          0.65,
+          0.62,
+          1.0
+        ],
+        "roughnessFactor": 0.8,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_glass": {
+    "name": "bt_glass",
+    "mapTo": "bt_glass",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_glass",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.3,
+          0.38,
+          0.42,
+          1.0
+        ],
+        "roughnessFactor": 0.07,
+        "metallicFactor": 0.2,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_frame": {
+    "name": "bt_frame",
+    "mapTo": "bt_frame",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_frame",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.85,
+          0.86,
+          0.86,
+          1.0
+        ],
+        "roughnessFactor": 0.4,
+        "metallicFactor": 0.75,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_roof": {
+    "name": "bt_roof",
+    "mapTo": "bt_roof",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_roof",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.95,
+          0.95,
+          0.93,
+          1.0
+        ],
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0.05,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_awning": {
+    "name": "bt_awning",
+    "mapTo": "bt_awning",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_awning",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.97,
+          0.97,
+          0.95,
+          1.0
+        ],
+        "roughnessFactor": 0.7,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_cable": {
+    "name": "bt_cable",
+    "mapTo": "bt_cable",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_cable",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.62,
+          0.64,
+          0.66,
+          1.0
+        ],
+        "roughnessFactor": 0.35,
+        "metallicFactor": 0.8,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_stainless": {
+    "name": "bt_stainless",
+    "mapTo": "bt_stainless",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_stainless",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.8,
+          0.82,
+          0.84,
+          1.0
+        ],
+        "roughnessFactor": 0.2,
+        "metallicFactor": 0.93,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_lamp": {
+    "name": "bt_lamp",
+    "mapTo": "bt_lamp",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_lamp",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.55,
+          0.56,
+          0.58,
+          1.0
+        ],
+        "roughnessFactor": 0.4,
+        "metallicFactor": 0.6,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_cream": {
+    "name": "cup_cream",
+    "mapTo": "cup_cream",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_cream",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.9,
+          0.85,
+          0.74,
+          1.0
+        ],
+        "roughnessFactor": 0.52,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_cream_seam": {
+    "name": "cup_cream_seam",
+    "mapTo": "cup_cream_seam",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_cream_seam",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.78,
+          0.73,
+          0.62,
+          1.0
+        ],
+        "roughnessFactor": 0.58,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_sign_band": {
+    "name": "cup_sign_band",
+    "mapTo": "cup_sign_band",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_sign_band",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.94,
+          0.91,
+          0.84,
+          1.0
+        ],
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_burgundy": {
+    "name": "cup_burgundy",
+    "mapTo": "cup_burgundy",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_burgundy",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.62,
+          0.14,
+          0.19,
+          1.0
+        ],
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_glass_dark": {
+    "name": "cup_glass_dark",
+    "mapTo": "cup_glass_dark",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_glass_dark",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.2,
+          0.26,
+          0.29,
+          1.0
+        ],
+        "roughnessFactor": 0.08,
+        "metallicFactor": 0.25,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_glass_green": {
+    "name": "cup_glass_green",
+    "mapTo": "cup_glass_green",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_glass_green",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.13,
+          0.36,
+          0.27,
+          1.0
+        ],
+        "roughnessFactor": 0.08,
+        "metallicFactor": 0.25,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_glass_shop": {
+    "name": "cup_glass_shop",
+    "mapTo": "cup_glass_shop",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_glass_shop",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.27,
+          0.36,
+          0.4,
+          1.0
+        ],
+        "roughnessFactor": 0.07,
+        "metallicFactor": 0.2,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_frame": {
+    "name": "cup_frame",
+    "mapTo": "cup_frame",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_frame",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.23,
+          0.24,
+          0.25,
+          1.0
+        ],
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0.6,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_red": {
+    "name": "cup_red",
+    "mapTo": "cup_red",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_red",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.88,
+          0.1,
+          0.1,
+          1.0
+        ],
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_white": {
+    "name": "cup_white",
+    "mapTo": "cup_white",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_white",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.94,
+          0.94,
+          0.92,
+          1.0
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_vault": {
+    "name": "cup_vault",
+    "mapTo": "cup_vault",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_vault",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.95,
+          0.96,
+          0.97,
+          0.5
+        ],
+        "roughnessFactor": 0.3,
+        "metallicFactor": 0.1,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "LerpAlpha",
+    "translucent": true,
+    "doubleSided": true
+  },
+  "cup_tar": {
+    "name": "cup_tar",
+    "mapTo": "cup_tar",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_tar",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.4,
+          0.4,
+          0.41,
+          1.0
+        ],
+        "roughnessFactor": 0.92,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_gravel": {
+    "name": "cup_gravel",
+    "mapTo": "cup_gravel",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_gravel",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.55,
+          0.54,
+          0.51,
+          1.0
+        ],
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_hvac": {
+    "name": "cup_hvac",
+    "mapTo": "cup_hvac",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_hvac",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.74,
+          0.76,
+          0.78,
+          1.0
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0.4,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_louver": {
+    "name": "cup_louver",
+    "mapTo": "cup_louver",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_louver",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.25,
+          0.26,
+          0.27,
+          1.0
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0.5,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_concrete": {
+    "name": "cup_concrete",
+    "mapTo": "cup_concrete",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_concrete",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/cup_concrete.dds",
+        "baseColorFactor": [
+          0.68,
+          0.67,
+          0.64,
+          1.0
+        ],
+        "roughnessFactor": 0.85,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "groundmodelName": "CONCRETE"
+  },
+  "cup_concrete_old": {
+    "name": "cup_concrete_old",
+    "mapTo": "cup_concrete_old",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_concrete_old",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/cup_concrete.dds",
+        "baseColorFactor": [
+          0.54,
+          0.53,
+          0.5,
+          1.0
+        ],
+        "roughnessFactor": 0.9,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "groundmodelName": "CONCRETE"
+  },
+  "cup_asphalt": {
+    "name": "cup_asphalt",
+    "mapTo": "cup_asphalt",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_asphalt",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/cup_asphalt.dds",
+        "baseColorFactor": [
+          0.47,
+          0.47,
+          0.48,
+          1.0
+        ],
+        "roughnessFactor": 0.9,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "groundmodelName": "ASPHALT"
+  },
+  "cup_line_white": {
+    "name": "cup_line_white",
+    "mapTo": "cup_line_white",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_line_white",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.93,
+          0.93,
+          0.9,
+          1.0
+        ],
+        "roughnessFactor": 0.65,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "zBias": 2
+  },
+  "cup_line_yellow": {
+    "name": "cup_line_yellow",
+    "mapTo": "cup_line_yellow",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_line_yellow",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.95,
+          0.78,
+          0.12,
+          1.0
+        ],
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_yellow": {
+    "name": "cup_yellow",
+    "mapTo": "cup_yellow",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_yellow",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.96,
+          0.8,
+          0.1,
+          1.0
+        ],
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_blue": {
+    "name": "cup_blue",
+    "mapTo": "cup_blue",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_blue",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.1,
+          0.32,
+          0.78,
+          1.0
+        ],
+        "roughnessFactor": 0.45,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_mesh": {
+    "name": "cup_mesh",
+    "mapTo": "cup_mesh",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_mesh",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/cup_perf.dds",
+        "baseColorFactor": [
+          0.8,
+          0.82,
+          0.84,
+          1.0
+        ],
+        "roughnessFactor": 0.35,
+        "metallicFactor": 0.85,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "alphaTest": true,
+    "alphaRef": 120,
+    "doubleSided": true
+  },
+  "cup_grass": {
+    "name": "cup_grass",
+    "mapTo": "cup_grass",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_grass",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.36,
+          0.56,
+          0.23,
+          1.0
+        ],
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_paving": {
+    "name": "cup_paving",
+    "mapTo": "cup_paving",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_paving",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.64,
+          0.62,
+          0.58,
+          1.0
+        ],
+        "roughnessFactor": 0.85,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_galv": {
+    "name": "cup_galv",
+    "mapTo": "cup_galv",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_galv",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.72,
+          0.74,
+          0.76,
+          1.0
+        ],
+        "roughnessFactor": 0.35,
+        "metallicFactor": 0.8,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_light": {
+    "name": "cup_light",
+    "mapTo": "cup_light",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_light",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.98,
+          0.95,
+          0.85,
+          1.0
+        ],
+        "roughnessFactor": 0.5,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true,
+        "emissiveFactor": [
+          1.0,
+          0.93,
+          0.75
+        ]
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "cup_interior": {
+    "name": "cup_interior",
+    "mapTo": "cup_interior",
+    "class": "Material",
+    "persistentId": "vilnius-lm-cup_interior",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.52,
+          0.47,
+          0.4,
+          1.0
+        ],
+        "roughnessFactor": 0.8,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_skate": {
+    "name": "bt_skate",
+    "mapTo": "bt_skate",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_skate",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.76,
+          0.75,
+          0.72,
+          1.0
+        ],
+        "roughnessFactor": 0.8,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_skate_pink": {
+    "name": "bt_skate_pink",
+    "mapTo": "bt_skate_pink",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_skate_pink",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.74,
+          0.73,
+          0.7,
+          1.0
+        ],
+        "roughnessFactor": 0.75,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_coping": {
+    "name": "bt_coping",
+    "mapTo": "bt_coping",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_coping",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.78,
+          0.79,
+          0.81,
+          1.0
+        ],
+        "roughnessFactor": 0.3,
+        "metallicFactor": 0.9,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_court": {
+    "name": "bt_court",
+    "mapTo": "bt_court",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_court",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.42,
+          0.48,
+          0.56,
+          1.0
+        ],
+        "roughnessFactor": 0.85,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_court_line": {
+    "name": "bt_court_line",
+    "mapTo": "bt_court_line",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_court_line",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.95,
+          0.95,
+          0.93,
+          1.0
+        ],
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_sand": {
+    "name": "bt_sand",
+    "mapTo": "bt_sand",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_sand",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.88,
+          0.78,
+          0.58,
+          1.0
+        ],
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_timber": {
+    "name": "bt_timber",
+    "mapTo": "bt_timber",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_timber",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.6,
+          0.46,
+          0.31,
+          1.0
+        ],
+        "roughnessFactor": 0.8,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_vb_line": {
+    "name": "bt_vb_line",
+    "mapTo": "bt_vb_line",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_vb_line",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.28,
+          0.52,
+          0.9,
+          1.0
+        ],
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_net": {
+    "name": "bt_net",
+    "mapTo": "bt_net",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_net",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.22,
+          0.22,
+          0.24,
+          1.0
+        ],
+        "roughnessFactor": 0.7,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_seat": {
+    "name": "bt_seat",
+    "mapTo": "bt_seat",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_seat",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.8,
+          0.78,
+          0.74,
+          1.0
+        ],
+        "roughnessFactor": 0.75,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_rubber": {
+    "name": "bt_rubber",
+    "mapTo": "bt_rubber",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_rubber",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.47,
+          0.55,
+          0.49,
+          1.0
+        ],
+        "roughnessFactor": 0.9,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_play_yellow": {
+    "name": "bt_play_yellow",
+    "mapTo": "bt_play_yellow",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_play_yellow",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.95,
+          0.78,
+          0.22,
+          1.0
+        ],
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0.1,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "bt_play_red": {
+    "name": "bt_play_red",
+    "mapTo": "bt_play_red",
+    "class": "Material",
+    "persistentId": "vilnius-lm-bt_play_red",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/landmarks/white.dds",
+        "baseColorFactor": [
+          0.86,
+          0.32,
+          0.26,
+          1.0
+        ],
+        "roughnessFactor": 0.55,
+        "metallicFactor": 0.1,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  }
+}

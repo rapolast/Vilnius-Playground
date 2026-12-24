@@ -1,0 +1,109 @@
+{
+  "vilnius_tvtower": {
+    "name": "vilnius_tvtower",
+    "mapTo": "vilnius_tvtower",
+    "class": "Material",
+    "persistentId": "vilnius-vilnius_tvtower",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/tvtower_albedo.dds",
+        "roughnessFactor": 0.75,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_europa_facade": {
+    "name": "vilnius_europa_facade",
+    "mapTo": "vilnius_europa_facade",
+    "class": "Material",
+    "persistentId": "vilnius-vilnius_europa_facade",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_facade.dds",
+        "roughnessFactor": 1.0,
+        "metallicFactor": 1.0,
+        "useAnisotropic": true,
+        "normalMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_facade.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_facade_r.data.dds",
+        "metallicMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_facade_m.data.dds",
+        "normalMapStrength": 1.0
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_europa_core": {
+    "name": "vilnius_europa_core",
+    "mapTo": "vilnius_europa_core",
+    "class": "Material",
+    "persistentId": "vilnius-vilnius_europa_core",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_core.dds",
+        "roughnessFactor": 0.68,
+        "metallicFactor": 0.0,
+        "useAnisotropic": true
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_europa_mall": {
+    "name": "vilnius_europa_mall",
+    "mapTo": "vilnius_europa_mall",
+    "class": "Material",
+    "persistentId": "vilnius-vilnius_europa_mall",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_mall.dds",
+        "roughnessFactor": 1.0,
+        "metallicFactor": 1.0,
+        "useAnisotropic": true,
+        "normalMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_mall.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_mall_r.data.dds",
+        "metallicMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/europa_mall_m.data.dds",
+        "normalMapStrength": 1.0
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  },
+  "vilnius_arterija_glass": {
+    "name": "vilnius_arterija_glass",
+    "mapTo": "vilnius_arterija_glass",
+    "class": "Material",
+    "persistentId": "vilnius-vilnius_arterija_glass",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/arterija_glass.dds",
+        "roughnessFactor": 1.0,
+        "metallicFactor": 1.0,
+        "useAnisotropic": true,
+        "normalMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/arterija_glass.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/arterija_glass_r.data.dds",
+        "metallicMap": "/levels/beamng_earth/art/shapes/vilnius_lod2/textures/landmarks/arterija_glass_m.data.dds",
+        "normalMapStrength": 1.0
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None"
+  }
+}

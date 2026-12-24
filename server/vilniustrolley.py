@@ -76,6 +76,8 @@ PAIR_M = 0.30                   # m from the lane's axis to each of its two wire
 LANE_W = 3.3
 REACH_M = SPAN_M + 20.0         # m round the tile the roads are read (a span that starts in the tile ends outside it)
 SEG_M = 6.0                     # m: a wire's segments
+DECK_SHIFT_M = (5.0, -5.0, 10.0, -10.0, 15.0, -15.0)    # m along its road a station moves so its poles clear a bridge
+                                # over it (the first that does; none: no poles there, the span runs on to the next pair)
 STEEL_R = 0.012                 # (furniture.WIRE_R: the dark power-line material)
 
 _LOCK = threading.Lock()
@@ -329,10 +331,54 @@ def pole_spot(p, n, half_w, segs, side, mask=None):
     return None
 
 
-def tile(frame, tx, ty, md, elev, props, wires, near_roads=None):
+def _along(line, p, d):
+    """(point, unit tangent) d m along the line from its point nearest p; None past its ends."""
+    seg = np.diff(line, axis=0)
+    ln = np.sqrt(seg[:, 0] * seg[:, 0] + seg[:, 1] * seg[:, 1])
+    ap = np.asarray(p, np.float64)[None] - line[:-1]
+    t = np.clip((ap[:, 0] * seg[:, 0] + ap[:, 1] * seg[:, 1]) / np.maximum(ln * ln, 1e-12), 0.0, 1.0)
+    q = ap - t[:, None] * seg
+    k = int(np.argmin(q[:, 0] * q[:, 0] + q[:, 1] * q[:, 1]))
+    cum = np.concatenate([[0.0], np.cumsum(ln)])
+    s = float(cum[k] + t[k] * ln[k]) + d
+    if not 0.0 <= s <= float(cum[-1]):
+        return None
+    j = min(max(int(np.searchsorted(cum, s, side="right")) - 1, 0), len(seg) - 1)
+    while j > 0 and ln[j] <= 1e-6:
+        j -= 1
+    if ln[j] <= 1e-6:
+        return None
+    return line[j] + seg[j] * ((s - float(cum[j])) / float(ln[j])), seg[j] / ln[j]
+
+
+def _heights(frame, elev, xy):
+    """The ground (frame z) at points (n, 2)."""
+    xy = np.asarray(xy, np.float64).reshape(-1, 2)
+    la, lo, _ = frame.enu_to_geodetic(xy[:, 0], xy[:, 1], np.zeros(len(xy)))
+    return np.asarray(frame.geodetic_to_enu(la, lo, np.asarray(elev(la, lo), np.float64))[2], np.float64)
+
+
+def _hits_deck(frame, elev, mask, poles, lit):
+    """Does one of a station's poles, or the lamp on its arm, go through a bridge deck?"""
+    import furniture
+    near = [q for q in poles if mask.deck_conflict(q[0][0], q[0][1], -1e9, 1e9, pad=3.5) is not None]
+    if not near:
+        return False
+    for ((x, y), toward, double), z in zip(near, _heights(frame, elev, [q[0] for q in near])):
+        z = float(z)
+        yaw = furniture._yaw(float(toward[0]) - x, float(toward[1]) - y)
+        row = [pole_group(lit, double), x, y, z, yaw, 1.0, POLE_H, 0.0]
+        if mask.deck_conflict(x, y, z, z + POLE_H) is not None or any(
+                mask.deck_conflict(q[1], q[2], q[3] - 0.1, q[3] + 0.3) is not None for q in lamp_rows(row)):
+            return True
+    return False
+
+
+def tile(frame, tx, ty, md, elev, props, wires, near_roads=None, decks=()):
     """Append the tile's trolleybus poles (Forest rows) to props and its wires to wires. near_roads: the drawn ground
     carriageways round the tile (roads.build_tile roads_out: (fid, spec, centreline (k, 3), lon); the lane placement's
-    shifted centrelines and the widths the road is drawn with; no bridge decks, so nothing is hung on a bridge).
+    shifted centrelines and the widths the road is drawn with; no bridge decks, so nothing is hung on a bridge). decks:
+    the bridge parts near (roads.BridgeProfiles.parts): no pole goes through one (DECK_SHIFT_M).
     Returns the poles added."""
     if props is None or wires is None or not near_roads or not _on():
         return 0
@@ -344,7 +390,7 @@ def tile(frame, tx, ty, md, elev, props, wires, near_roads=None):
         return 0
     x0, y0, x1, y1 = box
     segs = _segments(near_roads)
-    work = []                   # (feature id, spec, half width, run)
+    work, lines = [], []        # (feature id, spec, half width, run), its road's line
     for fid, sp, pts, *_ in near_roads:
         if sp is None or sp.cls not in ROAD_CLASSES or getattr(sp, "link", False):
             continue
@@ -358,27 +404,36 @@ def tile(frame, tx, ty, md, elev, props, wires, near_roads=None):
         half_w = max(1.5, float(sp.width) / 2.0)
         for run in stations(line, (), grid, half_w):
             work.append((str(fid), sp, half_w, run))
+            lines.append(line)
     if not work:
         return 0
     import carriagewaymask
-    mask = carriagewaymask.CarriagewayMask.from_roads(near_roads, margin_m=0.40)
-    plans = [[station_plan(p, t, pole, sp, hw, segs) for p, t, pole in run] for _fid, sp, hw, run in work]
-    # Enforce CarriagewayMask (0.40 m margin + junction/bridge rejection) on every planned trolley pole
-    for plan in plans:
-        for idx_s, (poles_s, spans_s) in enumerate(plan):
-            if not poles_s:
-                continue
-            new_poles = []
-            for (px, py), toward, double in poles_s:
-                status, rx, ry = mask.relocate_to_curb(px, py, margin_m=0.40, target_offset_m=0.55, max_shift_m=3.5)
-                if status == "dropped" or rx is None or ry is None:
-                    new_poles = []
-                    break
-                new_poles.append(((rx, ry), toward, double))
-            if not new_poles:
-                plan[idx_s] = ([], [])
-            else:
-                plan[idx_s] = (new_poles, spans_s)
+    mask = carriagewaymask.CarriagewayMask.from_roads(near_roads, margin_m=0.40, decks=decks or (), painted_gaps=True)
+
+    def planned(p, t, pole, sp, hw):
+        """A station's plan with every pole CarriagewayMask-clear (0.40 m margin, junctions, painted strips), or empty."""
+        poles_s, spans_s = station_plan(p, t, pole, sp, hw, segs, mask)
+        new_poles = []
+        for (px, py), toward, double in poles_s:
+            status, rx, ry = mask.relocate_to_curb(px, py, margin_m=0.40, target_offset_m=0.55, max_shift_m=3.5)
+            if status == "dropped" or rx is None or ry is None:
+                return [], []
+            new_poles.append(((rx, ry), toward, double))
+        return (new_poles, spans_s) if new_poles else ([], [])
+    plans = [[planned(p, t, pole, sp, hw) for p, t, pole in run] for _fid, sp, hw, run in work]
+    if mask.decks:                      # (a bridge over the street: its poles stand before or after it, 2026-12-23)
+        for (_fid, sp, hw, run), plan, line in zip(work, plans, lines):
+            lit = _lit(sp)
+            for k, (poles_s, _spans) in enumerate(plan):
+                if not poles_s or not _hits_deck(frame, elev, mask, poles_s, lit):
+                    continue
+                plan[k] = ([], [])
+                for d in DECK_SHIFT_M:
+                    at = _along(line, run[k][0], d)
+                    got = planned(at[0], at[1], True, sp, hw) if at is not None else ([], [])
+                    if got[0] and len(got[0]) >= len(poles_s) and not _hits_deck(frame, elev, mask, got[0], lit):
+                        run[k], plan[k] = (at[0], at[1], True), got
+                        break
     xy = []
     for (_fid, _sp, _hw, run), plan in zip(work, plans):
         for (p, _t, _pole), (poles, _spans) in zip(run, plan):
@@ -478,26 +533,27 @@ def pair_at(p, t, sp, half_w, segs):
     return _lead(t, d), inner, med
 
 
-def station_plan(p, t, pole, sp, half_w, segs):
+def station_plan(p, t, pole, sp, half_w, segs, mask=None):
     """One station's poles [((x, y), toward (x, y): the road axis the arm faces, double arm)] and spans [(i, j, lane
     offsets (m along n from p) whose contact wires hang from it)]. A two-way road: a pole on each kerb. A divided
     road's lead carriageway: both outer kerbs and one span over both (longer than SPAN_MAX_M: a shared median pole
-    and two spans); its partner: nothing (its contact wires still run). No room: no pole there."""
+    and two spans); its partner: nothing (its contact wires still run). No room: no pole there. mask: a CarriagewayMask
+    whose painted strips between carriageways are no place for a pole (a kerbed median is)."""
     if not pole:
         return [], []
     n = np.array([t[1], -t[0]])
     offs = lane_offsets(sp, half_w)
     pair = pair_at(p, t, sp, half_w, segs)
     if pair is None:
-        r = pole_spot(p, n, half_w, segs, 1.0)
-        l = pole_spot(p, n, half_w, segs, -1.0)
+        r = pole_spot(p, n, half_w, segs, 1.0, mask)
+        l = pole_spot(p, n, half_w, segs, -1.0, mask)
         poles = [(s_, (float(p[0]), float(p[1])), False) for s_ in (r, l) if s_ is not None]
         return poles, ([(0, 1, offs)] if len(poles) == 2 else [])
     lead, inner, med = pair
     if not lead:
         return [], []
-    a = pole_spot(p, n, half_w, segs, -inner)
-    b = pole_spot(p, n, med + half_w, segs, inner)       # (past the partner's outer edge; same width assumed)
+    a = pole_spot(p, n, half_w, segs, -inner, mask)
+    b = pole_spot(p, n, med + half_w, segs, inner, mask)       # (past the partner's outer edge; same width assumed)
     cb = (float(p[0] + inner * n[0] * med), float(p[1] + inner * n[1] * med))
     off_b = inner * (med + max(half_w - LANE_W / 2.0, half_w / 2.0))    # (the partner's right-hand lane)
     pa = (float(p[0]), float(p[1]))

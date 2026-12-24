@@ -23,13 +23,13 @@ import dnp
 
 RADIUS = 5.0                    # m, curb return radius when the class is not listed in RADII
 # by the larger road's class (street-view study of Fells Point, 2026-10-11: city corners are tight)
-RADII = {"residential": 3.0, "living_street": 3.0, "unclassified": 3.0, "service": 3.0,
+RADII = {"residential": 3.0, "living_street": 3.0, "pedestrian_street": 3.0, "unclassified": 3.0, "service": 3.0,
          "tertiary": 4.5, "secondary": 6.0, "primary": 6.0, "trunk": 8.0}
 # sidewalks v2 (sidewalks.V2, BNE_SIDEWALK_V2): vanilla's curb returns (the second vanilla study, 2026-11-19: p50 5.5 m
 # downtown (2.5-8), 7.8 m in a suburb, 11 m in Italy; 10-30 segments a quarter turn), by the larger road's class, at
 # sidewalks.ARC_STEP_M a segment (RADIUS_TRIES still shrink one that does not fit)
 RADIUS_V2 = 6.0
-RADII_V2 = {"residential": 5.5, "living_street": 5.0, "unclassified": 6.0, "service": 3.0,
+RADII_V2 = {"residential": 5.5, "living_street": 5.0, "pedestrian_street": 3.0, "unclassified": 6.0, "service": 3.0,
             "tertiary": 6.5, "secondary": 7.0, "primary": 7.5, "trunk": 8.0}
 STOP_LINE = {"m": "line_white", "tl": 6.4, "p": 2, "w": 0.45}   # 1 m before the crosswalk
 STOP_GAP = 1.0

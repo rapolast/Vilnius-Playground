@@ -2521,6 +2521,14 @@ def _capped(it):
     return np.sort(np.concatenate(out))
 
 
+def _off_vilnius_walks(it, e, n, veg, keys):
+    """(it, e, n) without the plants on Vilnius's painted walks and hand-built bridge (vilniusveg.keep)."""
+    import vilniusveg
+    keep = vilniusveg.keep(it.lat, it.lon, it.group, (G_SHRUB, G_ROCK, G_DESERT_SHRUB, G_DESERT_ROCK),
+                           getattr(veg, "md", None), keys)
+    return (it, e, n) if keep is None else (it.take(keep), e[keep], n[keep])
+
+
 def tile_items(frame, tx, ty, veg, cell_ready, elev, sea=None, as_json=False, raw=None):
     """The items of anchor tile (tx, ty), each [group, x, y, z, yaw, scale, height, rank] in the anchor
     frame, the ground z from elev(lat, lon) (the DEM shaped as the block's ground: runways, carved
@@ -2546,6 +2554,7 @@ def tile_items(frame, tx, ty, veg, cell_ready, elev, sea=None, as_json=False, ra
         return _no_items(as_json, clat, clon)
     it = items.take(sel)
     e, n = e[sel], n[sel]
+    it, e, n = _off_vilnius_walks(it, e, n, veg, keys)
     if sea is not None:                 # nothing in the water (lakes, rivers, sea: their carved beds)
         dry = sea.water(it.lat, it.lon)[0] <= 0
         it, e, n = it.take(dry), e[dry], n[dry]
@@ -2586,6 +2595,7 @@ def geo_tile_items(gx, gy, veg, cell_ready, elev, sea=None, as_json=False, raw=N
     it = items.take(sel)
     e, n, _ = frame.geodetic_to_enu(it.lat, it.lon, np.zeros(len(it)))
     e, n = np.asarray(e), np.asarray(n)
+    it, e, n = _off_vilnius_walks(it, e, n, veg, (key,))
     if sea is not None:
         dry = sea.water(it.lat, it.lon)[0] <= 0
         it, e, n = it.take(dry), e[dry], n[dry]

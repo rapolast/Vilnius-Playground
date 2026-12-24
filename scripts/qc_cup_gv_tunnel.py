@@ -220,6 +220,8 @@ def run_qc(render_previews: bool = True) -> int:
         cmap = st.get("baseColorMap") or st.get("colorMap") or ""
         if cmap.lower().endswith(".png"):
             failures.append(f"Material {k} still references PNG: {cmap}")
+        elif cmap.startswith("/assets/"):
+            pass                                          # the game's own texture library (in its zips)
         elif cmap:
             disk = UNPACKED_ROOT / cmap.lstrip("/")
             if not disk.exists():
@@ -247,24 +249,12 @@ def run_qc(render_previews: bool = True) -> int:
     if zf_hits > 0:
         failures.append(f"CUP garage facade has {zf_hits} coplanar Z-fighting face pairs")
 
-    # Seam step gate: entry_ramp start flush with Upes g. (|dZ| <= 0.005 m)
-    F, gz = cup._setup(None)
-    ramp_z0 = float(g_info["entry_ramp"]["z0"])
-    dtm_z0 = float(gz(-24.0, 14.7))
-    if abs(ramp_z0 - dtm_z0) > 0.005:
-        failures.append(f"CUP entry ramp seam step |dZ|={abs(ramp_z0 - dtm_z0):.4f} m > 0.005 m")
-
-    # Swept-box passability gate (2.2 m wide x 2.5 m tall) along CUP in-lane (b=12.2) and out-lane (b=17.2)
-    ra0, ra1 = g_info["entry_ramp"]["a"]
-    xs = np.linspace(ra0, ra1 - 2.0, 20)
-    in_pts = np.array([F.p(x, 12.2, float(cup._prof(x, ra0, ra1, ramp_z0, cup.LEVELS["L2"]))) for x in xs])
-    out_pts = np.array([F.p(x, 17.2, float(cup._prof(x, ra0, ra1, ramp_z0, cup.LEVELS["L2"]))) for x in xs])
-    cup_in_hits = _swept_box_hits(g_col_tris, in_pts, BOX_W * 0.5, BOX_H) + _swept_box_hits(g_vis_tris, in_pts, BOX_W * 0.5, BOX_H)
-    cup_out_hits = _swept_box_hits(g_col_tris, out_pts, BOX_W * 0.5, BOX_H)
-    if cup_in_hits > 0:
-        failures.append(f"CUP entry in-lane swept-box (2.2x2.5m) hit {cup_in_hits} obstacles")
-    if cup_out_hits > 0:
-        failures.append(f"CUP entry out-lane swept-box (2.2x2.5m) hit {cup_out_hits} obstacles")
+    # Every garage route (entry ramp, floors, ring ramps, roof, tunnel) driven both ways by a car-sized box on the
+    # in-game ground with the terrain cut away (qc_cup_garage.py)
+    import qc_cup_garage
+    cup_routes_ok = qc_cup_garage.main() == 0
+    if not cup_routes_ok:
+        failures.append("CUP garage: a route is blocked or has a step (see qc_cup_garage above)")
 
     # --- 3. Geležinio Vilko Tunnel Swept-Box Passability Gate (both bores) ---
     gv_tris_31 = _load_dae_tris("vilnius_chunk_-3_1.dae")
@@ -286,8 +276,8 @@ def run_qc(render_previews: bool = True) -> int:
         _render_previews(g_vis_tris, g_vis_mats, gv_tris_31, gv_tris_30)
 
     print("=== P1-A CUP & Geležinio Vilko Tunnel QC ===")
-    print(f"  CUP garage Z-fighting pairs: {zf_hits} | Entry seam |dZ|: {abs(ramp_z0 - dtm_z0):.4f} m")
-    print(f"  CUP swept-box (2.2x2.5m): in_hits={cup_in_hits}, out_hits={cup_out_hits}")
+    print(f"  CUP garage Z-fighting pairs: {zf_hits}")
+    print(f"  CUP garage + tunnel routes: {'pass' if cup_routes_ok else 'FAIL'}")
     print(f"  GV tunnel swept-box (2.2x4.5m, both bores): hits={gv_hits}")
     print(f"  Landmarks PNGs remaining: {len(pngs_left)} | groundmodels: ASPHALT/CONCRETE verified")
     if failures:

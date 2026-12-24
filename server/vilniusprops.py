@@ -143,6 +143,11 @@ def key():
     except Exception:
         pass
     try:
+        import vilniuswalls                         # (the modelled house fronts the signs and terraces keep to)
+        mly += vilniuswalls.key()
+    except Exception:
+        pass
+    try:
         with open(path(), "rb") as fh:
             return VERSION + hashlib.sha1(fh.read()).hexdigest()[:16] + mly
     except OSError:
@@ -763,7 +768,9 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
     if np.max(la_c) < LT_BOX[0] or np.min(la_c) > LT_BOX[2] or np.max(lo_c) < LT_BOX[1] or np.min(lo_c) > LT_BOX[3]:
         return 0
     data = load()
-    rd = Roads(near_roads or ())
+    # (the pedestrian streets drawn as roads are no kerb for the kit's own street props, as before they were drawn)
+    car_roads = [r for r in near_roads or () if getattr(r[1], "cls", None) not in roadsmod.CAR_FREE]
+    rd = Roads(car_roads)
     mx, my = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
 
     def dist_of(x, y):
@@ -785,6 +792,13 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
         log.warning("vilnius cafes: %s: %s", type(ex).__name__, ex)
     if not len(data["pts"]) and not mpts and not cafes:
         return 0
+    walls = None
+    if mpts or cafes:
+        try:                    # (the modelled house fronts)
+            import vilniuswalls
+            walls = vilniuswalls.near(frame, la_c, lo_c)
+        except Exception as ex:
+            log.warning("vilnius facade walls: %s: %s", type(ex).__name__, ex)
     pad = 0.0004
     m = ((data["lat"] >= np.min(la_c) - pad) & (data["lat"] <= np.max(la_c) + pad)
          & (data["lon"] >= np.min(lo_c) - pad * 1.7) & (data["lon"] <= np.max(lo_c) + pad * 1.7))
@@ -809,15 +823,16 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None):
     if mpts:
         try:
             mout = Out(box, mask=mask)
-            vilniusmly.props(mpts, rd, rings, mout, props, dist_of, mask=mask)
+            vilniusmly.props(mpts, rd, rings, mout, props, dist_of, mask=mask, walls=walls)
             items = list(items) + mout.items
         except Exception as ex:
             log.warning("vilnius mapillary props: %s: %s", type(ex).__name__, ex)
     if cafes:
         try:
-            cout = Out(box, mask=mask)
+            cout = Out(box, mask=carriagewaymask.CarriagewayMask.from_roads(car_roads, margin_m=0.40)
+                       if len(car_roads) < len(near_roads or ()) else mask)     # (terraces stand on Pilies g.'s setts)
             others = list(props) + rows_of(items, np.zeros(len(items)))     # (obstacles: the kit's rows so far too)
-            vilniuscafes.place(cafes, rd, rings, cout, others, dist_of, mask=mask, stats=CAFE_STATS)
+            vilniuscafes.place(cafes, rd, rings, cout, others, dist_of, mask=mask, stats=CAFE_STATS, walls=walls)
             items = list(items) + cout.items
         except Exception as ex:
             log.warning("vilnius cafes: %s: %s", type(ex).__name__, ex)

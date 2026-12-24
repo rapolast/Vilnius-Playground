@@ -1,0 +1,239 @@
+{
+  "zone": "naujamiestis",
+  "chunks": [
+    {
+      "chunk": [
+        -4,
+        -4
+      ],
+      "file": "vilnius_chunk_-4_-4.dae",
+      "origin_m": [
+        -2000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -4,
+        -3
+      ],
+      "file": "vilnius_chunk_-4_-3.dae",
+      "origin_m": [
+        -2000.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -4,
+        -2
+      ],
+      "file": "vilnius_chunk_-4_-2.dae",
+      "origin_m": [
+        -2000.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -4,
+        -1
+      ],
+      "file": "vilnius_chunk_-4_-1.dae",
+      "origin_m": [
+        -2000.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -3,
+        -4
+      ],
+      "file": "vilnius_chunk_-3_-4.dae",
+      "origin_m": [
+        -1500.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -3,
+        -3
+      ],
+      "file": "vilnius_chunk_-3_-3.dae",
+      "origin_m": [
+        -1500.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -3,
+        -2
+      ],
+      "file": "vilnius_chunk_-3_-2.dae",
+      "origin_m": [
+        -1500.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -3,
+        -1
+      ],
+      "file": "vilnius_chunk_-3_-1.dae",
+      "origin_m": [
+        -1500.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -4
+      ],
+      "file": "vilnius_chunk_-2_-4.dae",
+      "origin_m": [
+        -1000.0,
+        -2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -3
+      ],
+      "file": "vilnius_chunk_-2_-3.dae",
+      "origin_m": [
+        -1000.0,
+        -1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "file": "vilnius_chunk_-2_-2.dae",
+      "origin_m": [
+        -1000.0,
+        -1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -1
+      ],
+      "file": "vilnius_chunk_-2_-1.dae",
+      "origin_m": [
+        -1000.0,
+        -500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -6
+      ],
+      "file": "vilnius_chunk250__-2_-6.dae",
+      "origin_m": [
+        -500.0,
+        -1500.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -5
+      ],
+      "file": "vilnius_chunk250__-2_-5.dae",
+      "origin_m": [
+        -500.0,
+        -1250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -4
+      ],
+      "file": "vilnius_chunk250__-2_-4.dae",
+      "origin_m": [
+        -500.0,
+        -1000.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -3
+      ],
+      "file": "vilnius_chunk250__-2_-3.dae",
+      "origin_m": [
+        -500.0,
+        -750.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -2
+      ],
+      "file": "vilnius_chunk250__-2_-2.dae",
+      "origin_m": [
+        -500.0,
+        -500.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "naujamiestis"
+    },
+    {
+      "chunk": [
+        -2,
+        -1
+      ],
+      "file": "vilnius_chunk250__-2_-1.dae",
+      "origin_m": [
+        -500.0,
+        -250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "naujamiestis"
+    }
+  ]
+}

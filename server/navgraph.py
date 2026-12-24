@@ -642,7 +642,7 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
                     signal_walks[fid] = walk
             # the junction arms as the road tiles' props see them (every road they draw: service roads, driveways
             # and tracks too, no bridge-only roads), so furniture.junction_controls decides the same there and here
-            if rspecs[i] is not None and con is not None:
+            if rspecs[i] is not None and con is not None and rspecs[i].cls not in roads.CAR_FREE:
                 for r in con.rows(i):
                     at = float(con.start[r])
                     if at > 0.001 and at < 0.999:
@@ -829,7 +829,7 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
             signal_parts, (cx - window - 200, cy - window - 200, cx + window + 200, cy + window + 200),
             depths=signal_depths, walks=signal_walks,
             shift_of=roads.deck_shift_fn(frame, feats_list, urban_fn, widths, left_hand),
-            width_of=roads.deck_width_fn(frame, feats_list))
+            width_of=roads.deck_width_fn(frame, feats_list, urban_fn, widths, left_hand))
         for ch in chunks:
             if ch.get("deck"):
                 signal_decks.append(roads._deck_clearance(ch))
@@ -1271,7 +1271,11 @@ def _signals(arms, approaches, nodes, left_hand=False, ring=None, lines=(), sign
                 continue
             if str(nb).startswith("c") and math.hypot(nodes[nb][0] - nodes[name][0],
                                                       nodes[nb][1] - nodes[name][1]) < SHORT_APPROACH_M:
-                continue            # from another connector a few metres away (a road vertex there is no reason)
+                # from another connector a few metres away (a road vertex there is no reason). A mapped signal's
+                # approach only where that connector is a junction itself: a crosswalk's or a footway's connector 8-14 m
+                # before the junction, mapped at most of Vilnius's, took every head off it (round_qa_dec23)
+                if what != furniture.G_SIGNAL or signals is None or len(arms.get(nb, ())) >= 3:
+                    continue
             inc = -u
             right = np.array([inc[1], -inc[0]]) * (-1 if left_hand else 1)     # the side traffic keeps to
             q = np.array([jx, jy]) + u * (wide + STOP_BACK_M) + right * (spec.width / 4)
@@ -1297,7 +1301,7 @@ def _signals(arms, approaches, nodes, left_hand=False, ring=None, lines=(), sign
                 approach.append(1)       # optional app[12]: the reflected left-kerb signal shape
             elif lt_ctx is not None and what == furniture.G_SIGNAL and pp is not None:
                 # optional app[13] (app[12] 0: not reflected): the Vilnius head variant (vilniustrafficlights.variant)
-                approach += [0, lt_ctx.variant(name, full, a, inc, jx, jy)]
+                approach += [0, lt_ctx.variant(name, full, a, inc, jx, jy, pp)]
             app.append(approach)
         if app:
             out.append({"j": name, "kind": kind, "app": app})
@@ -1332,12 +1336,17 @@ class _LtContext:
                     return q
         return None
 
-    def variant(self, name, full, arms, inc, jx, jy):
+    def variant(self, name, full, arms, inc, jx, jy, mast=None):
         import vilniustrafficlights
         fid, spec, _u, _pt, end = full[:5]
         others = [x[2] for x in arms if not (x[0] == fid and x[4] == end)]
-        return vilniustrafficlights.variant(spec, self.lane_tags.get(fid), end, inc, others,
-                                            self.old_town(jx, jy), "%s|%s" % (name, fid))
+        v = vilniustrafficlights.variant(spec, self.lane_tags.get(fid), end, inc, others,
+                                         self.old_town(jx, jy), "%s|%s" % (name, fid))
+        if mast is None:
+            return v
+        # (the mast's distance from the road's centreline: the arm must reach the approach's inner lane)
+        off = abs((float(mast[0]) - jx) * float(_u[1]) - (float(mast[1]) - jy) * float(_u[0]))
+        return vilniustrafficlights.with_arm(v, spec, off)
 
 
 def _lt_context(frame, lane_tags, country):

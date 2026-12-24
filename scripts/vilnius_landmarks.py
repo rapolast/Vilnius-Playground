@@ -186,9 +186,9 @@ EU_BANDS = [           # tower curved glass (its own podium storeys where it mee
     (0.6, 5.4, "shop", "#4f606c"),
     (5.4, 6.6, "fascia", ORANGE),
     (6.6, 8.4, "stone", STONE),
-    (8.4, EU_MID_M, "banded", "#2c3640"),     # dark windows, dark-grey spandrel, orange stripe per floor
-    (EU_MID_M, 109.6, "flush", "#26313b"),    # flush dark reflective glass, tight thin grid
-    (109.6, EU_TOTAL_H, "railing", "#26313b"),  # slim perimeter railing against the glass
+    (8.4, EU_MID_M, "banded", "#6f808d"),     # dark windows, dark-grey spandrel, orange stripe per floor
+    (EU_MID_M, 109.6, "flush", "#6a7d8b"),    # flush dark reflective glass, tight thin grid
+    (109.6, EU_TOTAL_H, "railing", "#6a7d8b"),  # slim perimeter railing against the glass
 ]
 EUM_BANDS = [          # mall / offices
     (0.0, 0.6, "stone", "#a9a39a"),
@@ -201,74 +201,9 @@ EUM_BANDS = [          # mall / offices
 
 
 def _paint(bands, total_h, floor_m, seed, H=EU_TEX_H, W=EU_TEX_W, u_m=EU_U_M):
-    """RGB uint8 (H, W); row 0 = top (v 1). u covers u_m metres, v covers total_h metres."""
-    rng = np.random.default_rng(seed)
-    h = (H - 1 - np.arange(H) + 0.5) / H * total_h
-    xm = (np.arange(W) + 0.5) / W * u_m
-    img = np.zeros((H, W, 3), np.float32)
-    for z0, z1, kind, col in bands:
-        r0 = int(np.clip(np.floor(H - z1 / total_h * H), 0, H))
-        r1 = int(np.clip(np.ceil(H - z0 / total_h * H), 0, H))
-        if r1 <= r0:
-            continue
-        n = r1 - r0
-        hh = h[r0:r1][:, None]
-        hx = np.broadcast_to
-        band = hx(_hex(col), (n, W, 3)).copy()
-        if kind == "stone":
-            band += rng.normal(0, 2.5, (n, W, 1))
-            band[hx((xm % 1.2) < 0.012, (n, W))] -= 22                       # 1.2 m slab joints
-            band[hx(np.abs(((hh - z0) % 0.6) - 0.3) > 0.29, (n, W))] -= 18
-        elif kind == "shop":                                                  # storefront glazing
-            t = (hh - z0) / (z1 - z0)
-            band += (t ** 2 * 26.0)[..., None] * np.array([0.85, 0.95, 1.1], np.float32)
-            band[hx(np.abs((xm % 3.0) - 1.5) > 1.43, (n, W))] = _hex(ALU)
-            band[hx(np.abs(hh - (z0 + 2.9)) < 0.07, (n, W))] = _hex(ALU)
-            band[hx((hh - z0) < 0.12, (n, W))] = _hex(ALU)
-        elif kind == "fascia":                                                # painted composite panels
-            band += rng.normal(0, 1.5, (n, W, 1))
-            band[hx((xm % 3.0) < 0.02, (n, W))] -= 30
-        elif kind == "curtain":
-            f = (hh - z0) % floor_m
-            t = f / floor_m
-            band += (t ** 2 * 22.0)[..., None] * np.array([0.8, 0.95, 1.15], np.float32)   # sky in the upper pane
-            band += rng.normal(0, 1.2, (n, W, 1))
-            band[hx(f < 1.0, (n, W))] = _hex(ALU)                            # spandrel over the slab
-            band[hx(np.abs(f - 0.5) < 0.03, (n, W))] -= 35                   # spandrel panel joint
-            band[hx(np.abs((xm % 1.5) - 0.75) > 0.69, (n, W))] = _hex(ALU)   # 12 cm mullions
-            band[hx(np.abs((xm % 1.5) - 0.75) > 0.735, (n, W))] -= 30        # mullion shadow line
-        elif kind == "cladding":                                              # light panels + ribbon windows
-            f = (hh - z0) % floor_m
-            band += rng.normal(0, 2.0, (n, W, 1))
-            win = (f > 1.0) & (f < 2.9)
-            glass = hx(win, (n, W)) & hx((xm % 12.0) < 10.4, (n, W))
-            band[glass] = _hex("#4f606c") + (((f - 1.0) / 1.9) ** 2 * 20.0)[..., None].repeat(W, 1)[glass]
-            band[hx(win & (np.abs(f - 1.0) < 0.06), (n, W)) | hx(win & (np.abs(f - 2.9) < 0.06), (n, W))] = _hex(ALU)
-            band[hx(win, (n, W)) & hx(np.abs((xm % 1.3) - 0.65) > 0.61, (n, W)) & glass] = _hex(ALU)
-            band[hx((xm % 12.0) >= 10.4, (n, W))] = _hex(ORANGE)               # orange accent pier per 12 m
-            band[hx(np.abs(f) < 0.02, (n, W))] -= 25                          # panel joint at each floor
-        elif kind == "banded":
-            f = (hh - z0) % floor_m
-            t = f / floor_m
-            band += (t ** 2 * 20.0)[..., None] * np.array([0.8, 0.95, 1.15], np.float32)
-            band += rng.normal(0, 1.2, (n, W, 1))
-            band[hx(f < 1.1, (n, W))] = _hex("#4b5157")                     # dark-grey spandrel
-            band[hx(f < 0.32, (n, W))] = _hex(ORANGE)                        # orange stripe round the curve
-            band[hx(np.abs((xm % 1.5) - 0.75) > 0.72, (n, W)) & hx(f >= 1.1, (n, W))] = _hex("#9aa2a9")
-            band[hx(np.abs((xm % 3.0) - 1.5) > 1.38, (n, W)) & hx(f >= 1.1, (n, W))] = _hex("#cfc6b4")  # beige posts
-        elif kind == "flush":
-            f = (hh - z0) % floor_m
-            band += ((f / floor_m) ** 2 * 26.0)[..., None] * np.array([0.8, 0.95, 1.15], np.float32)
-            band += rng.normal(0, 1.0, (n, W, 1))
-            band[hx(np.abs(f - floor_m / 2) > floor_m / 2 - 0.04, (n, W))] = _hex("#8c959d")   # thin transom
-            band[hx(np.abs((xm % 1.0) - 0.5) > 0.48, (n, W))] = _hex("#8c959d")                 # thin mullions
-        elif kind == "railing":
-            band[hx(np.abs((xm % 0.15) - 0.075) > 0.06, (n, W))] = _hex("#b9c0c6")            # balusters
-            band[hx((hh - z0) > (z1 - z0) - 0.08, (n, W))] = _hex("#c4cbd1")                    # handrail
-        elif kind == "parapet":
-            band += rng.normal(0, 1.0, (n, W, 1))
-        img[r0:r1] = band
-    return np.clip(img, 0, 255).astype(np.uint8)
+    """The colour of a wall (its relief, gloss and metal: vilnius_glass_maps.py)."""
+    import vilnius_glass_maps
+    return vilnius_glass_maps.paint(bands, total_h, floor_m, seed, W=W, H=H, u_m=u_m)[0]
 
 
 def europa_texture(seed=11):
@@ -305,7 +240,7 @@ def europa_crown_texture(seed=13):
 ART_TOTAL_H = 84.0     # ground to the main roof (Pastatai_3D z range of bld_324606)
 ART_FLOOR_M = 3.6
 ART_U_M = 12.0         # eight 1.5 m modules per texture width
-ART_GLASS = "#22333b"
+ART_GLASS = "#5c747d"   # (what the coated glass mirrors, not what is behind it)
 ART_BANDS = [
     (0.0, 0.5, "stone", "#5d6063"),
     (0.5, 5.2, "shop", "#3d4e58"),
@@ -315,7 +250,7 @@ ART_BANDS = [
 
 
 def arterija_texture(seed=21):
-    return _paint(ART_BANDS, ART_TOTAL_H, ART_FLOOR_M, seed, W=512, H=2048, u_m=ART_U_M)
+    return _paint(ART_BANDS, ART_TOTAL_H, ART_FLOOR_M, seed, W=512, H=4096, u_m=ART_U_M)
 
 
 def _lin_lum(rgb):
@@ -588,6 +523,7 @@ def write_materials(lod2_dir):
                 e = material_entry({"material": mat, "texture": d["texture"]})
                 e["Stages"][0].update(roughnessFactor=d.get("rough", 0.45), metallicFactor=d.get("metal", 0.15))
                 data[mat] = e
+    import vilnius_glass_maps
     for e in data.values():   # textures converted to .dds (the .cdae compile refuses .png albedo): point at those
         st0 = (e.get("Stages") or [{}])[0]
         m = st0.get("baseColorMap", "")
@@ -595,6 +531,7 @@ def write_materials(lod2_dir):
             dds = os.path.join(lod2_dir, m.split("/vilnius_lod2/", 1)[-1].replace("/", os.sep))[:-4] + ".dds"
             if os.path.isfile(dds):
                 st0["baseColorMap"] = m[:-4] + ".dds"
+        vilnius_glass_maps.add_maps(st0, lod2_dir)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)

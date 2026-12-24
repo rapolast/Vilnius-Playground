@@ -928,11 +928,20 @@ class Dem:
         """Return path to a local Terrarium override tile (.webp or .png) if present, else None."""
         if not self.local_dem_dir:
             return None
+        p = self._under_bridges_path(z, x, y)
+        if p is not None:
+            return p
         for ext in ("webp", "png"):
             p = os.path.join(self.local_dem_dir, str(z), str(x), f"{y}.{ext}")
             if os.path.isfile(p):
                 return p
         return None
+
+    def _under_bridges_path(self, z, x, y):
+        """The same tile with the LiDAR's tongues of earth under the Neris bridges taken away, if there is one
+        (scripts/vilnius_under_bridges.py), else None."""
+        p = os.path.join(self.local_dem_dir.rstrip("/\\") + "_under_bridges", str(z), str(x), f"{y}.webp")
+        return p if os.path.isfile(p) else None
 
     def _local_dem(self, key, a):
         """Blend local Terrarium override tile into heights a when BNE_LOCAL_DEM_DIR provides one."""
@@ -1768,7 +1777,8 @@ class Dem:
         # its bias, BNE_HRDEM_NEAR's whole HRDEM. Their tiles apart: off, the mirror's tiles as before)
         hk += ("b" if getattr(self, "lidarbc", None) is not None else "") + \
             ("n" if getattr(self, "hrdem_near", HRDEM_NEAR) else "") + \
-            ("l" if self._local_dem_path(z, x, y) is not None else "")
+            ("l" if self._local_dem_path(z, x, y) is not None else "") + \
+            ("u" if self.local_dem_dir and self._under_bridges_path(z, x, y) is not None else "")
         return os.path.join(self.cache_dir, "decoded", f"v{DECODED_VERSION}m{MIRROR_GEN}",
                             _source_cache_id(self.release, self.cdn_release is not None),
                             f"g{int(self.ground_filter)}{hk}", str(z), str(x),

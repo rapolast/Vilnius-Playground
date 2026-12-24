@@ -30,7 +30,6 @@ VB2 = (150.0, 175.0, -157.0, -126.0)
 GYM = (150.5, 159.5, -114.0, -37.0)
 TERRACE = (95.0, 105.0, -70.0, -34.0)
 PLAY = [(100.0, 117.0, -30.0, -8.0), (100.0, 117.0, 8.0, 30.0)]
-WALL_T = (40.0, -290.0)                       # river wall along the water from t=+40 to t=-290
 
 ZONES = {"skate": SKATE, "basketball": BB, "volley_main": VB_MAIN, "stand_e": STAND_E, "stand_n": STAND_N,
          "volley_6": VB6, "volley_2": VB2, "gym": GYM, "terrace": TERRACE, "play_e": PLAY[0], "play_w": PLAY[1]}
@@ -461,35 +460,6 @@ def build_terrace(vis, col, F, gz):
     return dict(ztop=ztop, zbot=zbot, steps=n)
 
 
-def water_edge(F, gz, t, water=86.4):
-    """s of the north bank's water edge at t (the first DTM sample above water + 0.4 coming from the river)."""
-    for s in np.arange(60.0, 200.0, 0.5):
-        if gz(s, t) > water + 0.4:
-            return float(s)
-    return None
-
-
-def build_wall(vis, col, F, gz, water=86.4):
-    pts = []
-    for t in np.arange(WALL_T[0], WALL_T[1] - 0.1, -6.0):
-        if abs(t) < 4.5:
-            continue        # (under the bridge)
-        s = water_edge(F, gz, t)
-        if s is not None:
-            pts.append((s, t, gz(s + 1.0, t)))
-    for a, b in zip(pts[:-1], pts[1:]):
-        if abs(a[1] - b[1]) > 7:
-            continue
-        top0, top1 = a[2] + 0.25, b[2] + 0.25
-        q = [F.p(a[0], a[1], water - 0.6), F.p(b[0], b[1], water - 0.6), F.p(b[0], b[1], top1), F.p(a[0], a[1], top0)]
-        vis.poly(q, "bt_concrete", out=[*(-F.u), 0])
-        col.poly(q, "bt_concrete", out=[*(-F.u), 0])
-        # coping on top
-        vis.quad(F.p(a[0], a[1], top0), F.p(b[0], b[1], top1), F.p(b[0] + 0.5, b[1], top1), F.p(a[0] + 0.5, a[1], top0),
-                 "bt_paving", out=[0, 0, 1])
-    return dict(points=len(pts))
-
-
 # ---------------------------------------------------------------- models + checks
 def build_park_skate(ground=None):
     register_materials()
@@ -500,7 +470,6 @@ def build_park_skate(ground=None):
     info["skate"] = build_skate(vis, col, F, gz)
     info["terrace"] = build_terrace(vis, col, F, gz)
     info["play"] = build_playgrounds(vis, col, F, gz)
-    info["wall"] = build_wall(vis, col, F, gz)
     return vis, col, info
 
 
@@ -601,7 +570,7 @@ def check_park(vis, col, info, ground=None, roads=None):
         walk = nz > 0.2
         steep = (~walk) & (h > 0.3)
         lines.append(f"INFO collision: {int(walk.sum())} walkable tris, {int(steep.sum())} wall tris (pad edges,"
-                     f" ledges, river wall)")
+                     f" ledges)")
         if "skate" in info:
             s0, s1, t0, t1 = SKATE
             cxy = tri.mean(1)[:, :2]
@@ -616,6 +585,4 @@ def check_park(vis, col, info, ground=None, roads=None):
     if "terrace" in info:
         t = info["terrace"]
         lines.append(f"INFO terrace: {t['steps']} steps from {t['zbot']:.2f} to {t['ztop']:.2f}, ramps both ends")
-    if "wall" in info:
-        need(info["wall"]["points"] > 20, f"river wall follows the water edge ({info['wall']['points']} points)")
     return ok, [x for x in lines if x]

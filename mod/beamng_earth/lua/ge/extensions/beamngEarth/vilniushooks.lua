@@ -22,11 +22,12 @@ M.MARKERS = {
   { 'core.lua', "vilniustraffic').update", 'traffic' },
   { 'core.lua', "vilniusbus').onVehicleSpawned", 'bus' },
   { 'navgraph.lua', "vilniustraffic').adjustGroupParams", 'carmix' },
+  { 'core.lua', "vilniusholes').noteAnchor", 'holes' },
 }
 
 M.need = nil              -- { [fallback id] = true } for each marker not found (nil until checked)
 local lastAnchor = nil
-local roadsDone, navDone = false, false
+local roadsDone, navDone, holesDone = false, false, false
 local checkT = 0
 
 local function src(name)
@@ -134,8 +135,8 @@ end
 function M.onUpdate(dtReal)
   local need = M.need
   if not need then return end
-  -- (the upstream modules load later than this one, with the level: look for them twice a second until both are in)
-  if not (roadsDone and navDone) then
+  -- (the upstream modules load later than this one, with the level: look for them twice a second until all are in)
+  if not (roadsDone and navDone and holesDone) then
     checkT = checkT - (dtReal or 0)
     if checkT <= 0 then
       checkT = 0.5
@@ -143,6 +144,19 @@ function M.onUpdate(dtReal)
       if r and not roadsDone then M.patchRoads(r); roadsDone = true end
       local n = package.loaded['beamngEarth/navgraph']
       if n and not navDone then M.patchNavgraph(n); navDone = true end
+      -- (terrain cut-outs under the CUP garage and tunnel, and the engine's own parts there: vilniusholes.lua)
+      local t = package.loaded['beamngEarth/terrain']
+      if t and r and not holesDone then
+        holesDone = true
+        local ok, err = pcall(function()
+          local vh = require('beamngEarth/vilniusholes')
+          vh.anchorFromRoads = need.holes
+          vh.patchTerrain(t)
+          vh.patchRoads(r)
+          vh.patchFiles(package.loaded['beamngEarth/terrainfiles'], t)
+        end)
+        if not ok then log('W', LOGTAG, 'vilniusholes: ' .. tostring(err)) end
+      end
     end
   end
   if need.lod2update then

@@ -124,6 +124,12 @@ M.URGENT_GAP_S = 1
 -- other cars' foci wait SOFT_URGENT_GAP_S after the last rebuild (they go solid in that rebuild or any earlier one,
 -- e.g. a deck's or a terrain commit's). SPLIT_URGENCY = false: the old rule.
 M.SPLIT_URGENCY = true
+-- Highway Streaming Mode: may the delete queue take of this frame's budget (n waiting, work: meshes to make)?
+M.HW_DELETE_BACKLOG, M.HW_DELETE_EVERY = 400, 4
+function M._hwDeletes(n, work)
+  local hw = work > 0 and n <= M.HW_DELETE_BACKLOG and M._highway()
+  return not hw or hw.frame % M.HW_DELETE_EVERY == 0
+end
 M.SOFT_URGENT_GAP_S = 3.5
 M.CRITICAL_COLLIDERS = { deck = true, tunnel = true }
 function M.isCriticalCollider(what)
@@ -2861,11 +2867,57 @@ local function updateFar(gov)
   M.flushFar()
 end
 
+-- Highway Streaming Mode (vilniushighway.lua): road tiles the server dropped behind a fast car stay until it slows down,
+-- HW_DROP_M times KEEP_FACTOR away, HW_KEEP_MAX of them or an anchor change (their colliders went long before: BEHIND,
+-- UNCOLLIDE_M). Then one tile every HW_FLUSH_FRAMES frames, the oldest first. HW_DROP_M: the server's roads.DROP_M.
+M.HW_DROP_M, M.HW_KEEP_MAX, M.HW_FLUSH_FRAMES = 960, 60, 6
+M._hwKept, M._hwFrame = {}, 0         -- { { key, tile }, ... }
+function M._highway()
+  local m = M._hwMod
+  if m == nil then
+    local ok, h = pcall(require, 'beamngEarth/vilniushighway')
+    m = ok and type(h) == 'table' and h or false
+    M._hwMod = m
+  end
+  return m and m.active and m or nil
+end
+-- Pure-ish: is tile t of a drop kept for now?
+function M._hwKeeps(t, player)
+  local hw = M._highway()
+  if not hw or not player or not t.cx then return false end
+  local r = M.HW_DROP_M * hw.KEEP_FACTOR + M.TILE_M / 2
+  return (t.cx - player.x) ^ 2 + (t.cy - player.y) ^ 2 <= r * r
+end
+function M._hwStep(player)
+  local kept, aid = M._hwKept, anchorId
+  if #kept == 0 then return end
+  M._hwFrame = M._hwFrame + 1
+  local all = M._hwAnchor ~= aid
+  if not all and M._hwFrame % M.HW_FLUSH_FRAMES ~= 0 then return end
+  local i = 1
+  while i <= #kept do
+    local e = kept[i]
+    local t = tiles[e[1]]
+    if t ~= e[2] or t.ghost then table.remove(kept, i)       -- (sent again meanwhile, or gone)
+    elseif all or #kept > M.HW_KEEP_MAX or not M._hwKeeps(t, player) then
+      table.remove(kept, i)
+      dropTile(e[1])
+      sinceChange = stopwatch.new()
+      if not all then return end
+    else i = i + 1 end
+  end
+end
+
 -- Server message `roads_drop` {anchorId, key}. (A ghost goes when covered: releaseGhosts.)
 function M.onDrop(msg)
   local key = geotile.isKey(msg.key) and geoKey(msg.key) or tileKey(msg.anchorId, msg.key)   -- (a geotile: any anchor's)
   local t = tiles[key]
   if t and t.ghost then return end
+  if t and M._hwKeeps(t, playerNow()) then
+    for _, e in ipairs(M._hwKept) do if e[2] == t then return end end
+    M._hwKept[#M._hwKept + 1], M._hwAnchor = { key, t }, anchorId
+    return
+  end
   dropTile(key)
   sinceChange = stopwatch.new()
 end
@@ -3159,10 +3211,13 @@ function M.update(gov, currentAnchor, player, view, a, dtSim, dtReal)
   releaseGhosts(player)
   step('ghosts')
   if M._releaseOrphans then M._releaseOrphans(player) end
+  M._hwStep(player)
   step('orphans')
   local roadBurstT0 = now()
   local ROAD_BURST_BUDGET_MS = 2.5
-  while #deleteQ > 0 and gov:try('roadDelete') and (now() - roadBurstT0) < ROAD_BURST_BUDGET_MS do
+  -- (highway mode: with meshes to make, old ones go every HW_DELETE_EVERY-th frame: M._hwDeletes)
+  while #deleteQ > 0 and M._hwDeletes(#deleteQ, #walkQ + #createQ) and gov:try('roadDelete')
+      and (now() - roadBurstT0) < ROAD_BURST_BUDGET_MS do
     local t0 = now()
     local did = table.remove(deleteQ)
     local o = scenetree.findObjectById(did)

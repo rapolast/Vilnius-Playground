@@ -23,6 +23,7 @@ from PIL import Image, ImageEnhance
 from pyproj import Transformer
 
 import staging
+import vilniusmeasured
 
 log = logging.getLogger("earthd.pastataibld")
 
@@ -1072,13 +1073,131 @@ def in_static_area(lat, lon):
     return mask
 
 
-def exclude_static(frame, items, x0, y0):
-    """road_tile_items' items without those the static chunks replace (all of them when static chunks are off)."""
+# What the static chunks really hold (2026-12-23): the 3d.vilnius.lt data lacks about half of the city's buildings, so
+# leaving out every OSM building inside a chunk's square left empty plots with invisible walls. The footprints come from
+# scripts/vilnius_chunk_footprints.py (run it again after a bake that adds or removes buildings).
+_FOOTPRINT_REL = ("data", "lithuania", "city", "vilnius_chunk_footprints.npz")
+_FOOTPRINT_SQUARE_M = 500       # the file's grids: "i_j", 1 m cells
+STATIC_COVER_FRAC = 0.25        # an OSM footprint this much under the chunks' roofs is the same building (left out)
+_FOOTPRINTS = {"path": None, "mtime": None, "z": None, "grids": {}}
+
+
+def _footprint_path():
+    root = os.environ.get("BNE_VILNIUS_ROOT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    return os.environ.get("BNE_VILNIUS_FOOTPRINTS") or os.path.join(root, *_FOOTPRINT_REL)
+
+
+def _footprints():
+    """{"i_j": packed bits} of the static models' footprints, or None without the file."""
+    c, p = _FOOTPRINTS, _footprint_path()
+    try:
+        mt = os.stat(p).st_mtime_ns
+    except OSError:
+        return None
+    if c["path"] != p or c["mtime"] != mt:
+        try:
+            with np.load(p) as z:
+                got = {k: z[k] for k in z.files}
+        except Exception as ex:
+            log.warning("pastataibld: cannot read %s: %s", p, ex)
+            got = None
+        c["path"], c["mtime"], c["z"] = p, mt, got
+    return c["z"]
+
+
+def footprint_key():
+    """A short hash of the footprint file's content: '' without it or without static chunks (revisit.code_key)."""
+    if not static_on():
+        return ""
+    try:
+        with open(_footprint_path(), "rb") as f:
+            return hashlib.sha1(f.read()).hexdigest()[:12]
+    except OSError:
+        return ""
+
+
+def static_cover(ring):
+    """The part (0..1) of a footprint (n, 2) in vilnius_classifier local metres that the static models' roofs cover, or
+    None when that is not known (no footprint file)."""
+    z = _footprints()
+    if z is None or len(ring) < 3:
+        return None
+    ring = np.asarray(ring, dtype=np.float64)[:, :2]
+    if vilniusmeasured.drawn_here(ring):        # (its fragment is out of the model: a neighbour's roof reaches over it)
+        return 0.0
+    x0, y0 = np.floor(ring.min(axis=0)).astype(int)
+    x1, y1 = np.ceil(ring.max(axis=0)).astype(int) + 1
+    sub = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
+    cv2.fillPoly(sub, [np.round(ring - (x0, y0) - 0.5).astype(np.int32)], 1)
+    n, under, s = int(sub.sum()), 0, _FOOTPRINT_SQUARE_M
+    for i in range(x0 // s, (x1 - 1) // s + 1):
+        for j in range(y0 // s, (y1 - 1) // s + 1):
+            bits = z.get("%d_%d" % (i, j))
+            if bits is None:
+                continue
+            g = np.unpackbits(bits)[:s * s].reshape(s, s)
+            ax, bx, ay, by = max(x0, i * s), min(x1, i * s + s), max(y0, j * s), min(y1, j * s + s)
+            under += int((g[ay - j * s:by - j * s, ax - i * s:bx - i * s] & sub[ay - y0:by - y0, ax - x0:bx - x0]).sum())
+    return under / n if n else 1.0
+
+
+GUESS_MIN_M2 = 40.0             # a machine-detected outline smaller than this among the static models: a van, a shadow, a tree
+
+
+def _is_guess(spec):
+    """A machine-detected footprint (Microsoft's, Google's) that is no building we can trust: small, or without a height.
+    (2026-12-23: 1,008 of the 1,107 in the centre were drawn, 691 of them under GUESS_MIN_M2: grey boxes in yards.)"""
+    if not getattr(spec, "ml", False):
+        return False
+    ring = np.asarray(spec.ring, dtype=np.float64)[:, :2]
+    x, y = ring[:, 0] - ring[0, 0], ring[:, 1] - ring[0, 1]
+    a = 0.5 * abs(float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)))
+    return bool(getattr(spec, "guess", False)) or a < GUESS_MIN_M2
+
+
+def _static_items(frame, items, x0, y0):
+    """Per item: is its centre in the static area?"""
+    centers = np.array([it[0].ring.mean(axis=0)[:2] + (x0, y0) for it in items], dtype=np.float64)
+    la_c, lo_c, _ = frame.enu_to_geodetic(centers[:, 0], centers[:, 1], np.zeros(len(centers)))
+    return in_static_area(la_c, lo_c)
+
+
+def drop_guesses(frame, items, x0, y0):
+    """items without the static area's untrustworthy machine-detected footprints (_is_guess), for the drawn buildings
+    and the colliders alike."""
     if not items or not static_on():
         return items
-    centers = np.array([it[0].ring.mean(axis=0) + (x0, y0) for it in items], dtype=np.float64)
-    la_c, lo_c, _ = frame.enu_to_geodetic(centers[:, 0], centers[:, 1], np.zeros(len(centers)))
-    keep = ~in_static_area(la_c, lo_c)
+    weak = np.array([_is_guess(it[0]) for it in items])
+    if not weak.any():
+        return items
+    weak &= _static_items(frame, items, x0, y0)
+    return [it for it, k in zip(items, weak) if not k]
+
+
+def exclude_static(frame, items, x0, y0):
+    """road_tile_items' items without those the static chunks replace (all of them when static chunks are off): in the
+    static area, the ones a static model stands on (static_cover), or every one when the footprints are not known. A
+    building part goes with its building (Spec.whole): a tower or an overhang mapped as a part outside the model's
+    outline was drawn on its own beside the Town Hall's model."""
+    items = drop_guesses(frame, items, x0, y0)
+    if not items or not static_on():
+        return items
+    keep = ~_static_items(frame, items, x0, y0)
+    if _footprints() is not None:
+        import vilnius_classifier as vc
+        done = {}
+        for i in np.flatnonzero(~keep):
+            spec = items[i][0]
+            whole = getattr(spec, "whole", None)
+            ring = np.asarray(spec.ring if whole is None else whole, dtype=np.float64)[:, :2] + (x0, y0)
+            k = ring.tobytes()
+            if k not in done:
+                la, lo, _ = frame.enu_to_geodetic(ring[:, 0], ring[:, 1], np.zeros(len(ring)))
+                lx = np.radians(np.asarray(lo) - vc.ORIGIN_LON) * 6378137.0 * math.cos(math.radians(vc.ORIGIN_LAT))
+                ly = np.radians(np.asarray(la) - vc.ORIGIN_LAT) * 6378137.0
+                cover = static_cover(np.column_stack((lx, ly)))
+                done[k] = cover is not None and cover < STATIC_COVER_FRAC
+            keep[i] = done[k]
     return [it for it, k in zip(items, keep) if k]
 
 

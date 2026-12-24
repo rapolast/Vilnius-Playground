@@ -286,9 +286,10 @@ ARM_JOIN_M = 3.0            # m: a road end alone this close to a junction of ot
 def _arms(roads):
     """Junctions: {(x, y) rounded: [(fid, spec, unit vector away from the junction, point, at its start, road
     length), ...]} of road ends that meet (Overture splits segments at their connectors)."""
+    import roads as roadsmod
     ends = {}
     for fid, spec, pts, _ in roads:
-        if len(pts) < 2:
+        if len(pts) < 2 or getattr(spec, "cls", None) in roadsmod.CAR_FREE:     # (no arm of a junction's signs)
             continue
         length = float(np.sum(dnp.hypot(*np.diff(pts[:, :2], axis=0).T)))
         for p, q, start in ((pts[0], pts[1], True), (pts[-1], pts[-2], False)):
@@ -440,6 +441,18 @@ def _is_signalled(arms, signals=None):
     return bool((dnp.hypot(signals[:, 0] - c[0], signals[:, 1] - c[1]) <= reach).any())
 
 
+RING_SIGNAL_M = 3.0         # a signal mapped this close to a ring's own node: a signalised gyratory (Vilnius, the squares
+                            # at Zaliasis tiltas; round_qa_dec23), not a roundabout's give-way
+
+
+def _signal_on(arms, signals):
+    """Is a traffic signal mapped on this junction's node itself (within RING_SIGNAL_M)?"""
+    if signals is None or not len(signals):
+        return False
+    c = np.mean([np.asarray(a[3], np.float64).ravel()[:2] for a in arms], axis=0)
+    return bool((dnp.hypot(signals[:, 0] - c[0], signals[:, 1] - c[1]) <= RING_SIGNAL_M).any())
+
+
 MAPPED_ARM_M = 30.0         # m from its junction a mapped give-way or stop node is that junction's, and within half the arm
 
 
@@ -468,7 +481,7 @@ def junction_controls(arms, k, link_ok=None, ring=None, signals=None, country=No
     right-hand rule is 3 kap. 18 §, give-way entering a main road 21 §, and a stop sign is a local exception "där väjningsplikt
     inte fungerar" (Transportstyrelsen's decision TSV 2011-1541, 2012-01-09); priority: the signs the map has
     (secrossings.nodes), on top of those, as a stop sign is only ever the map's."""
-    if ring and sum(1 for a in arms if a[0] in ring) >= 2:
+    if ring and sum(1 for a in arms if a[0] in ring) >= 2 and not _signal_on(arms, signals):
         return [(a, G_YIELD) for a in arms if a[0] not in ring and not _outbound(a)]
     major = [a for a in arms if a[1].cls in MAJOR]
     minor = [a for a in arms if a[1].cls in MINOR and not _outbound(a)]    # (no stop sign on a one-way out of it)
@@ -1323,6 +1336,7 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
     x0, y0, x1, y1 = box
     by_fid = {fid: (spec, pts) for fid, spec, pts, _ in roads}
     poles_along = roads_with_points(roads, mapped_poles, MAPPED_ALONG_M)
+    from roads import CAR_FREE
 
     def mapped_along(fid):      # are there mapped poles along this road (mappedpoles.py draws those instead)?
         return fid in poles_along
@@ -1351,6 +1365,8 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
         if wk.get("median"):        # a divided road's median: no lamps, poles, benches or bins on it (Boston
             continue                # Street's is a bare curb, Mapillary 2026-10-17)
         spec, line = by_fid[fid]
+        if spec.cls in CAR_FREE:    # (Vilnius's pedestrian streets: mapped lamps and benches only, no guessed ones)
+            continue
         run = np.asarray(wk["pts"], np.float64)
         if len(run) < 2:
             continue
@@ -1470,7 +1486,7 @@ def place(roads, walks, box, curb_h=0.15, wires=None, town=False, left_hand=Fals
     rows.extend(junction_props(roads, box, curb_h, left_hand, decks, signals, country, priority, ground, clearance,
                                 sign_obstacles=sign_obstacles, de_on=de_on, de_ctx=de_ctx, de_ctl=de_ctl))
     for fid, spec, line, _ in roads:
-        if fid in lit or len(line) < 2:
+        if fid in lit or len(line) < 2 or spec.cls in CAR_FREE:
             continue
         if RACEWAY_PROPS and str(getattr(spec, "cls", "")) == "raceway":
             continue            # (a racetrack's lit=yes is its floodlights: no street's poles, wires or lamps)

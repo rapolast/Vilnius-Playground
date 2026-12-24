@@ -93,6 +93,10 @@ CLEAR_WARN_M = 0.35               # a post nearer than this to a carriageway's e
 MASK_MARGIN_M = 0.45              # CarriagewayMask margin: relocate_to_curb's, and the final spot's re-check
 ARTERIAL = {"primary", "trunk", "motorway", "primary_link", "trunk_link", "motorway_link"}
 OVERHEAD_KEYS = {"k507", "k508", "k511", "k512"}
+OVERHEAD_APART_M = 60.0           # no second overhead arm of one facing within this (an approach has one)
+ISLAND_CLOSE_M = 4.0              # a gap between carriageways up to twice this wide is painted as road (2026-12-23,
+OUTER_REACH_M = 25.0              # Naugarduko g.: 33 of 55 posts stood in it): its signs go to the traffic's right kerb,
+                                  # at most this far, or nowhere
 OVERHEAD_HALF_M = 5.0             # a carriageway at least this half-wide (>= 3 lanes) gets the overhead arm
 STRAP_BIG = ("lt_trolley_pole",)  # (prefix) Pass 1 poles: r 0.17-0.19 -> clamp; others -> clamp_s
 STRAP_GROUPS = {"lt_tl_live", "lt_trolley_pole", "lt_trolley_pole_lamp", "lt_trolley_pole_lamp2", "lt_tl_pole_straight",
@@ -451,8 +455,22 @@ def _along_lat(p, q):
 
 
 def _overhead_ok(p):
-    return p["kerb"] is not None and p["cls"] in ARTERIAL and p["half"] >= OVERHEAD_HALF_M \
-        and (p["k"] in OVERHEAD_KEYS or p["k"] == "k533a")
+    """Lane and direction signs over a wide arterial hang on an arm. (Not the crossing sign: 373 of the city's 417 arms
+    carried only one, 2026-12-23; it stands on a post at the kerb as in the street.)"""
+    return p["kerb"] is not None and p["cls"] in ARTERIAL and p["half"] >= OVERHEAD_HALF_M and p["k"] in OVERHEAD_KEYS
+
+
+def _outer_kerb(wide, x, y, fac):
+    """(x, y) for a sign standing between carriageways (wide: the mask with those gaps closed): the first spot off the
+    road towards the right-hand kerb of the traffic it faces, None when that is over OUTER_REACH_M away."""
+    a = math.radians(fac + 180.0)                       # the way that traffic drives; its right is -90 deg
+    rx, ry = math.sin(a), -math.cos(a)
+    d = 0.5
+    while d <= OUTER_REACH_M:
+        if not wide.contains(x + rx * d, y + ry * d, margin_m=MASK_MARGIN_M):
+            return x + rx * d, y + ry * d
+        d += 0.25
+    return None
 
 
 
@@ -586,11 +604,12 @@ class Stats(dict):
         self[k] = self.get(k, 0) + n
 
 
-def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=None, mask=None):
+def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=None, mask=None, wide=None):
     """cands: [(x, y, key, facing deg, id)] in the tile frame; roads: vilniusprops.Roads; poles: [(x, y, group)];
     district_of(x, y); signs: ket_map signs; heights: model -> catalog height. Returns rows (no z yet: z holds the
     height above ground) [[group, x, y, dz, yaw, 1.0, height, 0.0]] and fills stats. rings: the buildings' outer rings
-    (k, 2) near the tile: no sign inside one (BUILDING_BUF_M wall buffer) or further than OFF_ROAD_MAX_M from a road."""
+    (k, 2) near the tile: no sign inside one (BUILDING_BUF_M wall buffer) or further than OFF_ROAD_MAX_M from a road.
+    wide: the mask with the gaps between carriageways closed (ISLAND_CLOSE_M): no post stands in one."""
     st = stats if stats is not None else Stats()
     if rings is not None and not isinstance(rings, Rings):
         rings = Rings(rings)
@@ -640,6 +659,16 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
         if mask is not None and mask.contains(x, y, margin_m=MASK_MARGIN_M):
             _bump(st, own, "dropped_in_carriageway")
             continue
+        if wide is not None and wide.contains(x, y, margin_m=0.0):       # between two carriageways: road, as painted
+            out = _outer_kerb(wide, x, y, fac0)
+            n = roads.nearest(out[0], out[1], OFF_ROAD_M) if out is not None and roads is not None else None
+            if n is None or (rings and in_building(rings, out[0], out[1], BUILDING_BUF_M)) \
+                    or (mask is not None and mask.contains(out[0], out[1], margin_m=MASK_MARGIN_M)):
+                _bump(st, own, "dropped_between_carriageways")
+                continue
+            x, y = out
+            moved = True
+            _bump(st, own, "moved_to_outer_kerb")
         near = roads.nearest(x, y, 2.0) if roads is not None else None
         if near is not None and near[0] < CLEAR_WARN_M:
             _bump(st, own, "dropped_clearance")
@@ -715,7 +744,7 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
         if a_ not in stacks or a_[0].get("back") or a_[0]["kerb"] is None and False:
             continue
         pa = a_[0]
-        if pa["cls"] in ARTERIAL and pa["half"] >= OVERHEAD_HALF_M and (pa["k"] in OVERHEAD_KEYS or pa["k"] == "k533a"):
+        if _overhead_ok(pa):
             continue
         if any(math.hypot(px - pa["x"], py - pa["y"]) <= STRAP_M for px, py, _ in poles):
             continue
@@ -724,7 +753,7 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
                 continue
             pb = b_[0]
             if math.hypot(pa["x"] - pb["x"], pa["y"] - pb["y"]) <= PAIR_M and abs(_adiff(pa["f"], pb["f"]) - 180.0) <= PAIR_DEG:
-                if pb["cls"] in ARTERIAL and pb["half"] >= OVERHEAD_HALF_M and (pb["k"] in OVERHEAD_KEYS or pb["k"] == "k533a"):
+                if _overhead_ok(pb):
                     continue
                 pa["back"] = b_
                 stacks.remove(b_)
@@ -753,10 +782,10 @@ def place(cands, roads, poles, district_of, signs, heights, stats=None, rings=No
     rows = []
     used_poles = {}
     seen = {}
-    straps = set()
+    straps, arms = set(), []
     for s in stacks:
         mst = st if s[0]["own"] else Stats()       # ghosts (the neighbour tile's signs near the border) shape the result only
-        got = _accept(_mount(s, poles, used_poles, district_of, signs, heights, mst, roads), seen, mst, signs, heights)
+        got = _accept(_mount(s, poles, used_poles, district_of, signs, heights, mst, roads, wide, arms), seen, mst, signs, heights)
         if got and rings and any(in_building(rings, r[1], r[2], BUILDING_BUF_M) for r in got):
             mst.bump("dropped_in_building", len([r for r in got if not is_mount(r[0])]))
             got = []
@@ -856,16 +885,17 @@ def _layout(plates, signs, heights, top, floor=MIN_CLEAR_M):
     return zs, zs[0] + hs[0] / 2.0, prev
 
 
-def _mount(stack, poles, used_poles, district_of, signs, heights, st, roads=None):
+def _mount(stack, poles, used_poles, district_of, signs, heights, st, roads=None, wide=None, arms=None):
     a = stack[0]
     x, y, fac = a["x"], a["y"], a["f"]
     yaw = front_yaw(fac)
     dist = district_of(x, y)
     arterial = a["cls"] in ARTERIAL
     # ---- overhead: lane arrows / crossings over a wide arterial
-    if a["kerb"] is not None and arterial and a["half"] >= OVERHEAD_HALF_M \
-            and (a["k"] in OVERHEAD_KEYS or a["k"] == "k533a"):
-        return _overhead(stack, a, signs, heights, st)
+    if _overhead_ok(a):
+        got = _overhead(stack, a, signs, heights, st, wide, arms)
+        if got:
+            return got
     units = _plan(stack, signs, dist)
     units, rest = _fit(units, MAX_STACK)
     if rest:
@@ -1079,7 +1109,9 @@ def _plate_h(k, signs, heights):
     return 2.0 * float(heights.get(k, 0.3))       # plates are centred: catalog height = half the plate
 
 
-def _overhead(stack, a, signs, heights, st):
+def _overhead(stack, a, signs, heights, st, wide=None, arms=None):
+    """The rows of an arm over the road with the stack's plates, or None (its foot would stand in the road, or the
+    approach has its arm already: a post at the kerb then)."""
     cx, cy, nx, ny, half = a["kerb"]
     fac = a["f"]
     yaw = front_yaw(fac)
@@ -1087,6 +1119,14 @@ def _overhead(stack, a, signs, heights, st):
     # the mast on the kerb from which +X points across the carriageway
     sgn = 1.0 if (ax * -nx + ay * -ny) > 0 else -1.0
     mx, my = cx + sgn * nx * (half + 0.8), cy + sgn * ny * (half + 0.8)
+    if wide is not None and wide.contains(mx, my, margin_m=0.3):
+        st.bump("overhead_foot_in_road")
+        return None
+    if arms is not None:
+        if any(math.hypot(qx - mx, qy - my) < OVERHEAD_APART_M and _adiff(f, fac) <= FACING_DEG for qx, qy, f in arms):
+            st.bump("overhead_second_arm")
+            return None
+        arms.append((mx, my, fac))
     if sgn < 0:
         st.bump("overhead_other_kerb")
     gantry = a["cls"].startswith("motorway")
@@ -1174,13 +1214,14 @@ def replaces(frame, tx, ty, country):
         return False
 
 
-def sign_mask(near_roads):
+def sign_mask(near_roads, close_m=None):
     """The signs' CarriagewayMask of a tile's near_roads: MASK_MARGIN_M, the narrow dividers between carriageways closed
     (MEDIAN_CLOSE_M) and the arterials' half-widths floored (floored_half_width): no post on a median sliver or in an
     outer lane the road's width left out."""
     import carriagewaymask
     return carriagewaymask.CarriagewayMask.from_roads(near_roads or (), margin_m=MASK_MARGIN_M,
-                                                      close_gaps_m=carriagewaymask.MEDIAN_CLOSE_M, floor_halves=True)
+                                                      close_gaps_m=carriagewaymask.MEDIAN_CLOSE_M if close_m is None else close_m,
+                                                      floor_halves=True)
 
 
 def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None, bumps=None, extra_poles=None):
@@ -1201,6 +1242,8 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None, bumps=N
     mla, mlo = GHOST_M / 110574.0, GHOST_M / (111320.0 * math.cos(math.radians(54.69)))
     idx = near(data, float(np.min(la_c)) - mla, float(np.min(lo_c)) - mlo, float(np.max(la_c)) + mla, float(np.max(lo_c)) + mlo) \
         if len(data["lat"]) else np.zeros(0, int)
+    # (a sign belongs to a street with cars: the pedestrian streets only keep its post off their carriageway, sign_mask)
+    car_roads = [r for r in near_roads or () if getattr(r[1], "cls", None) not in roadsmod.CAR_FREE]
     cands = []
     if len(idx):
         e, n, _ = frame.geodetic_to_enu(data["lat"][idx], data["lon"][idx], np.zeros(len(idx)))
@@ -1209,7 +1252,7 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None, bumps=N
         cands = [(float(x), float(y), str(data["key"][i]), float(data["facing"][i]), int(i), bool(ok))
                  for x, y, i, ok in zip(e, n, idx, inside)]
     if bumps and BUMP_KEY in data["signs"]:
-        more = bump_cands(bumps, cands, vilniusprops.Roads(near_roads or ()), box)
+        more = bump_cands(bumps, cands, vilniusprops.Roads(car_roads), box)
         cands += more
         if more:
             _TOTALS.bump("bump_sign_candidates", sum(1 for c in more if c[5]))
@@ -1239,7 +1282,8 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None, bumps=N
         log.warning("vilnius signs: tile %s_%s: no building footprints (%s: %s)", tx, ty, type(ex).__name__, ex)
         rings = []
     mask = sign_mask(near_roads)
-    rows = place(cands, vilniusprops.Roads(near_roads or ()), poles, dist_of, signs, heights, st, rings=rings, mask=mask)
+    rows = place(cands, vilniusprops.Roads(car_roads), poles, dist_of, signs, heights, st, rings=rings, mask=mask,
+                 wide=sign_mask(near_roads, ISLAND_CLOSE_M))
     if not rows:
         return 0
     xs = np.array([r[1] for r in rows])
@@ -1256,12 +1300,13 @@ def tile(frame, tx, ty, props, elev, near_roads, country, rings_fn=None, bumps=N
     return len(rows)
 
 
-def streetscape(frame, tx, ty, md, elev, props, wires, near_roads, country):
+def streetscape(frame, tx, ty, md, elev, props, wires, near_roads, country, decks=()):
     """The shared Vilnius pole / sign pass of a road tile (blockworker and earthd's anchor tiles call this, so the
-    two paths stay identical): trolleybus poles + wires, the 20 m pole thinning, then the KET signs."""
+    two paths stay identical): trolleybus poles + wires, the 20 m pole thinning, then the KET signs. decks: the bridge
+    parts near (roads.BridgeProfiles.parts), which the poles keep clear of."""
     try:
         import vilniustrolley
-        vilniustrolley.tile(frame, tx, ty, md, elev, props, wires, near_roads=near_roads)
+        vilniustrolley.tile(frame, tx, ty, md, elev, props, wires, near_roads=near_roads, decks=decks)
         if country == "LT" and props:   # (round 47: at least 20 m between guessed lamp posts / utility poles)
             vilniustrolley.thin_poles(props, wires)
     except Exception as ex:
