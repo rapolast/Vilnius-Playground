@@ -2623,6 +2623,33 @@ end
 
 -- (a pass with nothing to do: nothing dirty, the car and the view within RECHECK_M of the last full pass, under
 -- RECHECK_S since it)
+-- Highway Streaming Mode (vilniushighway.lua): its state while on, else nil. A module that is not there: never on.
+local hwMod, hwSerial = nil, 0
+function M._highway()
+  if hwMod == nil then
+    local ok, m = pcall(require, 'beamngEarth/vilniushighway')
+    hwMod = ok and type(m) == 'table' and m or false
+  end
+  return hwMod and hwMod.active and hwMod or nil
+end
+-- Highway mode went on or off: a pass is due, and the tiles whose clutter it left out are looked at again.
+function M._highwayChanged()
+  if not hwMod or hwMod.serial == hwSerial then return end
+  hwSerial, dirty = hwMod.serial, true
+  if hwMod.active then return end
+  for _, t in pairs(tiles) do
+    if t.hwSkipped then t.hwSkipped, t.pending, t.scan, t.farScan = nil, true, nil, nil end
+  end
+end
+M._hwPass, M._hwAdding = 0, false
+-- Is the removal of dropped tile t held (highway mode, the tile within KEEP_FACTOR of the drop distance)?
+function M._heldDrop(hw, t, player)
+  -- (street furniture not: roads.lua keeps the road tiles themselves, and drops this only once theirs goes)
+  if not hw or not player or not t.drop or t.flush or t.furn then return false end
+  local h, r = t.half or 128, M.GHOST_FAR_M * hw.KEEP_FACTOR
+  return math.max(0, math.abs(player.x - t.cx) - h) ^ 2 + math.max(0, math.abs(player.y - t.cy) - h) ^ 2 <= r * r
+end
+
 local function passSkips(anchorId, player, view)
   return not dirty and not ghostSince and #foci == 0 and lastPass and lastPass.anchor == anchorId and player
       and math.abs(player.x - lastPass.x) + math.abs(player.y - lastPass.y) < M.RECHECK_M
@@ -2637,6 +2664,8 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
   if frameMs and frameMs <= 0 then return end
   frameN = frameN + 1
   if frameN % M.EVERY_N ~= 0 then return end
+  M._highway()
+  M._highwayChanged()
   local limit = (fill or not frameMs) and (frameMs or M.FRAME_MS) or math.min(frameMs, M.FRAME_MS)
   -- A skipped pass whose spare-Forest decision cannot read its time (the pool full, or the budget under
   -- FOREST_CREATE_MS: topUpPool's test is false for any elapsed >= 0) returns before the pass's stopwatch (an hptimer
@@ -2651,6 +2680,7 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
   end
   local elapsed = M.clock()
   if not setup() then return end
+  local hw = M._highway()
   if passSkips(anchorId, player, view) then
     M.skipped = (M.skipped or 0) + 1      -- (diagnostics)
     topUpPool(frameMs, cover, elapsed)
@@ -2695,13 +2725,19 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
   releaseGhosts(anchorId, player)
   bandCapsUpdate()
   -- Most passes have no tiles to retire. Preserve the reverse drain order when work is pending.
+  -- (highway mode: with additions waiting only every RETIRE_EVERY-th pass, but a moved geotile's and an old anchor's
+  -- items at once)
+  M._hwPass = M._hwPass + 1
+  local hwLate = hw and M._hwAdding and retireAnchor == anchorId and M._hwPass % hw.RETIRE_EVERY ~= 0
   if retirePending or retireAnchor ~= anchorId then
     retirePending, retireAnchor = false, anchorId
     for li = #tileList, 1, -1 do               -- (a tile removed takes the last one's place, already seen)
       local key = tileList[li]
       local t = tiles[key]
       local stale = not t.geo and t.anchor ~= anchorId and not t.ghost
-      if stale or t.drop or t.flush then
+      if not stale and not t.flush and t.drop and (hwLate or M._heldDrop(hw, t, player)) then
+        retirePending = true                   -- (kept for a later pass; nothing else touches a dropped tile)
+      elseif stale or t.drop or t.flush then
         local f = t.forestId and scenetree.findObjectById(t.forestId)
         local fd = f and f:getData()
         local left = false
@@ -2843,6 +2879,12 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
       local dCar = boxDist(player, t)
       local dist = view and math.min(boxDist(view, t), dCar) or dCar
       local want = tileThreshold(dist, t)
+      if hw and not t.furn and want > hw.TREE_RANK then
+        -- (highway mode: a new tree tile at a part of its density; one that shows more already keeps it. The rest comes
+        -- by itself, nearest first, once the car slows down: want is then the tile's own again)
+        if t.isTalus == nil then t.isTalus = tostring(t.sourceKey):sub(1, 1) == 't' end
+        if not t.isTalus then want = math.min(want, math.max(hw.TREE_RANK, t.shown or 0)) end
+      end
       local capD = dist
       if leadM > 0 and t.furn and (t.cx - player.x) * lhx + (t.cy - player.y) * lhy > -(t.half or 128) then
         capD = math.max(0, dist - leadM)
@@ -2878,6 +2920,10 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
           if bdir or k.dx or not k.all or far > reachR then t.pending = true end
         end
       end
+      local hwCost, hwBehind = nil, false
+      if hw then hwCost, hwBehind = hw.cost(t.cx - player.x, t.cy - player.y, t.half or 128) end
+      -- (highway mode: a tile behind the car that would only be thinned waits; one with solid items to let go does not)
+      if hwBehind and not t.moved and near == t.near and not near and not view then goto continue end
       if t.moved or want ~= t.shown or band ~= t.band or near ~= t.near or t.pending then
         nOrder = nOrder + 1
         oKeys[nOrder], oD[nOrder] = key, dist
@@ -2890,6 +2936,10 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
             priority = math.max(0, dist - leadM)
           end
         end
+        if hwCost and not view then
+          -- (solid items behind the car go soon: a collision rebuild costs by what is solid)
+          priority = hwBehind and t.near and dist + 300 or hwCost
+        end
         oSort[nOrder] = M.orderKey(priority, nOrder)
       end
     end
@@ -2899,6 +2949,7 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
     oKeys[i], oD[i], oSort[i], oWant[i], oBand[i], oNear[i], oCapD[i] = nil, nil, nil, nil, nil, nil, nil
   end
   passOrder.n = nOrder
+  M._hwAdding = nOrder > 0
   table.sort(oSort)
   -- a tile near the car with work left (its rows not all made): the pass's time limit raised to NEAR_URGENT_MS (0: off)
   if M.NEAR_URGENT_MS > 0 and nOrder > 0 and oD[oSort[1] % ORDER_SLOTS] <= M.NEAR_URGENT_M then
@@ -2995,6 +3046,7 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
               rules.cap = M.capsNow[g] or (rules.cliff and clifftalus.MAX_DISTANCE_M)
               rules.barrier, rules.farOnly, rules.known = M.isBarrier(g), M.FAR_ONLY[g], M.CATALOG[g] ~= nil
               rules.noCollide, rules.tree = M.NO_COLLIDE[g], M.TREE_GROUPS[g]
+              rules.hwSkip = hw and hw.SKIP_CLASSES[M.PROP_CLASS[g] or ''] or false
             end
             capped, isGuardrail, farOnly, isCliff, known, noCollide, isTree = rules.cap and capDist > rules.cap,
               rules.barrier, rules.farOnly, rules.cliff, rules.known, rules.noCollide, rules.tree
@@ -3024,6 +3076,8 @@ function M.update(anchorId, player, view, frameMs, fill, cover)
         elseif far and f[b + F_SCALE] < 0 then
           r = 2
         end
+        -- (highway mode: street clutter not made yet waits until the car slows down; made items stay)
+        if hw and g and r < want and not t.made[i] and scanRules[g].hwSkip then r, t.hwSkipped = 2, true end
         if g and M.groupOff[g] then r = 2 end    -- a group the player turned off (setGroupEnabled)
         -- a group this mod has no shapes for (a newer server's): left out, not drawn as a tree
         if g and not known and not isCliff then

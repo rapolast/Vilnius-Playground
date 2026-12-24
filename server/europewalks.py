@@ -9,9 +9,10 @@ import numpy as np
 import dmath
 
 VERSION = "european-street-edges-v3"
-STREETS = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street"}
+STREETS = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
+           "pedestrian_street"}         # (Vilnius's car-free streets: vilniuscity._promote_pedestrian)
 VILLAGE_WIDTH = dict(primary=6.1, secondary=5.8, tertiary=5.2, unclassified=4.9,
-                     residential=4.6, living_street=4.0)
+                     residential=4.6, living_street=4.0, pedestrian_street=4.0)
 PLACE_RADIUS = dict(city=7200., town=3200., village=1250., hamlet=650.)
 LOW_EDGE_HEIGHT = .045
 
@@ -25,8 +26,9 @@ PALETTES = {
     "IT": ("asphalt", "light_asphalt", "slabs", "pavers", "stone"),
     "NL": ("slabs", "slabs", "slabs", "brick", "pavers"),
     "PL": ("pavers", "slabs", "pavers_mixed", "pavers_mixed"),
-    # Lithuania (round 47, Rapolas 2026-12-11): grey concrete pavers (trinkelės) and slabs, not bright light asphalt
-    "LT": ("pavers", "pavers", "pavers_mixed", "slabs"),
+    # Lithuania (round 47, Rapolas 2026-12-11): grey concrete pavers (trinkelės) and slabs, not bright light asphalt;
+    # (2026-12-23, his photo) mostly the plain grey 50 x 50 cm slabs, no red and pale stripes
+    "LT": ("lt_slabs", "lt_slabs", "lt_slabs", "pavers"),
     "PT": ("stone", "stone", "slabs", "pavers", "light_asphalt"),
     "RO": ("pavers", "pavers", "pavers", "concrete", "light_asphalt", "asphalt"),
 }
@@ -212,6 +214,9 @@ def street_surface(country, name, cls, lon, lat, locality=None):
     """Stable pavement choice, including on the stock profiles of divided streets."""
     import furniture
 
+    if country == "LT" and in_vilnius(lon, lat) and _old_town(lon, lat):
+        import vilniuspaving
+        return vilniuspaving.walk(lat, lon, name)
     if locality is None:
         locality, _ = _locality(country, lon, lat)
     token = (country, locality, name or (round(lon, 2), round(lat, 2)), cls)
@@ -225,6 +230,7 @@ VILNIUS_BOX = (54.56, 25.02, 54.84, 25.48)          # (lat0, lon0, lat1, lon1)
 VILNIUS_COBBLE = {"cobblestone", "sett", "unhewn_cobblestone", "paving_stones"}
 VILNIUS_KERB = dict(primary=.14, secondary=.14, tertiary=.13, unclassified=.12, residential=.12)
 VILNIUS_OLD_KERB, VILNIUS_SHARED_KERB = .055, .025  # m: Old Town / cobble granite kerb; living streets, shared alleys
+PEDESTRIAN_WALK_MAX_M = 3.0         # the widest sidewalk of a pedestrian street, out to its houses (fill_to_walls)
 WALL_GAP_M, WALL_MIN_WALK_M = .15, .65              # m kept off a wall; less room than this: a flush margin to the wall
 
 
@@ -243,6 +249,8 @@ def vilnius_kerb(cls, surf, lon, lat):
     old = _old_town(lon, lat) or str(surf or "") in VILNIUS_COBBLE
     if cls == "living_street":
         return VILNIUS_SHARED_KERB
+    if cls == "pedestrian_street":
+        return VILNIUS_OLD_KERB
     if old:
         return VILNIUS_SHARED_KERB if cls == "service" else VILNIUS_OLD_KERB
     return VILNIUS_KERB.get(cls, .12)
@@ -274,8 +282,24 @@ def clamp_to_walls(spec, clearance):
         if room >= walk.width:
             return walk
         if room < WALL_MIN_WALK_M:
-            return walk._replace(width=round(max(.3, float(clearance)), 2), height=VILNIUS_SHARED_KERB, surface="stone")
+            return walk._replace(width=round(max(.3, float(clearance)), 2), height=VILNIUS_SHARED_KERB,
+                                 surface=walk.surface if walk.surface.startswith("old_") else "stone")
         return walk._replace(width=round(room, 2))
+    edge = edge._replace(left=fit(edge.left), right=fit(edge.right))
+    attached = [walk.width for _, walk in edge.walks() if walk.setback == 0.]
+    return spec._replace(street=edge, walk=max(attached, default=spec.walk))
+
+
+def fill_to_walls(spec, clearance):
+    """A pedestrian street's spec with its attached walks widened to the house fronts (clearance: m from the carriageway
+    edge to them, each side), PEDESTRIAN_WALK_MAX_M at most; never narrowed."""
+    edge = spec.street
+    w = round(min(PEDESTRIAN_WALK_MAX_M, float(clearance) - WALL_GAP_M), 2)
+    if edge is None or not np.isfinite(w):
+        return spec
+
+    def fit(walk):
+        return walk if walk is None or walk.setback > 0. or walk.width >= w else walk._replace(width=w)
     edge = edge._replace(left=fit(edge.left), right=fit(edge.right))
     attached = [walk.width for _, walk in edge.walks() if walk.setback == 0.]
     return spec._replace(street=edge, walk=max(attached, default=spec.walk))
@@ -340,7 +364,11 @@ def mapped_walk(feats, i):
         return None
     a = feats.coord_off[feats.ring_off[feats.part_off[i]]]
     b = feats.coord_off[feats.ring_off[feats.part_off[i + 1]]]
-    if b <= a or country_for(*feats.lonlat[(a + b) // 2]) is None:
+    if b <= a:
+        return None
+    lon, lat = map(float, feats.lonlat[(a + b) // 2])
+    country = country_for(lon, lat)
+    if country is None:
         return None
     width = roads._osm(feats, "width", i, .55, 12.)
     if width is None:
@@ -348,6 +376,15 @@ def mapped_walk(feats, i):
     width = float(width) if width is not None and .55 <= float(width) <= 12. else 1.4
     raw = str(roads._surface_value(feats, i) or "").strip().lower()
     surface = MAPPED_SURFACE.get(raw, MAPPED_SURFACE.get(roads.surface_token(raw), "light_asphalt"))
+    if country == "LT" and in_vilnius(lon, lat) and _old_town(lon, lat):
+        import vilniuspaving
+        if surface == "stone":
+            surface = vilniuspaving.SETTS
+        elif not raw or surface in ("pavers", "slabs"):
+            names = feats.attrs.get("name")
+            surface = vilniuspaving.walk(lat, lon, str(names[i] or "") if names is not None else "")
+    elif country == "LT" and surface == "slabs":
+        surface = "lt_slabs"
     return Walk(width, .2, .035, surface)
 
 

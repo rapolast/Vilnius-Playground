@@ -27,6 +27,7 @@ ON = os.environ.get("BNE_VILNIUS_LANDMARKS", "on").strip().lower() != "off"
 _REL = ("data", "lithuania", "landmarks", "vilnius_landmark_roads.json")
 _RULES = None
 _RULES_KEY = None
+_BARE = []
 
 
 def path():
@@ -58,15 +59,17 @@ def key():
 
 
 def rules():
-    global _RULES, _RULES_KEY
+    global _RULES, _RULES_KEY, _BARE
     b = _read() if ON else None
     k = hashlib.sha1(b).hexdigest() if b else ""
     if k != _RULES_KEY:
         _RULES_KEY = k
-        _RULES = []
+        _RULES, _BARE = [], []
         if b:
             try:
-                _RULES = list(json.loads(b.decode("utf-8")).get("drop", []))
+                d = json.loads(b.decode("utf-8"))
+                _BARE = [tuple(map(float, r["bbox"])) for r in d.get("bare", [])]
+                _RULES = list(d.get("drop", []))
             except (ValueError, UnicodeDecodeError) as e:
                 log.warning("landmark roads %s: %s", path(), e)
     return _RULES
@@ -173,3 +176,32 @@ def drop(f):
     log.info("landmark roads: %d way(s) left to landmark models: %s", len(rows),
              ", ".join(str(np.asarray(f.attrs["name"])[i]) for i in rows))
     return subset(f, keep)
+
+
+def _bare(frame, xy):
+    """Per point of xy (anchor m): inside a "bare" rule's box, {"bare": [{"landmark": ..., "bbox": [lon0, lat0, lon1,
+    lat1]}]}: a road bridge that keeps its deck, but whose steel and piers are a landmark model's (Mindaugas bridge:
+    the map gave it an arch under the deck and piers in the river)."""
+    rules()
+    out = np.zeros(len(xy), bool)
+    if _BARE and len(xy):
+        la, lo, _ = frame.enu_to_geodetic(xy[:, 0], xy[:, 1], 0.0)
+        for x0, y0, x1, y1 in _BARE:
+            out |= (lo >= x0) & (lo <= x1) & (la >= y0) & (la <= y1)
+    return out
+
+
+def own_steel(frame, beams, piers):
+    """(beams, piers) of a bridge's drawn structure without those a landmark model stands in for."""
+    if not ON:
+        return beams, piers
+    try:
+        if beams:
+            hit = _bare(frame, np.array([[(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2] for b in beams], np.float64))
+            beams = [b for b, h in zip(beams, hit) if not h]
+        if piers:
+            hit = _bare(frame, np.array([[p[0], p[1]] for p in piers], np.float64))
+            piers = [p for p, h in zip(piers, hit) if not h]
+    except Exception as e:      # (the bridge as the map has it)
+        log.debug("landmark bridges: %s: %s", type(e).__name__, e)
+    return beams, piers

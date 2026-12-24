@@ -207,7 +207,9 @@ def build_lod2_target_chunk(pastatai_dir, dtm, cx, cy, chunk_size_m, skirt_m, ch
             # -32768 m ground sank the buildings out of the photomesh (every ray missed) and out of sight in game.
             # Pastatai_3D heights are absolute and sit within ~0.4 m of the DTM elsewhere: keep them as they are.
             ground_z = dtm.sample(lat, lon, fallback_z=None)
-            if ground_z is None:
+            # 2026-12-23: the LiDAR ground is false under some buildings (Halės turgus stood 7 m too high): the model's own
+            # height wins where the two differ by more than vilnius_chunk_heights.LEAST_M
+            if ground_z is None or abs(ground_z - z_min) > 1.5:
                 ground_z = z_min
             dz = ground_z - z_min
             base_thresh = ground_z + 0.35

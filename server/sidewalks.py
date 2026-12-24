@@ -62,7 +62,9 @@ CURB_W = 0.15           # m of curb top band
 CROSS_SLOPE = 0.015     # sidewalk cross slope, rising away from the road
 CURB_REPEAT_M = 9.0     # m of curb per texture width (3 joints of 3 m)
 SLAB_REPEAT_M = 45.0    # m of sidewalk per texture width (4096 px, a 205 px strip ~ 2.25 m)
-EU_SURFACES = ("light_asphalt", "concrete", "slabs", "pavers", "pavers_mixed", "stone", "gravel")
+EU_SURFACES = ("light_asphalt", "concrete", "slabs", "pavers", "pavers_mixed", "stone", "gravel",
+               "old_clay", "old_slabs", "old_setts",     # (the Vilnius Old Town's: vilniuspaving.py)
+               "lt_slabs")                               # (Lithuania's 50 x 50 cm slabs: scripts/make_lt_slabs.py)
 MATERIALS = ("curbs", "sidewalk1", "tactile_indicator",  # West Coast USA (art/shapes/roads), loaded by the mod
              "bne_sidewalk_brick", "bne_eu_curb", "bne_eu_asphalt_walk", "bne_eu_tactile",
              "bne_sidewalk_sett",        # (7: a roundabout's paved apron, plan 038: the brick slab's UVs, its own look)
@@ -82,6 +84,7 @@ TOWN_FOOTWAY = {"asphalt": TOWN_MATERIALS.index("road_asphalt_2lane"),
                 "light_asphalt": TOWN_MATERIALS.index("road_asphalt_2lane"),
                 "gravel": TOWN_MATERIALS.index("m_dirt_road")}
 BRICK_REPEAT_M = 1.2        # m per repeat of the brick paver texture
+EU_REPEAT_M = {"brick": BRICK_REPEAT_M, "old_clay": 4.0, "old_slabs": 4.0, "old_setts": 0.9}      # (the others: 2 m)
 
 # curbs sheet (1024 x 512, 8 bands of 64 px; Collada v up, so band 0 is v in [7/8, 1]):
 # rows 0-40 of a band are the light curb top, 40-64 the darker face
@@ -516,7 +519,7 @@ class Builder:
                     if surface is None:
                         UV[slab] = P[slab, :2] / 2.
                     else:
-                        repeat = BRICK_REPEAT_M if surface == "brick" else 2.
+                        repeat = EU_REPEAT_M.get(surface, 2.)
                         UV[slab] = (P[slab, :2] + self.origin[:2]) / repeat
                     drawn = P, T, UV, np.take((4, EU_SLAB.get(surface, 5), 6, 3), M)
                 if mat:                      # an island's apron or planting: its slab in its own material (plan 038)
@@ -672,6 +675,43 @@ def _cut_slab(walk, edges, coverage):
             a, b = w["drain_ends"]
             w["drain_ends"] = a and first, b and last
         out.append(w)
+    return out
+
+
+ROAD_LAP_M = 0.3            # m of a slab's width that may lie on another road's carriageway (clear_of_roads)
+
+
+def clear_of_roads(walks, roads):
+    """walks without the lengths whose slab lies on a carriageway (Vilnius, round_qa_dec23). build_tile cuts a run where
+    its middle line enters another road: beside a road running close to it, and where two meet at a flat angle, up to
+    half the slab stayed on the asphalt, a kerb standing in the lane. roads: [(centreline (k, 2), half width)] of the
+    ground carriageways near (no driveways: a walk runs on across them); a corner's piece more than a third on one goes."""
+    lines = [(np.asarray(p, np.float64)[:, :2], float(h) - ROAD_LAP_M) for p, h in roads if len(p) >= 2 and h > 2 * ROAD_LAP_M]
+    if not walks or not lines:
+        return walks
+    from buildings import _area2
+    from frontage_geometry import Coverage
+    edges = [None if "disc" in w else _slab_edges(w) for w in walks]
+    points = np.concatenate([p for pair in edges if pair is not None for p in pair] or [np.zeros((1, 2))])
+    lo, hi = points.min(axis=0) - 1., points.max(axis=0) + 1.
+    coverage = Coverage(np.r_[lo, hi])
+    for p, h in lines:
+        d = np.diff(p, axis=0)
+        L = dnp.hypot(*d.T)
+        ok = (L > 1e-6) & (np.maximum(p[:-1], p[1:]) + h >= lo).all(axis=1) & (np.minimum(p[:-1], p[1:]) - h <= hi).all(axis=1)
+        for a, b, v, m in zip(p[:-1][ok], p[1:][ok], d[ok], L[ok]):
+            n = np.array([-v[1], v[0]]) / m * h
+            coverage.reserve(np.stack((a - n, b - n, b + n, a + n)))
+    out = []
+    for walk, edge in zip(walks, edges):
+        if edge is None:
+            out.append(walk)
+        elif "corner" in walk:
+            ring = np.concatenate((edge[0], edge[1][::-1]))
+            if sum(abs(_area2(hit)) for hit in coverage.overlaps(ring)) <= abs(_area2(ring)) / 3.:
+                out.append(walk)
+        else:
+            out.extend(_cut_slab(walk, edge, coverage))
     return out
 
 

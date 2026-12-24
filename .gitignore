@@ -54,3 +54,24 @@ native/dempack/target/
 
 cache/
 
+
+# Vilnius local-only files (2026-12-24): downloads, backups, scratch, other people's mods, generated reports
+/data/lithuania/city/street_photos/
+/data/lithuania/city/street_photos_city/
+/data/lithuania/city/mapillary_*
+/data/lithuania/city/vilnius_mapillary_*.npz
+/_backup_before_claude_fixes/
+/tmp/
+/logs/
+/third_party/beamng-earth-traffic/
+/mod/beamng_earth/vehicles/citybus/LTBUS*/
+/mod/beamng_earth/.wtest
+/mod/beamng_earth/.bne_textures.json
+/mod/beamng_earth/levels/beamng_earth/art/shapes/beamngEarth/three_dmr.materials.json
+/mod/beamng_earth/levels/beamng_earth/art/shapes/vilnius_lod2/look_gen/
+/mod/beamng_earth/levels/beamng_earth/art/shapes/vilnius_lod2/bake_stats/
+/mod/beamng_earth/levels/beamng_earth/art/shapes/vilnius_lod2/ground_floor/old_*
+*.tmp
+*.pre_bore_clip
+*.before_*
+*.py.new

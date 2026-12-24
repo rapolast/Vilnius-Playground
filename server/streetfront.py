@@ -22,7 +22,7 @@ GREEN = {"garden", "grass", "flowerbed", "grassland", "meadow", "park", "village
 COMMERCIAL = {"retail", "commercial", "shopping_centre", "supermarket", "office"}
 PAVED_AREAS = {"footway", "pedestrian", "cycleway", "living_street", "service"}
 PHOTO_WIDTH_M = 5.5
-PAVER_SURFACES = {"pavers", "pavers_mixed", "slabs", "stone", "brick"}
+PAVER_SURFACES = {"pavers", "pavers_mixed", "slabs", "stone", "brick", "old_clay", "old_slabs", "old_setts", "lt_slabs"}
 
 
 class PhotoPaving:
@@ -271,7 +271,7 @@ def _paving(poly, surface):
         material, repeat = roadmesh.FRONTAGE_ASPHALT, roadmesh.FRONTAGE_REPEAT_M
     else:
         material = sidewalks.MATERIALS[sidewalks.EU_SLAB[surface]]
-        repeat = sidewalks.BRICK_REPEAT_M if surface == "brick" else 2.
+        repeat = sidewalks.EU_REPEAT_M.get(surface, 2.)
     return {"m": material, "w": 0., "tl": repeat, "u_m": repeat,
             "p": 17, "layer": "frontage", "poly": poly.tolist(), "n": [], "frontage": True}
 

@@ -44,6 +44,7 @@ local saved = {}          -- key -> { obj id, field, original, written }
 local fogDepthOrig = nil
 local envRestored = false
 local lastEnvSig = nil
+local lastFog = nil           -- the player's fog at the last capture (weather.lua may be unloaded before us)
 
 local function findOne(cls)
   local names = scenetree.findClassObjects and scenetree.findClassObjects(cls)
@@ -177,10 +178,14 @@ local function captureEnvState()
     local ok, v = pcall(env.getCloudCover)
     if ok and tonumber(v) then st.cloudCover = tonumber(v) end
   end
-  if env.getFogDensity then
-    local ok, v = pcall(env.getFogDensity)
-    if ok and tonumber(v) then st.fogDensity = tonumber(v) end
+  -- only a fog the player set: the engine's may be the one weather.lua wrote for the fixed view distance, and saving
+  -- that made it the player's at the next start (stuck at the maximum, 2026-12-23)
+  local w = rawget(_G, 'beamngEarth_weather')
+  if w and w.fogChoice then
+    local ok, f = pcall(w.fogChoice)
+    if ok then lastFog = f end
   end
+  st.fog = lastFog
   if env.getWindSpeed then
     local ok, v = pcall(env.getWindSpeed)
     if ok and tonumber(v) then st.windSpeed = tonumber(v) end
@@ -201,11 +206,12 @@ local function envSig(st)
   if type(st) ~= 'table' then return nil end
   local t = st.tod or {}
   local tStr = t.play and 'play' or string.format('%.4f', tonumber(t.time) or 0)
-  return string.format('%s|%s|%.3f|%.3f|%.1f|%.4f|%.4f|%.6f|%.3f|%.3f|%d',
+  local f = type(st.fog) == 'table' and st.fog or {}
+  return string.format('%s|%s|%.3f|%.3f|%.1f|%.4f|%.4f|%.6f|%.1f|%.3f|%.3f|%d',
     tStr, tostring(t.play and true or false),
     tonumber(t.dayScale) or 0, tonumber(t.nightScale) or 0,
     tonumber(t.dayLength) or 0, tonumber(t.azimuthOverride) or 0,
-    tonumber(st.cloudCover) or -1, tonumber(st.fogDensity) or -1,
+    tonumber(st.cloudCover) or -1, tonumber(f.density) or -1, tonumber(f.height) or -1,
     tonumber(st.windSpeed) or -1, tonumber(st.windDirection) or -1,
     math.floor((tonumber(st.rainDrops) or -1) + 0.5))
 end
@@ -240,7 +246,9 @@ local function restoreEnvState()
         end
       end
       if st.cloudCover ~= nil and env.setCloudCover then pcall(env.setCloudCover, tonumber(st.cloudCover)) end
-      if st.fogDensity ~= nil and env.setFogDensity then pcall(env.setFogDensity, tonumber(st.fogDensity)) end
+      -- (st.fogDensity of older files: not known to be the player's, not restored)
+      local w = rawget(_G, 'beamngEarth_weather')
+      if type(st.fog) == 'table' and w and w.setFogChoice then pcall(w.setFogChoice, st.fog.density, st.fog.height) end
       if st.windSpeed ~= nil and env.setWindSpeed then pcall(env.setWindSpeed, tonumber(st.windSpeed)) end
       if st.windDirection ~= nil and env.setWindDirection then pcall(env.setWindDirection, tonumber(st.windDirection)) end
       if st.rainDrops ~= nil then

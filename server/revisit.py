@@ -973,6 +973,13 @@ def code_key():
                     h.update(b"vsigns" + vs_.encode())
             except Exception:
                 pass
+            try:                    # (the Vilnius pedestrian crossings, vilniuscrossings.py: the road tiles' paint)
+                import vilniuscrossings
+                vx = vilniuscrossings.key()
+                if vx:
+                    h.update(b"vcross" + vx.encode())
+            except Exception:
+                pass
             try:                    # (the Vilnius trolleybus streets, vilniustrolley.py: the road tiles' poles and wires)
                 import vilniustrolley
                 vt = vilniustrolley.key()
@@ -985,6 +992,23 @@ def code_key():
                 vg = pastataibld.gen_key()
                 if vg:
                     h.update(b"vgen" + vg.encode())
+                vf = pastataibld.footprint_key()
+                if vf:
+                    h.update(b"vfoot" + vf.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius gates open in the building collision, vilniusgates.py)
+                import vilniusgates
+                vg_ = vilniusgates.key()
+                if vg_:
+                    h.update(b"vgates" + vg_.encode())
+            except Exception:
+                pass
+            try:                    # (the Vilnius buildings drawn at their measured heights, vilniusmeasured.py)
+                import vilniusmeasured
+                vm_ = vilniusmeasured.key()
+                if vm_:
+                    h.update(b"vmeas" + vm_.encode())
             except Exception:
                 pass
             if SIM_BUMP:            # (tests, measurements: an update's new code without one)

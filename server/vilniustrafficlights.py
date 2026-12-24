@@ -25,12 +25,19 @@ import hashlib
 import math
 import os
 
-VERSION = "vtl-v2"
+VERSION = "vtl-v3"
 LT_BOX = (54.57, 25.02, 54.83, 25.48)
 
 PLAIN, ARROW, CANTILEVER, BACKPLATE = 1, 2, 3, 4
 NAMES = {PLAIN: "lt_tl_pole_plain", ARROW: "lt_tl_pole_arrow", CANTILEVER: "lt_tl_cantilever_plain",
          BACKPLATE: "lt_tl_cantilever_backplate"}
+# Arm lengths (round_qa_dec23, Rapolas 2026-12-23: "cantilever/beam pole width variations matching actual road widths"):
+# a cantilever's code is its variant + 10 x the index here; index 0 is the first kit's 5.75 m arm (no suffix). From
+# TWO_HEADS_M on the arm carries a second head over the next lane. Shapes lt_tl_cantilever_*_a<cm>.dae
+# (tools/build_lt_traffic_lights.py reads this table; navgraph.lua LT_ARMS has the same one).
+ARMS_M = (5.75, 3.75, 4.75, 7.0, 8.5, 10.0, 12.0)
+TWO_HEADS_M = 8.5
+ARM_HEAD_IN_M = 0.45       # the end head's centre this far inside the arm's tip
 LEGACY_SIGNAL_GROUPS = frozenset({"signal", "signal_left"})
 
 # the heads' geometry (tools/build_lt_traffic_lights.py): signs strapped to a signal mast start above the kerb head
@@ -45,6 +52,26 @@ CANTILEVER_LANES = 3        # an approach of this many lanes per direction (or t
 CANTILEVER_WIDTH_M = 9.5
 ARROW_RIGHT_DOT = 0.6       # another arm this far to the right of the travel direction: a right turn there
 ARROW_SHARE = 3             # untagged approaches with a right turn: one in ARROW_SHARE gets the plate (hashed)
+
+
+def arm_length(spec, mast_off) -> float:
+    """The arm (m) from a mast mast_off m beside the road's centreline to the middle of the approach's inner lane."""
+    lanes = max(1, int(getattr(spec, "lanes", 0) or 0))
+    width = float(getattr(spec, "width", 0.0) or 0.0)
+    if bool(getattr(spec, "oneway", False)):
+        lane = width / lanes
+        inner = -width / 2.0 + lane / 2.0          # (the far edge lane; one lane: the middle)
+    else:
+        inner = width / max(2, lanes) / 2.0        # (the lane beside the centreline)
+    return float(mast_off) - inner + ARM_HEAD_IN_M
+
+
+def with_arm(v, spec, mast_off) -> int:
+    """variant()'s code with the arm length nearest what the road needs; straight poles as they are."""
+    if v not in (CANTILEVER, BACKPLATE):
+        return v
+    need = arm_length(spec, mast_off)
+    return v + 10 * min(range(len(ARMS_M)), key=lambda i: (abs(ARMS_M[i] - need), i))
 
 
 def _on() -> bool:

@@ -1,0 +1,3564 @@
+{
+  "version": 1,
+  "cell_size_m": 500.0,
+  "tall_m": 25.0,
+  "hill_above_m": 30.0,
+  "cells": [
+    {
+      "cell": [
+        -26,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-26_-5.cdae",
+      "origin_m": [
+        -13000.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 88
+    },
+    {
+      "cell": [
+        -25,
+        -13
+      ],
+      "file": "skyline/vilnius_skyline_-25_-13.cdae",
+      "origin_m": [
+        -12500.0,
+        -6500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 96
+    },
+    {
+      "cell": [
+        -25,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-25_-4.cdae",
+      "origin_m": [
+        -12500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 17,
+      "triangles": 1335
+    },
+    {
+      "cell": [
+        -24,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-24_-4.cdae",
+      "origin_m": [
+        -12000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 36
+    },
+    {
+      "cell": [
+        -23,
+        -14
+      ],
+      "file": "skyline/vilnius_skyline_-23_-14.cdae",
+      "origin_m": [
+        -11500.0,
+        -7000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 121
+    },
+    {
+      "cell": [
+        -19,
+        -13
+      ],
+      "file": "skyline/vilnius_skyline_-19_-13.cdae",
+      "origin_m": [
+        -9500.0,
+        -6500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 108
+    },
+    {
+      "cell": [
+        -18,
+        -15
+      ],
+      "file": "skyline/vilnius_skyline_-18_-15.cdae",
+      "origin_m": [
+        -9000.0,
+        -7500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 342
+    },
+    {
+      "cell": [
+        -18,
+        -8
+      ],
+      "file": "skyline/vilnius_skyline_-18_-8.cdae",
+      "origin_m": [
+        -9000.0,
+        -4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 60
+    },
+    {
+      "cell": [
+        -17,
+        -15
+      ],
+      "file": "skyline/vilnius_skyline_-17_-15.cdae",
+      "origin_m": [
+        -8500.0,
+        -7500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 110
+    },
+    {
+      "cell": [
+        -17,
+        -7
+      ],
+      "file": "skyline/vilnius_skyline_-17_-7.cdae",
+      "origin_m": [
+        -8500.0,
+        -3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 32
+    },
+    {
+      "cell": [
+        -17,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-17_-5.cdae",
+      "origin_m": [
+        -8500.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 11,
+      "triangles": 1799
+    },
+    {
+      "cell": [
+        -16,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-16_-4.cdae",
+      "origin_m": [
+        -8000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 64
+    },
+    {
+      "cell": [
+        -14,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-14_3.cdae",
+      "origin_m": [
+        -7000.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 14,
+      "triangles": 894
+    },
+    {
+      "cell": [
+        -14,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_-14_4.cdae",
+      "origin_m": [
+        -7000.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 992
+    },
+    {
+      "cell": [
+        -13,
+        -14
+      ],
+      "file": "skyline/vilnius_skyline_-13_-14.cdae",
+      "origin_m": [
+        -6500.0,
+        -7000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 106
+    },
+    {
+      "cell": [
+        -13,
+        -10
+      ],
+      "file": "skyline/vilnius_skyline_-13_-10.cdae",
+      "origin_m": [
+        -6500.0,
+        -5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 723
+    },
+    {
+      "cell": [
+        -13,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-13_3.cdae",
+      "origin_m": [
+        -6500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 898
+    },
+    {
+      "cell": [
+        -13,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_-13_4.cdae",
+      "origin_m": [
+        -6500.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 11,
+      "triangles": 1703
+    },
+    {
+      "cell": [
+        -12,
+        -9
+      ],
+      "file": "skyline/vilnius_skyline_-12_-9.cdae",
+      "origin_m": [
+        -6000.0,
+        -4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 330
+    },
+    {
+      "cell": [
+        -12,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-12_-5.cdae",
+      "origin_m": [
+        -6000.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 659
+    },
+    {
+      "cell": [
+        -12,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-12_-3.cdae",
+      "origin_m": [
+        -6000.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 90
+    },
+    {
+      "cell": [
+        -12,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_-12_4.cdae",
+      "origin_m": [
+        -6000.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 256
+    },
+    {
+      "cell": [
+        -11,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-11_-4.cdae",
+      "origin_m": [
+        -5500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 264
+    },
+    {
+      "cell": [
+        -11,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-11_-3.cdae",
+      "origin_m": [
+        -5500.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 286
+    },
+    {
+      "cell": [
+        -11,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-11_-1.cdae",
+      "origin_m": [
+        -5500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 519
+    },
+    {
+      "cell": [
+        -11,
+        11
+      ],
+      "file": "skyline/vilnius_skyline_-11_11.cdae",
+      "origin_m": [
+        -5500.0,
+        5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 40
+    },
+    {
+      "cell": [
+        -10,
+        -12
+      ],
+      "file": "skyline/vilnius_skyline_-10_-12.cdae",
+      "origin_m": [
+        -5000.0,
+        -6000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 1009
+    },
+    {
+      "cell": [
+        -10,
+        -11
+      ],
+      "file": "skyline/vilnius_skyline_-10_-11.cdae",
+      "origin_m": [
+        -5000.0,
+        -5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 26,
+      "triangles": 4678
+    },
+    {
+      "cell": [
+        -10,
+        -10
+      ],
+      "file": "skyline/vilnius_skyline_-10_-10.cdae",
+      "origin_m": [
+        -5000.0,
+        -5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 280
+    },
+    {
+      "cell": [
+        -10,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-10_-5.cdae",
+      "origin_m": [
+        -5000.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 794
+    },
+    {
+      "cell": [
+        -10,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-10_-4.cdae",
+      "origin_m": [
+        -5000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 1966
+    },
+    {
+      "cell": [
+        -10,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-10_-3.cdae",
+      "origin_m": [
+        -5000.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 152
+    },
+    {
+      "cell": [
+        -10,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_-10_-2.cdae",
+      "origin_m": [
+        -5000.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 552
+    },
+    {
+      "cell": [
+        -10,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-10_-1.cdae",
+      "origin_m": [
+        -5000.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 84
+    },
+    {
+      "cell": [
+        -10,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_-10_0.cdae",
+      "origin_m": [
+        -5000.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 1183
+    },
+    {
+      "cell": [
+        -10,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_-10_1.cdae",
+      "origin_m": [
+        -5000.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 204
+    },
+    {
+      "cell": [
+        -9,
+        -6
+      ],
+      "file": "skyline/vilnius_skyline_-9_-6.cdae",
+      "origin_m": [
+        -4500.0,
+        -3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 54
+    },
+    {
+      "cell": [
+        -9,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-9_-5.cdae",
+      "origin_m": [
+        -4500.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 43,
+      "triangles": 5765
+    },
+    {
+      "cell": [
+        -9,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-9_-4.cdae",
+      "origin_m": [
+        -4500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 18,
+      "triangles": 2937
+    },
+    {
+      "cell": [
+        -9,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-9_-3.cdae",
+      "origin_m": [
+        -4500.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 256
+    },
+    {
+      "cell": [
+        -9,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_-9_-2.cdae",
+      "origin_m": [
+        -4500.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 10,
+      "triangles": 2738
+    },
+    {
+      "cell": [
+        -9,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-9_-1.cdae",
+      "origin_m": [
+        -4500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 1224
+    },
+    {
+      "cell": [
+        -9,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_-9_0.cdae",
+      "origin_m": [
+        -4500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 11,
+      "triangles": 2302
+    },
+    {
+      "cell": [
+        -9,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_-9_1.cdae",
+      "origin_m": [
+        -4500.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 458
+    },
+    {
+      "cell": [
+        -9,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_-9_2.cdae",
+      "origin_m": [
+        -4500.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 1703
+    },
+    {
+      "cell": [
+        -9,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-9_3.cdae",
+      "origin_m": [
+        -4500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 359
+    },
+    {
+      "cell": [
+        -9,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_-9_4.cdae",
+      "origin_m": [
+        -4500.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 288
+    },
+    {
+      "cell": [
+        -9,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_-9_5.cdae",
+      "origin_m": [
+        -4500.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 5,
+      "triangles": 1294
+    },
+    {
+      "cell": [
+        -9,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_-9_6.cdae",
+      "origin_m": [
+        -4500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 13,
+      "triangles": 3235
+    },
+    {
+      "cell": [
+        -9,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_-9_7.cdae",
+      "origin_m": [
+        -4500.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 21,
+      "triangles": 3657
+    },
+    {
+      "cell": [
+        -9,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-9_9.cdae",
+      "origin_m": [
+        -4500.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 32
+    },
+    {
+      "cell": [
+        -9,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-9_10.cdae",
+      "origin_m": [
+        -4500.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 510
+    },
+    {
+      "cell": [
+        -9,
+        11
+      ],
+      "file": "skyline/vilnius_skyline_-9_11.cdae",
+      "origin_m": [
+        -4500.0,
+        5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 19,
+      "triangles": 1652
+    },
+    {
+      "cell": [
+        -8,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-8_-5.cdae",
+      "origin_m": [
+        -4000.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 5,
+      "triangles": 843
+    },
+    {
+      "cell": [
+        -8,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_-8_-2.cdae",
+      "origin_m": [
+        -4000.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 13,
+      "triangles": 860
+    },
+    {
+      "cell": [
+        -8,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-8_-1.cdae",
+      "origin_m": [
+        -4000.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 124
+    },
+    {
+      "cell": [
+        -8,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_-8_0.cdae",
+      "origin_m": [
+        -4000.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 153
+    },
+    {
+      "cell": [
+        -8,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_-8_1.cdae",
+      "origin_m": [
+        -4000.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 1129
+    },
+    {
+      "cell": [
+        -8,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_-8_2.cdae",
+      "origin_m": [
+        -4000.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 17,
+      "triangles": 1929
+    },
+    {
+      "cell": [
+        -8,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_-8_7.cdae",
+      "origin_m": [
+        -4000.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 32,
+      "triangles": 6945
+    },
+    {
+      "cell": [
+        -8,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_-8_8.cdae",
+      "origin_m": [
+        -4000.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 17,
+      "triangles": 2416
+    },
+    {
+      "cell": [
+        -8,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-8_9.cdae",
+      "origin_m": [
+        -4000.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 404
+    },
+    {
+      "cell": [
+        -8,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-8_10.cdae",
+      "origin_m": [
+        -4000.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 40,
+      "triangles": 3802
+    },
+    {
+      "cell": [
+        -8,
+        11
+      ],
+      "file": "skyline/vilnius_skyline_-8_11.cdae",
+      "origin_m": [
+        -4000.0,
+        5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 238
+    },
+    {
+      "cell": [
+        -7,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-7_3.cdae",
+      "origin_m": [
+        -3500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 212
+    },
+    {
+      "cell": [
+        -7,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_-7_4.cdae",
+      "origin_m": [
+        -3500.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 13,
+      "triangles": 1652
+    },
+    {
+      "cell": [
+        -7,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_-7_6.cdae",
+      "origin_m": [
+        -3500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 1790
+    },
+    {
+      "cell": [
+        -7,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_-7_7.cdae",
+      "origin_m": [
+        -3500.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 11,
+      "triangles": 2014
+    },
+    {
+      "cell": [
+        -7,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_-7_8.cdae",
+      "origin_m": [
+        -3500.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 1992
+    },
+    {
+      "cell": [
+        -7,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-7_9.cdae",
+      "origin_m": [
+        -3500.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 854
+    },
+    {
+      "cell": [
+        -7,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-7_10.cdae",
+      "origin_m": [
+        -3500.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 10,
+      "triangles": 2073
+    },
+    {
+      "cell": [
+        -7,
+        11
+      ],
+      "file": "skyline/vilnius_skyline_-7_11.cdae",
+      "origin_m": [
+        -3500.0,
+        5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 64
+    },
+    {
+      "cell": [
+        -6,
+        -7
+      ],
+      "file": "skyline/vilnius_skyline_-6_-7.cdae",
+      "origin_m": [
+        -3000.0,
+        -3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 88
+    },
+    {
+      "cell": [
+        -6,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-6_-4.cdae",
+      "origin_m": [
+        -3000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 1605
+    },
+    {
+      "cell": [
+        -6,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_-6_1.cdae",
+      "origin_m": [
+        -3000.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 338
+    },
+    {
+      "cell": [
+        -6,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_-6_5.cdae",
+      "origin_m": [
+        -3000.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 23,
+      "triangles": 8714
+    },
+    {
+      "cell": [
+        -6,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_-6_6.cdae",
+      "origin_m": [
+        -3000.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 3805
+    },
+    {
+      "cell": [
+        -6,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_-6_7.cdae",
+      "origin_m": [
+        -3000.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 278
+    },
+    {
+      "cell": [
+        -6,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-6_9.cdae",
+      "origin_m": [
+        -3000.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 456
+    },
+    {
+      "cell": [
+        -6,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-6_10.cdae",
+      "origin_m": [
+        -3000.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 1170
+    },
+    {
+      "cell": [
+        -6,
+        11
+      ],
+      "file": "skyline/vilnius_skyline_-6_11.cdae",
+      "origin_m": [
+        -3000.0,
+        5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 15,
+      "triangles": 2148
+    },
+    {
+      "cell": [
+        -6,
+        12
+      ],
+      "file": "skyline/vilnius_skyline_-6_12.cdae",
+      "origin_m": [
+        -3000.0,
+        6000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 24
+    },
+    {
+      "cell": [
+        -5,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-5_3.cdae",
+      "origin_m": [
+        -2500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 1340
+    },
+    {
+      "cell": [
+        -5,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_-5_4.cdae",
+      "origin_m": [
+        -2500.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 1127
+    },
+    {
+      "cell": [
+        -5,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_-5_5.cdae",
+      "origin_m": [
+        -2500.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 26,
+      "triangles": 6423
+    },
+    {
+      "cell": [
+        -5,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_-5_6.cdae",
+      "origin_m": [
+        -2500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 4382
+    },
+    {
+      "cell": [
+        -5,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_-5_7.cdae",
+      "origin_m": [
+        -2500.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 764
+    },
+    {
+      "cell": [
+        -5,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_-5_8.cdae",
+      "origin_m": [
+        -2500.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 188
+    },
+    {
+      "cell": [
+        -5,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-5_9.cdae",
+      "origin_m": [
+        -2500.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 1085
+    },
+    {
+      "cell": [
+        -5,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-5_10.cdae",
+      "origin_m": [
+        -2500.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 104
+    },
+    {
+      "cell": [
+        -5,
+        11
+      ],
+      "file": "skyline/vilnius_skyline_-5_11.cdae",
+      "origin_m": [
+        -2500.0,
+        5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 204
+    },
+    {
+      "cell": [
+        -4,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-4_-5.cdae",
+      "origin_m": [
+        -2000.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 273
+    },
+    {
+      "cell": [
+        -4,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-4_-4.cdae",
+      "origin_m": [
+        -2000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 2280
+    },
+    {
+      "cell": [
+        -4,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-4_-3.cdae",
+      "origin_m": [
+        -2000.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 14,
+      "triangles": 2184
+    },
+    {
+      "cell": [
+        -4,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_-4_-2.cdae",
+      "origin_m": [
+        -2000.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 37,
+      "triangles": 2925
+    },
+    {
+      "cell": [
+        -4,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-4_-1.cdae",
+      "origin_m": [
+        -2000.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 28
+    },
+    {
+      "cell": [
+        -4,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_-4_2.cdae",
+      "origin_m": [
+        -2000.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 160
+    },
+    {
+      "cell": [
+        -4,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-4_3.cdae",
+      "origin_m": [
+        -2000.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 39,
+      "triangles": 3473
+    },
+    {
+      "cell": [
+        -4,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_-4_4.cdae",
+      "origin_m": [
+        -2000.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 357
+    },
+    {
+      "cell": [
+        -4,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_-4_5.cdae",
+      "origin_m": [
+        -2000.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 21,
+      "triangles": 4341
+    },
+    {
+      "cell": [
+        -4,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_-4_6.cdae",
+      "origin_m": [
+        -2000.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 1494
+    },
+    {
+      "cell": [
+        -4,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_-4_7.cdae",
+      "origin_m": [
+        -2000.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 248
+    },
+    {
+      "cell": [
+        -4,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_-4_8.cdae",
+      "origin_m": [
+        -2000.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 27,
+      "triangles": 2652
+    },
+    {
+      "cell": [
+        -4,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-4_9.cdae",
+      "origin_m": [
+        -2000.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 280
+    },
+    {
+      "cell": [
+        -4,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-4_10.cdae",
+      "origin_m": [
+        -2000.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 562
+    },
+    {
+      "cell": [
+        -3,
+        -13
+      ],
+      "file": "skyline/vilnius_skyline_-3_-13.cdae",
+      "origin_m": [
+        -1500.0,
+        -6500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 80
+    },
+    {
+      "cell": [
+        -3,
+        -6
+      ],
+      "file": "skyline/vilnius_skyline_-3_-6.cdae",
+      "origin_m": [
+        -1500.0,
+        -3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 622
+    },
+    {
+      "cell": [
+        -3,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-3_-4.cdae",
+      "origin_m": [
+        -1500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 1122
+    },
+    {
+      "cell": [
+        -3,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-3_-3.cdae",
+      "origin_m": [
+        -1500.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 34,
+      "triangles": 4065
+    },
+    {
+      "cell": [
+        -3,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_-3_-2.cdae",
+      "origin_m": [
+        -1500.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 53,
+      "triangles": 6097
+    },
+    {
+      "cell": [
+        -3,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-3_-1.cdae",
+      "origin_m": [
+        -1500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 33,
+      "triangles": 3799
+    },
+    {
+      "cell": [
+        -3,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_-3_0.cdae",
+      "origin_m": [
+        -1500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 1768
+    },
+    {
+      "cell": [
+        -3,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_-3_1.cdae",
+      "origin_m": [
+        -1500.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 1302
+    },
+    {
+      "cell": [
+        -3,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_-3_2.cdae",
+      "origin_m": [
+        -1500.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 1092
+    },
+    {
+      "cell": [
+        -3,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-3_3.cdae",
+      "origin_m": [
+        -1500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 403
+    },
+    {
+      "cell": [
+        -3,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_-3_6.cdae",
+      "origin_m": [
+        -1500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 26,
+      "triangles": 6494
+    },
+    {
+      "cell": [
+        -3,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_-3_7.cdae",
+      "origin_m": [
+        -1500.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 152
+    },
+    {
+      "cell": [
+        -3,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_-3_8.cdae",
+      "origin_m": [
+        -1500.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 987
+    },
+    {
+      "cell": [
+        -3,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-3_9.cdae",
+      "origin_m": [
+        -1500.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 2381
+    },
+    {
+      "cell": [
+        -3,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-3_10.cdae",
+      "origin_m": [
+        -1500.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 358
+    },
+    {
+      "cell": [
+        -3,
+        12
+      ],
+      "file": "skyline/vilnius_skyline_-3_12.cdae",
+      "origin_m": [
+        -1500.0,
+        6000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 255
+    },
+    {
+      "cell": [
+        -3,
+        14
+      ],
+      "file": "skyline/vilnius_skyline_-3_14.cdae",
+      "origin_m": [
+        -1500.0,
+        7000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 98
+    },
+    {
+      "cell": [
+        -2,
+        -11
+      ],
+      "file": "skyline/vilnius_skyline_-2_-11.cdae",
+      "origin_m": [
+        -1000.0,
+        -5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 176
+    },
+    {
+      "cell": [
+        -2,
+        -8
+      ],
+      "file": "skyline/vilnius_skyline_-2_-8.cdae",
+      "origin_m": [
+        -1000.0,
+        -4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 512
+    },
+    {
+      "cell": [
+        -2,
+        -6
+      ],
+      "file": "skyline/vilnius_skyline_-2_-6.cdae",
+      "origin_m": [
+        -1000.0,
+        -3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 1248
+    },
+    {
+      "cell": [
+        -2,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_-2_-5.cdae",
+      "origin_m": [
+        -1000.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 317
+    },
+    {
+      "cell": [
+        -2,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-2_-4.cdae",
+      "origin_m": [
+        -1000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 46,
+      "triangles": 5365
+    },
+    {
+      "cell": [
+        -2,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-2_-3.cdae",
+      "origin_m": [
+        -1000.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 112,
+      "triangles": 14377
+    },
+    {
+      "cell": [
+        -2,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_-2_-2.cdae",
+      "origin_m": [
+        -1000.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 114,
+      "triangles": 22243
+    },
+    {
+      "cell": [
+        -2,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-2_-1.cdae",
+      "origin_m": [
+        -1000.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 43,
+      "triangles": 10212
+    },
+    {
+      "cell": [
+        -2,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_-2_0.cdae",
+      "origin_m": [
+        -1000.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 5,
+      "triangles": 912
+    },
+    {
+      "cell": [
+        -2,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_-2_1.cdae",
+      "origin_m": [
+        -1000.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 3817
+    },
+    {
+      "cell": [
+        -2,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_-2_2.cdae",
+      "origin_m": [
+        -1000.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 13,
+      "triangles": 6998
+    },
+    {
+      "cell": [
+        -2,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-2_3.cdae",
+      "origin_m": [
+        -1000.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 98
+    },
+    {
+      "cell": [
+        -2,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_-2_5.cdae",
+      "origin_m": [
+        -1000.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 751
+    },
+    {
+      "cell": [
+        -2,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_-2_8.cdae",
+      "origin_m": [
+        -1000.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 140
+    },
+    {
+      "cell": [
+        -2,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-2_9.cdae",
+      "origin_m": [
+        -1000.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 1098
+    },
+    {
+      "cell": [
+        -2,
+        11
+      ],
+      "file": "skyline/vilnius_skyline_-2_11.cdae",
+      "origin_m": [
+        -1000.0,
+        5500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 23,
+      "triangles": 4386
+    },
+    {
+      "cell": [
+        -2,
+        12
+      ],
+      "file": "skyline/vilnius_skyline_-2_12.cdae",
+      "origin_m": [
+        -1000.0,
+        6000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 13,
+      "triangles": 1836
+    },
+    {
+      "cell": [
+        -2,
+        14
+      ],
+      "file": "skyline/vilnius_skyline_-2_14.cdae",
+      "origin_m": [
+        -1000.0,
+        7000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 392
+    },
+    {
+      "cell": [
+        -1,
+        -7
+      ],
+      "file": "skyline/vilnius_skyline_-1_-7.cdae",
+      "origin_m": [
+        -500.0,
+        -3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 5,
+      "triangles": 564
+    },
+    {
+      "cell": [
+        -1,
+        -6
+      ],
+      "file": "skyline/vilnius_skyline_-1_-6.cdae",
+      "origin_m": [
+        -500.0,
+        -3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 1818
+    },
+    {
+      "cell": [
+        -1,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_-1_-4.cdae",
+      "origin_m": [
+        -500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 92,
+      "triangles": 14010
+    },
+    {
+      "cell": [
+        -1,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_-1_-3.cdae",
+      "origin_m": [
+        -500.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 151,
+      "triangles": 17970
+    },
+    {
+      "cell": [
+        -1,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_-1_-2.cdae",
+      "origin_m": [
+        -500.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 106,
+      "triangles": 14281
+    },
+    {
+      "cell": [
+        -1,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_-1_-1.cdae",
+      "origin_m": [
+        -500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 50,
+      "triangles": 8892
+    },
+    {
+      "cell": [
+        -1,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_-1_0.cdae",
+      "origin_m": [
+        -500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 17,
+      "triangles": 4804
+    },
+    {
+      "cell": [
+        -1,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_-1_1.cdae",
+      "origin_m": [
+        -500.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 654
+    },
+    {
+      "cell": [
+        -1,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_-1_2.cdae",
+      "origin_m": [
+        -500.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 16,
+      "triangles": 23290
+    },
+    {
+      "cell": [
+        -1,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_-1_3.cdae",
+      "origin_m": [
+        -500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 3092
+    },
+    {
+      "cell": [
+        -1,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_-1_6.cdae",
+      "origin_m": [
+        -500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 36
+    },
+    {
+      "cell": [
+        -1,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_-1_8.cdae",
+      "origin_m": [
+        -500.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 145
+    },
+    {
+      "cell": [
+        -1,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_-1_9.cdae",
+      "origin_m": [
+        -500.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 340
+    },
+    {
+      "cell": [
+        -1,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_-1_10.cdae",
+      "origin_m": [
+        -500.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 314
+    },
+    {
+      "cell": [
+        -1,
+        12
+      ],
+      "file": "skyline/vilnius_skyline_-1_12.cdae",
+      "origin_m": [
+        -500.0,
+        6000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 825
+    },
+    {
+      "cell": [
+        -1,
+        13
+      ],
+      "file": "skyline/vilnius_skyline_-1_13.cdae",
+      "origin_m": [
+        -500.0,
+        6500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 143
+    },
+    {
+      "cell": [
+        0,
+        -7
+      ],
+      "file": "skyline/vilnius_skyline_0_-7.cdae",
+      "origin_m": [
+        0.0,
+        -3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 2261
+    },
+    {
+      "cell": [
+        0,
+        -6
+      ],
+      "file": "skyline/vilnius_skyline_0_-6.cdae",
+      "origin_m": [
+        0.0,
+        -3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 17,
+      "triangles": 4102
+    },
+    {
+      "cell": [
+        0,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_0_-5.cdae",
+      "origin_m": [
+        0.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 64
+    },
+    {
+      "cell": [
+        0,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_0_-4.cdae",
+      "origin_m": [
+        0.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 72,
+      "triangles": 10755
+    },
+    {
+      "cell": [
+        0,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_0_-3.cdae",
+      "origin_m": [
+        0.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 87,
+      "triangles": 12595
+    },
+    {
+      "cell": [
+        0,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_0_-2.cdae",
+      "origin_m": [
+        0.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 23,
+      "triangles": 6227
+    },
+    {
+      "cell": [
+        0,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_0_-1.cdae",
+      "origin_m": [
+        0.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 2562
+    },
+    {
+      "cell": [
+        0,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_0_0.cdae",
+      "origin_m": [
+        0.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 468
+    },
+    {
+      "cell": [
+        0,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_0_1.cdae",
+      "origin_m": [
+        0.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 22,
+      "triangles": 2143
+    },
+    {
+      "cell": [
+        0,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_0_2.cdae",
+      "origin_m": [
+        0.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 10,
+      "triangles": 40071
+    },
+    {
+      "cell": [
+        0,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_0_3.cdae",
+      "origin_m": [
+        0.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 381
+    },
+    {
+      "cell": [
+        0,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_0_4.cdae",
+      "origin_m": [
+        0.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 1206
+    },
+    {
+      "cell": [
+        0,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_0_5.cdae",
+      "origin_m": [
+        0.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 728
+    },
+    {
+      "cell": [
+        0,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_0_7.cdae",
+      "origin_m": [
+        0.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 1071
+    },
+    {
+      "cell": [
+        0,
+        9
+      ],
+      "file": "skyline/vilnius_skyline_0_9.cdae",
+      "origin_m": [
+        0.0,
+        4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 85
+    },
+    {
+      "cell": [
+        1,
+        -7
+      ],
+      "file": "skyline/vilnius_skyline_1_-7.cdae",
+      "origin_m": [
+        500.0,
+        -3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 55
+    },
+    {
+      "cell": [
+        1,
+        -6
+      ],
+      "file": "skyline/vilnius_skyline_1_-6.cdae",
+      "origin_m": [
+        500.0,
+        -3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 364
+    },
+    {
+      "cell": [
+        1,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_1_-5.cdae",
+      "origin_m": [
+        500.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 10,
+      "triangles": 1090
+    },
+    {
+      "cell": [
+        1,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_1_-4.cdae",
+      "origin_m": [
+        500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 39,
+      "triangles": 5280
+    },
+    {
+      "cell": [
+        1,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_1_-3.cdae",
+      "origin_m": [
+        500.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 104,
+      "triangles": 20280
+    },
+    {
+      "cell": [
+        1,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_1_-2.cdae",
+      "origin_m": [
+        500.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 4320
+    },
+    {
+      "cell": [
+        1,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_1_-1.cdae",
+      "origin_m": [
+        500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 16426
+    },
+    {
+      "cell": [
+        1,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_1_0.cdae",
+      "origin_m": [
+        500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 2931
+    },
+    {
+      "cell": [
+        1,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_1_1.cdae",
+      "origin_m": [
+        500.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 17,
+      "triangles": 2539
+    },
+    {
+      "cell": [
+        1,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_1_2.cdae",
+      "origin_m": [
+        500.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 17,
+      "triangles": 3077
+    },
+    {
+      "cell": [
+        1,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_1_3.cdae",
+      "origin_m": [
+        500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 14,
+      "triangles": 3216
+    },
+    {
+      "cell": [
+        1,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_1_5.cdae",
+      "origin_m": [
+        500.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 1102
+    },
+    {
+      "cell": [
+        1,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_1_6.cdae",
+      "origin_m": [
+        500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 792
+    },
+    {
+      "cell": [
+        1,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_1_8.cdae",
+      "origin_m": [
+        500.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 9,
+      "triangles": 618
+    },
+    {
+      "cell": [
+        2,
+        -9
+      ],
+      "file": "skyline/vilnius_skyline_2_-9.cdae",
+      "origin_m": [
+        1000.0,
+        -4500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 511
+    },
+    {
+      "cell": [
+        2,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_2_-5.cdae",
+      "origin_m": [
+        1000.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 1058
+    },
+    {
+      "cell": [
+        2,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_2_-4.cdae",
+      "origin_m": [
+        1000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 14,
+      "triangles": 1340
+    },
+    {
+      "cell": [
+        2,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_2_-3.cdae",
+      "origin_m": [
+        1000.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 3449
+    },
+    {
+      "cell": [
+        2,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_2_-2.cdae",
+      "origin_m": [
+        1000.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 228
+    },
+    {
+      "cell": [
+        2,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_2_-1.cdae",
+      "origin_m": [
+        1000.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 56
+    },
+    {
+      "cell": [
+        2,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_2_1.cdae",
+      "origin_m": [
+        1000.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 447
+    },
+    {
+      "cell": [
+        2,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_2_2.cdae",
+      "origin_m": [
+        1000.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 1396
+    },
+    {
+      "cell": [
+        2,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_2_3.cdae",
+      "origin_m": [
+        1000.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 1252
+    },
+    {
+      "cell": [
+        2,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_2_4.cdae",
+      "origin_m": [
+        1000.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 12,
+      "triangles": 1997
+    },
+    {
+      "cell": [
+        2,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_2_7.cdae",
+      "origin_m": [
+        1000.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 8,
+      "triangles": 1460
+    },
+    {
+      "cell": [
+        2,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_2_8.cdae",
+      "origin_m": [
+        1000.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 100
+    },
+    {
+      "cell": [
+        3,
+        -13
+      ],
+      "file": "skyline/vilnius_skyline_3_-13.cdae",
+      "origin_m": [
+        1500.0,
+        -6500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 3472
+    },
+    {
+      "cell": [
+        3,
+        -6
+      ],
+      "file": "skyline/vilnius_skyline_3_-6.cdae",
+      "origin_m": [
+        1500.0,
+        -3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 108
+    },
+    {
+      "cell": [
+        3,
+        -5
+      ],
+      "file": "skyline/vilnius_skyline_3_-5.cdae",
+      "origin_m": [
+        1500.0,
+        -2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 727
+    },
+    {
+      "cell": [
+        3,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_3_-2.cdae",
+      "origin_m": [
+        1500.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 618
+    },
+    {
+      "cell": [
+        3,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_3_-1.cdae",
+      "origin_m": [
+        1500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 26,
+      "triangles": 3631
+    },
+    {
+      "cell": [
+        3,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_3_0.cdae",
+      "origin_m": [
+        1500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 114
+    },
+    {
+      "cell": [
+        3,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_3_1.cdae",
+      "origin_m": [
+        1500.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 2395
+    },
+    {
+      "cell": [
+        3,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_3_3.cdae",
+      "origin_m": [
+        1500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 558
+    },
+    {
+      "cell": [
+        3,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_3_4.cdae",
+      "origin_m": [
+        1500.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 155
+    },
+    {
+      "cell": [
+        3,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_3_5.cdae",
+      "origin_m": [
+        1500.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 333
+    },
+    {
+      "cell": [
+        3,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_3_7.cdae",
+      "origin_m": [
+        1500.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 102
+    },
+    {
+      "cell": [
+        4,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_4_-4.cdae",
+      "origin_m": [
+        2000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 103
+    },
+    {
+      "cell": [
+        4,
+        -3
+      ],
+      "file": "skyline/vilnius_skyline_4_-3.cdae",
+      "origin_m": [
+        2000.0,
+        -1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 192
+    },
+    {
+      "cell": [
+        4,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_4_-1.cdae",
+      "origin_m": [
+        2000.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 579
+    },
+    {
+      "cell": [
+        4,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_4_0.cdae",
+      "origin_m": [
+        2000.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 189
+    },
+    {
+      "cell": [
+        4,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_4_1.cdae",
+      "origin_m": [
+        2000.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 322
+    },
+    {
+      "cell": [
+        4,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_4_2.cdae",
+      "origin_m": [
+        2000.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 14,
+      "triangles": 1902
+    },
+    {
+      "cell": [
+        4,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_4_3.cdae",
+      "origin_m": [
+        2000.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 14,
+      "triangles": 3354
+    },
+    {
+      "cell": [
+        4,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_4_5.cdae",
+      "origin_m": [
+        2000.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 56
+    },
+    {
+      "cell": [
+        4,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_4_6.cdae",
+      "origin_m": [
+        2000.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 422
+    },
+    {
+      "cell": [
+        5,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_5_-1.cdae",
+      "origin_m": [
+        2500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 252
+    },
+    {
+      "cell": [
+        5,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_5_0.cdae",
+      "origin_m": [
+        2500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 334
+    },
+    {
+      "cell": [
+        5,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_5_3.cdae",
+      "origin_m": [
+        2500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 15,
+      "triangles": 839
+    },
+    {
+      "cell": [
+        5,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_5_5.cdae",
+      "origin_m": [
+        2500.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 834
+    },
+    {
+      "cell": [
+        5,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_5_6.cdae",
+      "origin_m": [
+        2500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 11,
+      "triangles": 1922
+    },
+    {
+      "cell": [
+        5,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_5_7.cdae",
+      "origin_m": [
+        2500.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 266
+    },
+    {
+      "cell": [
+        5,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_5_8.cdae",
+      "origin_m": [
+        2500.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 690
+    },
+    {
+      "cell": [
+        5,
+        13
+      ],
+      "file": "skyline/vilnius_skyline_5_13.cdae",
+      "origin_m": [
+        2500.0,
+        6500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 44
+    },
+    {
+      "cell": [
+        6,
+        4
+      ],
+      "file": "skyline/vilnius_skyline_6_4.cdae",
+      "origin_m": [
+        3000.0,
+        2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 132
+    },
+    {
+      "cell": [
+        6,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_6_6.cdae",
+      "origin_m": [
+        3000.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 268
+    },
+    {
+      "cell": [
+        6,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_6_8.cdae",
+      "origin_m": [
+        3000.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 1683
+    },
+    {
+      "cell": [
+        7,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_7_6.cdae",
+      "origin_m": [
+        3500.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 5,
+      "triangles": 396
+    },
+    {
+      "cell": [
+        7,
+        7
+      ],
+      "file": "skyline/vilnius_skyline_7_7.cdae",
+      "origin_m": [
+        3500.0,
+        3500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 7,
+      "triangles": 941
+    },
+    {
+      "cell": [
+        7,
+        8
+      ],
+      "file": "skyline/vilnius_skyline_7_8.cdae",
+      "origin_m": [
+        3500.0,
+        4000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 1026
+    },
+    {
+      "cell": [
+        7,
+        14
+      ],
+      "file": "skyline/vilnius_skyline_7_14.cdae",
+      "origin_m": [
+        3500.0,
+        7000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 100
+    },
+    {
+      "cell": [
+        8,
+        6
+      ],
+      "file": "skyline/vilnius_skyline_8_6.cdae",
+      "origin_m": [
+        4000.0,
+        3000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 64
+    },
+    {
+      "cell": [
+        8,
+        10
+      ],
+      "file": "skyline/vilnius_skyline_8_10.cdae",
+      "origin_m": [
+        4000.0,
+        5000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 97
+    },
+    {
+      "cell": [
+        9,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_9_-4.cdae",
+      "origin_m": [
+        4500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 391
+    },
+    {
+      "cell": [
+        9,
+        14
+      ],
+      "file": "skyline/vilnius_skyline_9_14.cdae",
+      "origin_m": [
+        4500.0,
+        7000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 20
+    },
+    {
+      "cell": [
+        9,
+        15
+      ],
+      "file": "skyline/vilnius_skyline_9_15.cdae",
+      "origin_m": [
+        4500.0,
+        7500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 28
+    },
+    {
+      "cell": [
+        10,
+        -12
+      ],
+      "file": "skyline/vilnius_skyline_10_-12.cdae",
+      "origin_m": [
+        5000.0,
+        -6000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 16
+    },
+    {
+      "cell": [
+        10,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_10_-4.cdae",
+      "origin_m": [
+        5000.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 89
+    },
+    {
+      "cell": [
+        11,
+        -4
+      ],
+      "file": "skyline/vilnius_skyline_11_-4.cdae",
+      "origin_m": [
+        5500.0,
+        -2000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 3,
+      "triangles": 206
+    },
+    {
+      "cell": [
+        15,
+        1
+      ],
+      "file": "skyline/vilnius_skyline_15_1.cdae",
+      "origin_m": [
+        7500.0,
+        500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 12
+    },
+    {
+      "cell": [
+        15,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_15_3.cdae",
+      "origin_m": [
+        7500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 329
+    },
+    {
+      "cell": [
+        16,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_16_2.cdae",
+      "origin_m": [
+        8000.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 34
+    },
+    {
+      "cell": [
+        17,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_17_-2.cdae",
+      "origin_m": [
+        8500.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 112
+    },
+    {
+      "cell": [
+        17,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_17_-1.cdae",
+      "origin_m": [
+        8500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 1022
+    },
+    {
+      "cell": [
+        17,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_17_0.cdae",
+      "origin_m": [
+        8500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 90
+    },
+    {
+      "cell": [
+        17,
+        2
+      ],
+      "file": "skyline/vilnius_skyline_17_2.cdae",
+      "origin_m": [
+        8500.0,
+        1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 50
+    },
+    {
+      "cell": [
+        17,
+        3
+      ],
+      "file": "skyline/vilnius_skyline_17_3.cdae",
+      "origin_m": [
+        8500.0,
+        1500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 92
+    },
+    {
+      "cell": [
+        17,
+        5
+      ],
+      "file": "skyline/vilnius_skyline_17_5.cdae",
+      "origin_m": [
+        8500.0,
+        2500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 2,
+      "triangles": 122
+    },
+    {
+      "cell": [
+        18,
+        -2
+      ],
+      "file": "skyline/vilnius_skyline_18_-2.cdae",
+      "origin_m": [
+        9000.0,
+        -1000.0
+      ],
+      "size_m": 500.0,
+      "buildings": 19,
+      "triangles": 3072
+    },
+    {
+      "cell": [
+        18,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_18_-1.cdae",
+      "origin_m": [
+        9000.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 6,
+      "triangles": 1562
+    },
+    {
+      "cell": [
+        18,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_18_0.cdae",
+      "origin_m": [
+        9000.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 4,
+      "triangles": 1370
+    },
+    {
+      "cell": [
+        19,
+        -1
+      ],
+      "file": "skyline/vilnius_skyline_19_-1.cdae",
+      "origin_m": [
+        9500.0,
+        -500.0
+      ],
+      "size_m": 500.0,
+      "buildings": 14,
+      "triangles": 3215
+    },
+    {
+      "cell": [
+        19,
+        0
+      ],
+      "file": "skyline/vilnius_skyline_19_0.cdae",
+      "origin_m": [
+        9500.0,
+        0.0
+      ],
+      "size_m": 500.0,
+      "buildings": 1,
+      "triangles": 304
+    }
+  ]
+}

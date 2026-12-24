@@ -1,0 +1,55 @@
+{
+  "entries": [
+    {
+      "id": "gf_4_0_01",
+      "file": "ground_floor/gf_4_0_01.cdae",
+      "origin_m": [
+        1000.0,
+        200.46
+      ],
+      "size_m": 119.01,
+      "collide": false,
+      "radius_m": 450.0,
+      "version": 2
+    }
+  ],
+  "walls": [
+    [
+      54.6891095,
+      25.2951974,
+      54.6889612,
+      25.2953823
+    ],
+    [
+      54.6890132,
+      25.2955037,
+      54.6891593,
+      25.295319
+    ],
+    [
+      54.6891597,
+      25.2953158,
+      54.6891119,
+      25.2951976
+    ],
+    [
+      54.6889641,
+      25.295393,
+      54.6890113,
+      25.2955031
+    ]
+  ],
+  "fronts": [],
+  "cuts": [],
+  "log": [
+    "[facades] 1 chunks read",
+    "[facades] 24 walls",
+    "[facades] 0 street fronts (0 m), 4 courtyard fronts (59 m); openings {'window': 19, 'door': 1}",
+    "[facades] 0 shop rooms, 0 after OpenStreetMap (0 too shallow, still a picture): ",
+    "[facades] 0 fronts after their street photos",
+    "[facades] wall colours of 1 buildings from {'sun': 1}",
+    "[facades] roofs, m2, gutters and ridges m: metal 88, gutters 86, clay 209, ridges 51, chimneys 4",
+    "[facades] left as photo: 1 modern blocks; Dainų slėnis",
+    "[facades] 1 shapes: 864 triangles (409 from afar), 0.2 MB"
+  ]
+}

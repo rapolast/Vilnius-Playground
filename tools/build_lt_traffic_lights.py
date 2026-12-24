@@ -65,7 +65,12 @@ HEAD_TOP_Z = 2.98           # (asserted by the build: the kerb housing's top)
 SIGN_FLOOR_Z = 3.35
 MAST_TOP_Z = STRAIGHT_TOP
 
-VARIANTS = ("lt_tl_pole_plain", "lt_tl_pole_arrow", "lt_tl_cantilever_plain", "lt_tl_cantilever_backplate")
+# arm lengths besides the 5.75 m one (server/vilniustrafficlights.py ARMS_M, round_qa_dec23): lt_tl_cantilever_*_a<cm>
+sys.path.insert(0, str(REPO_ROOT / "server"))
+from vilniustrafficlights import ARM_HEAD_IN_M, ARMS_M, TWO_HEADS_M  # noqa: E402
+LANE_M = 3.25               # the second head of a long arm: over the next lane
+BASE_VARIANTS = ("lt_tl_pole_plain", "lt_tl_pole_arrow", "lt_tl_cantilever_plain", "lt_tl_cantilever_backplate")
+VARIANTS = BASE_VARIANTS + tuple(f"{v}_a{round(m * 100)}" for m in ARMS_M[1:] for v in BASE_VARIANTS[2:])
 
 
 # ---------------------------------------------------------------- stock lens
@@ -139,6 +144,26 @@ def _lamps(head):
         lamps[i:i + 2] = [((lo + hi) / 2, (hi - lo) / 2)]
     assert len(lamps) == 3, f"expected 3 lamps, got {lamps}"
     return xc, yf, lamps
+
+
+def _lens_from_built(folder: Path, lod: str):
+    """_lens' two heads read back from a built lt_tl_cantilever_plain.dae (its lens block is the kerb head, moved, then
+    the overhead one in the stock place): for a machine without the game's files. _kerb_head moves the kerb head to the
+    same place whatever its start."""
+    root = ET.parse(folder / "lt_tl_cantilever_plain.dae").getroot()
+    geom = next(g for g in root.findall(".//c:library_geometries/c:geometry", NS) if g.get("id").endswith(lod))
+    gid, mesh = geom.get("id"), geom.find("c:mesh", NS)
+
+    def src(sid, k):
+        s = mesh.find(f".//c:source[@id='{gid}-{sid}']", NS)
+        return np.array(s.find("c:float_array", NS).text.split(), float).reshape(-1, k)
+    tri = next(t for t in mesh.findall("c:triangles", NS) if t.get("material") == LENS_MAT)
+    i = np.array(tri.find("c:p", NS).text.split(), int).reshape(-1, 4)[:, 0]
+    P, N, C, U = (a[i] for a in (src("positions", 3), src("normals", 3), src("colors", 3), src("map1", 2)))
+    cx = np.repeat(P.reshape(-1, 3, 3).mean(1)[:, 0], 3)
+    out = {k: {"pos": P[s], "nrm": N[s], "col": C[s], "uv": U[s]} for k, s in (("kerb", cx > -2.0), ("over", cx <= -2.0))}
+    out["kerb"]["pos"] = out["kerb"]["pos"] - np.array([0.0, 0.0, KERB_DZ])
+    return out
 
 
 def _moved(head, d):
@@ -266,15 +291,23 @@ def build_variant(name, kerb, over):
     parts.cylinder(MAT_GALV, (0, 0, -0.30), (0, 0, top), r, seg=14)
     parts.cylinder(MAT_GALV, (0, 0, top), (0, 0, top + 0.04), r * 1.15, seg=14)     # cap
     parts.box(MAT_GALV, -0.17, -0.17, -0.02, 0.17, 0.17, 0.03)                     # base flange
+    name, _, cm = name.partition("_a") if cant else (name, "", "")
+    arm = int(cm) / 100.0 if cm else ARM_LEN
     backplate = name.endswith("_backplate")
     lens, zt = _kerb_head(parts, kerb, r, backplate=backplate, arrow=name == "lt_tl_pole_arrow")
     assert abs(zt - HEAD_TOP_Z) < 0.04, f"kerb head top {zt:.3f} != {HEAD_TOP_Z}"
     lenses.append(lens)
     if cant:
-        parts.cylinder(MAT_GALV, (0.0, ARM_Y, ARM_Z), (-ARM_LEN, ARM_Y, ARM_Z), 0.065, seg=10)
-        parts.cylinder(MAT_GALV, (0.0, ARM_Y, ARM_Z - 0.95), (-2.3, ARM_Y, ARM_Z - 0.05), 0.03, seg=8)   # tie rod
-        _head(parts, over, backplate=backplate, hanger_to=ARM_Z - 0.04)
-        lenses.append(over)
+        parts.cylinder(MAT_GALV, (0.0, ARM_Y, ARM_Z), (-arm, ARM_Y, ARM_Z), 0.065 if arm < 8 else 0.08, seg=10)
+        rod = 2.3 * min(1.6, arm / ARM_LEN)
+        parts.cylinder(MAT_GALV, (0.0, ARM_Y, ARM_Z - 0.95), (-rod, ARM_Y, ARM_Z - 0.05), 0.03, seg=8)   # tie rod
+        xo = _lamps(over)[0]
+        spots = [xo] if not cm else [-(arm - ARM_HEAD_IN_M)] + ([-(arm - ARM_HEAD_IN_M - LANE_M)] if arm >= TWO_HEADS_M
+                                                                else [])
+        for x in spots:
+            lens = _moved(over, (x - xo, 0.0, 0.0))
+            _head(parts, lens, backplate=backplate, hanger_to=ARM_Z - 0.04)
+            lenses.append(lens)
     return parts, lenses
 
 
@@ -378,7 +411,7 @@ def check(out_dir: Path, stock_bytes: bytes | None = None) -> list[str]:
     stock_uv = None
     if stock_bytes is not None:
         st = _lens(stock_bytes, "_L250")
-        stock_uv = np.concatenate([st["kerb"]["uv"], st["over"]["uv"]])
+        stock_uv = np.concatenate([st["kerb"]["uv"], st["over"]["uv"], st["over"]["uv"]])
     for v in VARIANTS:
         p = out_dir / f"{v}.dae"
         if not p.is_file():
@@ -412,14 +445,16 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--game-content", default=str(GAME_CONTENT))
     ap.add_argument("--out", action="append", help="output folder (repeatable; default the repo mod folder)")
+    ap.add_argument("--from-built", help="take the lens mesh from the built heads in this folder instead of the game")
     ap.add_argument("--check", help="only check the .dae files in this folder")
     a = ap.parse_args(argv)
-    stock = _stock_dae_bytes(Path(a.game_content))
+    stock = None if a.from_built else _stock_dae_bytes(Path(a.game_content))
     if a.check:
         probs = check(Path(a.check), stock)
-        print("\n".join(probs) if probs else "OK: 4 variants, instanced_trafficlight bound, stock lens UVs intact")
+        print("\n".join(probs) if probs else f"OK: {len(VARIANTS)} variants, instanced_trafficlight bound, stock lens UVs intact")
         return 1 if probs else 0
-    l250, l30 = _lens(stock, "_L250"), _lens(stock, "_L30")
+    l250, l30 = ([_lens_from_built(Path(a.from_built), k) for k in ("_L250", "_L30")] if a.from_built else
+                 [_lens(stock, k) for k in ("_L250", "_L30")])
     outs = [Path(o) for o in (a.out or [str(REPO_OUT)])]
     report = {}
     for v in VARIANTS:

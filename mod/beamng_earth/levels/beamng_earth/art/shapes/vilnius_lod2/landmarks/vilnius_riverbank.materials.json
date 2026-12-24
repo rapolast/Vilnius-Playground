@@ -1,0 +1,112 @@
+{
+  "vilnius_quay_slabs": {
+    "name": "vilnius_quay_slabs",
+    "mapTo": "vilnius_quay_slabs",
+    "class": "Material",
+    "persistentId": "vilnius-quay-vilnius_quay_slabs",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/concrete/slabs_brutalist/t_slabs_brutalist_b.color.dds",
+        "normalMap": "/assets/materials/tileable/concrete/slabs_brutalist/t_slabs_brutalist_nm.normal.dds",
+        "baseColorFactor": [
+          0.5,
+          0.5,
+          0.5,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "useAnisotropic": true,
+        "roughnessMap": "/assets/materials/tileable/concrete/slabs_brutalist/t_slabs_brutalist_r.data.dds",
+        "ambientOcclusionMap": "/assets/materials/tileable/concrete/slabs_brutalist/t_slabs_brutalist_ao.data.dds"
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "groundmodelName": "CONCRETE"
+  },
+  "vilnius_quay_edge": {
+    "name": "vilnius_quay_edge",
+    "mapTo": "vilnius_quay_edge",
+    "class": "Material",
+    "persistentId": "vilnius-quay-vilnius_quay_edge",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_b.color.dds",
+        "normalMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_nm.normal.dds",
+        "baseColorFactor": [
+          0.86,
+          0.84,
+          0.79,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "useAnisotropic": true,
+        "roughnessMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_r.data.dds",
+        "ambientOcclusionMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_ao.data.dds"
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "groundmodelName": "CONCRETE"
+  },
+  "vilnius_quay_wall": {
+    "name": "vilnius_quay_wall",
+    "mapTo": "vilnius_quay_wall",
+    "class": "Material",
+    "persistentId": "vilnius-quay-vilnius_quay_wall",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/concrete/concrete_insitu/concrete_insitu_d.dds",
+        "normalMap": "/assets/materials/tileable/concrete/concrete_insitu/concrete_insitu_n.dds",
+        "baseColorFactor": [
+          0.58,
+          0.57,
+          0.53,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "useAnisotropic": true,
+        "roughnessFactor": 0.9
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "groundmodelName": "CONCRETE"
+  },
+  "vilnius_quay_setts": {
+    "name": "vilnius_quay_setts",
+    "mapTo": "vilnius_quay_setts",
+    "class": "Material",
+    "persistentId": "vilnius-quay-vilnius_quay_setts",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/paving/t_italy_cobblestone/t_italy_cobblestone_d.color.dds",
+        "normalMap": "/assets/materials/tileable/paving/t_italy_cobblestone/t_italy_cobblestone_n.normal.dds",
+        "baseColorFactor": [
+          0.62,
+          0.62,
+          0.62,
+          1.0
+        ],
+        "metallicFactor": 0.0,
+        "useAnisotropic": true,
+        "roughnessFactor": 0.9
+      },
+      {},
+      {},
+      {}
+    ],
+    "translucentBlendOp": "None",
+    "groundmodelName": "COBBLESTONE"
+  }
+}

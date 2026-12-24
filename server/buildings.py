@@ -31,6 +31,7 @@ import osmyears
 import ships
 import staging
 import francehouses
+import vilniusmeasured
 
 FLOOR_M = 3.0               # m per storey (residential)
 GROUND_FLOOR_SHOP_M = 4.2   # m, a shop's ground floor
@@ -879,7 +880,8 @@ class Spec:
     """What is built for one footprint (decided by plan())."""
     __slots__ = ("ring", "floors", "floor_h", "height", "roof", "roof_mat", "facade", "band", "shop", "plain", "min_h", "wall", "door", "windows", "front", "steeple", "stoop",
                  "sign", "porch", "cls", "seed", "deck", "pitch", "portal", "gring", "ship", "fr_house", "across", "hi",
-                 "roof_h", "hf", "holes", "skel", "skel_cap", "tank", "street", "slope_dir", "ml", "eave", "pp", "vstyle")
+                 "roof_h", "hf", "holes", "skel", "skel_cap", "tank", "street", "slope_dir", "ml", "eave", "pp", "vstyle",
+                 "whole", "guess")    # (whole: a building part's building's outline; guess: a detected outline without a height)
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -5574,6 +5576,9 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
                 at["_year" if OSM_YEARS_ALL_ERAS else "_osm_year"] = int(row_years[i])
             if roofs is not None:
                 roofs.fill(at, e, n)
+            vm_ = vilniusmeasured.of(a["src_record"][i]) if a.get("src_record") is not None else None
+            if vm_ is not None:         # (Vilnius: a building the city's model has only a fragment of, as measured)
+                vilniusmeasured.fill(at, vm_)
             lm = landmarks.of(a["src_record"][i]) if a.get("src_record") is not None else None
             if lm is not None:          # a landmark (landmarks.py): its own model on its footprint, its parts left out
                 ring = clean_ring(np.stack([e - x0, n - y0], 1))
@@ -5590,6 +5595,8 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
                 continue                # a mapped area, not a building (the Golden Gate toll plaza's 0.01 m footprint
                                         # drew a slab with a rim round the booths, 2026-10-21)
             bparts = parts_of.get(str(key)) if key is not None else None
+            if vm_ is not None:
+                bparts = vilniusmeasured.parts(vm_, frame)
             nyc_group = None
             if not bparts and nyc_rows and i in nyc_rows and nycmassing.takes(a, i):
                 # (no parts of its own: New York's measured setbacks, a band per roof level, its bulkheads too; its
@@ -5659,6 +5666,7 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
                 masonry_c = parts_masonry_colour(parts_all, at)
                 steeple_k, steeple_rise = steeple_parts(bparts, at.get("height")) \
                     if str(at.get("class") or "").lower() in CHURCH_CLASSES else ((), None)
+                whole_ = np.stack([e - x0, n - y0], 1)
                 for pk, ppart in enumerate(bparts):
                     pring, hh = ppart[0], ppart[1]
                     pat = ppart[2] if len(ppart) > 2 else {}
@@ -5684,7 +5692,7 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
                     p_rcol = pat.get("roof_color") or at.get("roof_color")
                     attrs.append({"class": at["class"], "height": ph, "num_floors": None,
                                   "roof_shape": p_rshape,
-                                  "building_height": top, "_part_min": pmh, "_masonry_colour": masonry_c,
+                                  "building_height": top, "_whole": whole_, "_part_min": pmh, "_masonry_colour": masonry_c,
                                   "_facade_color_inherited": p_finh,
                                   "_steeple_part": (steeple_rise or True) if pk in steeple_k else False,
                                   "_year": at.get("_year"), "_osm_year": at.get("_osm_year"),
@@ -5711,7 +5719,7 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
                 # have their tower's, steeple_part; Codex review of a92a4828)
                 if sky_body_h is not None:      # (the skyline's body under its tall parts: sky_body)
                     at = dict(at, height=sky_body_h, roof_height=None, roof_shape="flat", _parts_drawn=True)
-                elif not (PARTS_COVER_ON and _outline_under_parts(at, bparts)
+                elif vm_ is not None or not (PARTS_COVER_ON and _outline_under_parts(at, bparts)
                           and parts_cover(np.stack([e, n], 1), [p[0] for p in bparts]) < PARTS_COVER_MIN):
                     continue
                 # (parts over too little of it: the outline too, as a building of its own: PARTS_COVER_MIN)
@@ -5812,7 +5820,8 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
                     fm_ = str(at.get("facade_material") or "").lower()
                     at = dict(at, bridge_part=on) if fm_ in STEEL_MATERIALS else dict(at, bridge_masonry=fm_)
                 if is_ml:
-                    at = dict(at, ml=True)          # (_ml_steep once its ground is known)
+                    # (_ml_steep once its ground is known; _guess: nothing says how high it is)
+                    at = dict(at, ml=True, _guess=not (float(at.get("height") or 0.0) > 0 or float(at.get("num_floors") or 0.0) > 0))
                 elif on is None and mh <= 0.5 and (ship_parts is not None or ships.is_ship(
                         ring, at, lambda: ships.on_water(ring.mean(0), water_xy))):     # (the water test asked last)
                     at = dict(at, ship=True, ship_parts=ship_parts)
@@ -5962,6 +5971,7 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
             spec.holes = at["_holes"]
         spec.portal = bool(at.get("portal"))
         spec.ml = bool(at.get("ml"))
+        spec.whole, spec.guess = at.get("_whole"), bool(at.get("_guess"))
         if not valid_ground:
             continue
         g = up_all[i0:i1].copy()
@@ -6240,13 +6250,31 @@ FAR_GEO = 1                 # the far geotiles' protocol (hello.farGeo, the mod'
 
 
 MAIN_STREET_CLASSES = {"primary", "secondary", "tertiary"}
-BACK_ROAD_CLASSES = {"service", "track", "path", "footway", "cycleway", "pedestrian", "steps", "alley"}
+BACK_ROAD_CLASSES = {"service", "track", "path", "footway", "cycleway", "pedestrian", "pedestrian_street", "steps", "alley"}
 MAIN_STREET_SETBACK_M = 7.0  # m from a main street's edge within which a front wall has a shopfront
 MAIN_STREET_SHOPS = 0.75     # the share of such buildings that do
 
 
 DRIVEWAY_W = 3.2            # m
 DRIVEWAY = {"m": "road_asphalt_2lane", "tl": 11.0, "p": 19}     # a road tile chunk's look (roads.LOOK)
+
+
+def invented_fences(frame, box, frontage_country):
+    """May doors() put made-up garden fences in this tile: not in France (frontages), not in Vilnius's Old Town and centre
+    (houses stand on the pavement there: one ran across Pilies g., whose pedestrian way is no road; round_qa_dec23)."""
+    if frontage_country == "FR":
+        return False
+    try:
+        import vilniuscity
+        import vilniusprops
+        x, y = [np.array(v, np.float64) for v in zip(*[(box[a], box[b]) for a in (0, 2) for b in (1, 3)])]
+        la, lo, _ = frame.enu_to_geodetic(x, y, np.zeros(4))
+        lo0, la0, lo1, la1 = vilniuscity.CITY_BOX
+        if vilniuscity.ON and la0 <= la[0] <= la1 and lo0 <= lo[0] <= lo1:
+            return all(vilniusprops.district(float(a), float(o)) == "soviet" for a, o in zip(la, lo))
+    except Exception:           # (as everywhere)
+        pass
+    return True
 
 
 def doors(items, lines, x0, y0, drives=None, infer_fences=True, bands=None):
@@ -7500,6 +7528,9 @@ def road_tile(
         items, custom = road_tile_items(
             frame, tx, ty, md, ground, cache_dir=cache_dir
         )
+    if os.environ.get("BNE_VILNIUS_LOD2_STATIC", "").strip() == "1":
+        import pastataibld      # (the machine-seen sheds and shadows among the city's own models: neither drawn nor solid)
+        items = pastataibld.drop_guesses(frame, items, x0, y0)
     if entries is None and radii is None:
         custom = _exclude_vilnius_custom(frame, custom)
         entries, radii, _boxes = custom_models(
@@ -7521,11 +7552,17 @@ def road_tile(
             # the static area was hidden while its collider and front door stayed: an invisible wall and a door
             # standing alone (Birutes g. by Vingis park). Only with the Pastatai_3D data at hand (else none drawn).
             try:
+                # (2026-12-23: draw_items already lacks what the chunks hold, by their own footprints; the raw data also
+                # has buildings that never got into a chunk, which uncovered_items would hide here)
+                known, keep = pastataibld._footprints() is not None, []
+                if known:
+                    keep = list(draw_items)
+                elif pastataibld._get_state():
+                    keep = list(pastataibld.uncovered_items(frame, tx, ty, draw_items) or [])
                 if pastataibld._get_state():
-                    keep = pastataibld.uncovered_items(frame, tx, ty, draw_items)
-                    keep = list(keep or []) + pastataibld.gen_items(frame, tx, ty, ground)   # (generated look)
-                    if keep:
-                        meshes = list(build_parts(keep, with_lod=True) or [])[:roads.BLD_PARTS_MAX]
+                    keep += pastataibld.gen_items(frame, tx, ty, ground)   # (generated look)
+                if keep:
+                    meshes = list(build_parts(keep, with_lod=True) or [])[:roads.BLD_PARTS_MAX]
             except Exception as ex:     # (never lose the tile over the extras)
                 import logging
                 logging.getLogger("earthd.buildings").debug("static tile uncovered OSM buildings %s,%s: %s", tx, ty, ex)
@@ -7558,8 +7595,9 @@ def road_tile(
                 meshes, bld_faces = facadebake.apply(
                     frame, x0, y0, meshes, out_dir, vfs_dir, tx, ty, cache_dir=os.path.dirname(out_dir)
                 )
+    import vilniusgates                 # (Vilnius: the driveable gates and the city tunnel stay open in the collision)
     bld = (
-        (meshes, collider_boxes(items, x0, y0), collision_mesh(items), bld_faces)
+        (meshes, collider_boxes(items, x0, y0), vilniusgates.cut_collider(frame, collision_mesh(items), x0, y0), bld_faces)
         if (meshes or items)
         else None
     )

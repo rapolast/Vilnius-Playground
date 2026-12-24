@@ -1,0 +1,655 @@
+{
+  "zone": "zverynas_zirmunai",
+  "chunks": [
+    {
+      "chunk": [
+        -6,
+        1
+      ],
+      "file": "vilnius_chunk_-6_1.dae",
+      "origin_m": [
+        -3000.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -6,
+        2
+      ],
+      "file": "vilnius_chunk_-6_2.dae",
+      "origin_m": [
+        -3000.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -6,
+        5
+      ],
+      "file": "vilnius_chunk_-6_5.dae",
+      "origin_m": [
+        -3000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -5,
+        0
+      ],
+      "file": "vilnius_chunk_-5_0.dae",
+      "origin_m": [
+        -2500.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -5,
+        1
+      ],
+      "file": "vilnius_chunk_-5_1.dae",
+      "origin_m": [
+        -2500.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -5,
+        2
+      ],
+      "file": "vilnius_chunk_-5_2.dae",
+      "origin_m": [
+        -2500.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -5,
+        3
+      ],
+      "file": "vilnius_chunk_-5_3.dae",
+      "origin_m": [
+        -2500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -5,
+        4
+      ],
+      "file": "vilnius_chunk_-5_4.dae",
+      "origin_m": [
+        -2500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -5,
+        5
+      ],
+      "file": "vilnius_chunk_-5_5.dae",
+      "origin_m": [
+        -2500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -4,
+        0
+      ],
+      "file": "vilnius_chunk_-4_0.dae",
+      "origin_m": [
+        -2000.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -4,
+        1
+      ],
+      "file": "vilnius_chunk_-4_1.dae",
+      "origin_m": [
+        -2000.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -4,
+        2
+      ],
+      "file": "vilnius_chunk_-4_2.dae",
+      "origin_m": [
+        -2000.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -4,
+        3
+      ],
+      "file": "vilnius_chunk_-4_3.dae",
+      "origin_m": [
+        -2000.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -4,
+        4
+      ],
+      "file": "vilnius_chunk_-4_4.dae",
+      "origin_m": [
+        -2000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -4,
+        5
+      ],
+      "file": "vilnius_chunk_-4_5.dae",
+      "origin_m": [
+        -2000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -3,
+        0
+      ],
+      "file": "vilnius_chunk_-3_0.dae",
+      "origin_m": [
+        -1500.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -3,
+        1
+      ],
+      "file": "vilnius_chunk_-3_1.dae",
+      "origin_m": [
+        -1500.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -3,
+        2
+      ],
+      "file": "vilnius_chunk_-3_2.dae",
+      "origin_m": [
+        -1500.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -3,
+        3
+      ],
+      "file": "vilnius_chunk_-3_3.dae",
+      "origin_m": [
+        -1500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -3,
+        4
+      ],
+      "file": "vilnius_chunk_-3_4.dae",
+      "origin_m": [
+        -1500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -3,
+        5
+      ],
+      "file": "vilnius_chunk_-3_5.dae",
+      "origin_m": [
+        -1500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "file": "vilnius_chunk_-2_0.dae",
+      "origin_m": [
+        -1000.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -2,
+        4
+      ],
+      "file": "vilnius_chunk_-2_4.dae",
+      "origin_m": [
+        -1000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -2,
+        5
+      ],
+      "file": "vilnius_chunk_-2_5.dae",
+      "origin_m": [
+        -1000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -2,
+        0
+      ],
+      "file": "vilnius_chunk250__-2_0.dae",
+      "origin_m": [
+        -500.0,
+        0.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -2,
+        1
+      ],
+      "file": "vilnius_chunk250__-2_1.dae",
+      "origin_m": [
+        -500.0,
+        250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -1,
+        1
+      ],
+      "file": "vilnius_chunk250__-1_1.dae",
+      "origin_m": [
+        -250.0,
+        250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -1,
+        4
+      ],
+      "file": "vilnius_chunk_-1_4.dae",
+      "origin_m": [
+        -500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        -1,
+        5
+      ],
+      "file": "vilnius_chunk_-1_5.dae",
+      "origin_m": [
+        -500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        0,
+        1
+      ],
+      "file": "vilnius_chunk250__0_1.dae",
+      "origin_m": [
+        0.0,
+        250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        1,
+        1
+      ],
+      "file": "vilnius_chunk250__1_1.dae",
+      "origin_m": [
+        250.0,
+        250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        0,
+        4
+      ],
+      "file": "vilnius_chunk_0_4.dae",
+      "origin_m": [
+        0.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        0,
+        5
+      ],
+      "file": "vilnius_chunk_0_5.dae",
+      "origin_m": [
+        0.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "file": "vilnius_chunk250__2_1.dae",
+      "origin_m": [
+        500.0,
+        250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "file": "vilnius_chunk250__3_1.dae",
+      "origin_m": [
+        750.0,
+        250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        1,
+        4
+      ],
+      "file": "vilnius_chunk_1_4.dae",
+      "origin_m": [
+        500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        1,
+        5
+      ],
+      "file": "vilnius_chunk_1_5.dae",
+      "origin_m": [
+        500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        4,
+        1
+      ],
+      "file": "vilnius_chunk250__4_1.dae",
+      "origin_m": [
+        1000.0,
+        250.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        5,
+        0
+      ],
+      "file": "vilnius_chunk250__5_0.dae",
+      "origin_m": [
+        1250.0,
+        0.0
+      ],
+      "chunk_size_m": 250.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        2,
+        1
+      ],
+      "file": "vilnius_chunk_2_1.dae",
+      "origin_m": [
+        1000.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        2,
+        2
+      ],
+      "file": "vilnius_chunk_2_2.dae",
+      "origin_m": [
+        1000.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        2,
+        3
+      ],
+      "file": "vilnius_chunk_2_3.dae",
+      "origin_m": [
+        1000.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        2,
+        4
+      ],
+      "file": "vilnius_chunk_2_4.dae",
+      "origin_m": [
+        1000.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        2,
+        5
+      ],
+      "file": "vilnius_chunk_2_5.dae",
+      "origin_m": [
+        1000.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        3,
+        0
+      ],
+      "file": "vilnius_chunk_3_0.dae",
+      "origin_m": [
+        1500.0,
+        0.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        3,
+        1
+      ],
+      "file": "vilnius_chunk_3_1.dae",
+      "origin_m": [
+        1500.0,
+        500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        3,
+        2
+      ],
+      "file": "vilnius_chunk_3_2.dae",
+      "origin_m": [
+        1500.0,
+        1000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        3,
+        3
+      ],
+      "file": "vilnius_chunk_3_3.dae",
+      "origin_m": [
+        1500.0,
+        1500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        3,
+        4
+      ],
+      "file": "vilnius_chunk_3_4.dae",
+      "origin_m": [
+        1500.0,
+        2000.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    },
+    {
+      "chunk": [
+        3,
+        5
+      ],
+      "file": "vilnius_chunk_3_5.dae",
+      "origin_m": [
+        1500.0,
+        2500.0
+      ],
+      "chunk_size_m": 500.0,
+      "zone": "zverynas_zirmunai"
+    }
+  ]
+}

@@ -6,3 +6,5 @@ setExtensionUnloadMode('beamngEarth_vilniushooks', 'manual')
 setExtensionUnloadMode('beamngEarth_vilniusqa', 'manual')
 -- Vilnius sky look (round 47): cooler sun/ambient, less haze inside Lithuania (vilniuslook.lua).
 setExtensionUnloadMode('beamngEarth_vilniuslook', 'manual')
+-- Driveable passthroughs (2026-12-22): cut building collision for the arches under Vilnius buildings (vilniuspassthroughs.lua).
+setExtensionUnloadMode('beamngEarth_vilniuspassthroughs', 'manual')

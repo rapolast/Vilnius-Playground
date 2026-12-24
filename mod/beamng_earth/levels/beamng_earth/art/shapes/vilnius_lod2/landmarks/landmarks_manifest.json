@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "materials": "landmarks/vilnius_landmark_models.materials.json",
+  "load_radius_m": 1500,
+  "landmarks": [
+    {
+      "id": "cup_building",
+      "file": "landmarks/cup_building.cdae",
+      "origin_m": [
+        -274.63,
+        706.52
+      ],
+      "size_m": 101.41,
+      "collide": true,
+      "version": 1
+    },
+    {
+      "id": "cup_garage",
+      "file": "landmarks/cup_garage.cdae",
+      "origin_m": [
+        -209.93,
+        654.89
+      ],
+      "size_m": 101.02,
+      "collide": true,
+      "version": 1
+    },
+    {
+      "id": "cup_site",
+      "file": "landmarks/cup_site.cdae",
+      "origin_m": [
+        -317.85,
+        639.89
+      ],
+      "size_m": 266.39,
+      "collide": true,
+      "version": 1
+    },
+    {
+      "id": "baltasis_tiltas",
+      "file": "landmarks/baltasis_tiltas.cdae",
+      "origin_m": [
+        -501.62,
+        577.12
+      ],
+      "size_m": 195.02,
+      "collide": true,
+      "version": 1
+    },
+    {
+      "id": "baltasis_park_skate",
+      "file": "landmarks/baltasis_park_skate.cdae",
+      "origin_m": [
+        -470.5,
+        423.68
+      ],
+      "size_m": 315.57,
+      "collide": true,
+      "version": 1
+    },
+    {
+      "id": "baltasis_park_courts",
+      "file": "landmarks/baltasis_park_courts.cdae",
+      "origin_m": [
+        -368.87,
+        568.75
+      ],
+      "size_m": 169.68,
+      "collide": true,
+      "version": 1
+    }
+  ]
+}

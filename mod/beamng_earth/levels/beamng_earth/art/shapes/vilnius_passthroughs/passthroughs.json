@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "dir": "/levels/beamng_earth/art/shapes/vilnius_passthroughs",
+ "made": "2026-12-22 18:34",
+ "tiles": {},
+ "note": "2026-12-23: the server cuts the gates itself (server/vilniusgates.py); no swaps needed"
+}

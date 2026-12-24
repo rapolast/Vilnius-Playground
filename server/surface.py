@@ -1244,6 +1244,93 @@ def _in_vilnius(lat, lon):
     return lo0 <= lo <= lo1 and la0 <= la <= la1
 
 
+# The Neris in Vilnius (Rapolas, 2026-12-22, round_neris_quay): the land cover's 10 m water pixels spill over the bank,
+# so 20 - 45 % of the first 10 m beside the river was bare mud. Mud beside the river (not in it) is grass, and the
+# modelled quay's paving and stairs (vilniuscity.riverbank) stand on the pavers layer: no grass grows through them.
+def paint_riverbank(idx, lat, lon):
+    """idx with the ground beside the Vilnius quay painted (a new array when anything changed). Never raises."""
+    try:
+        import vilniuscity
+        rb = vilniuscity.riverbank()
+        if rb is None:
+            return idx
+        la0, la1, lo0, lo1 = float(np.min(lat)), float(np.max(lat)), float(np.min(lon)), float(np.max(lon))
+        ky = 111320.0
+        kx = ky * float(np.cos(np.radians((la0 + la1) / 2)))
+        reach = rb["grass_reach_m"]
+
+        def near(ring, m):
+            return (ring[:, 0].max() >= lo0 - m / kx and ring[:, 0].min() <= lo1 + m / kx
+                    and ring[:, 1].max() >= la0 - m / ky and ring[:, 1].min() <= la1 + m / ky)
+        river = [r for r in rb["river"] if near(r, reach)]
+        paving = [r for r in rb["paving"] if near(r, 0.0)]
+        if not river and not paving:
+            return idx
+        h, w = idx.shape
+        to_px = grid_affine(lat, lon)
+
+        def mask(rings, grow=0):
+            im = Image.new("L", (w, h), 0)
+            draw = ImageDraw.Draw(im)
+            for ring in rings:
+                c, r = to_px(ring[:, 0], ring[:, 1])
+                pts = list(zip(np.asarray(c).tolist(), np.asarray(r).tolist()))
+                draw.polygon(pts, fill=255)
+                if grow:
+                    draw.line(pts + pts[:1], fill=255, width=grow, joint="curve")
+            return np.asarray(im) > 0
+        out = idx.copy()
+        if river and (idx == MUD).any():
+            c, r = to_px(np.array([lo0, lo0 + 100.0 / kx]), np.array([la0, la0]))
+            cell = 100.0 / max(float(np.hypot(c[1] - c[0], r[1] - r[0])), 1e-6)     # m per sample
+            band = mask(river, grow=2 * int(round(reach / cell)) + 1)
+            out[band & ~mask(river) & (idx == MUD)] = GRASS
+        if paving:
+            out[mask(paving)] = PAVERS
+        return out
+    except Exception as e:
+        log.warning("surface: the Neris bank: %s: %s", type(e).__name__, e)
+        return idx
+
+
+# Gediminas Hill (Rapolas, 2026-12-23, round_gediminas_hill): its slopes are steeper than ROCK_SLOPE_DEG but mown grass
+# with grey repair patches, its yard and old path cobbles (vilniuscity.hill, read from street panoramas and orthophotos).
+HILL_ORDER = (("grass", GRASS, True), ("loose", LOOSE, True), ("pavers", PAVERS, False), ("cobble", COBBLE, False),
+              ("lawn", GRASS, False))         # (True: only over natural ground, never over a street or a mapped path)
+HILL_NATURAL = (GRASS, DUSTY, ROCK, MUD, LAWN, DIRT, FOREST, DRYGRASS, CROP, SAND)
+
+
+def paint_hill(idx, lat, lon):
+    """idx with Gediminas Hill's ground painted (a new array when anything changed). Never raises."""
+    try:
+        import vilniuscity
+        zones = vilniuscity.hill()
+        if zones is None:
+            return idx
+        la0, la1, lo0, lo1 = float(np.min(lat)), float(np.max(lat)), float(np.min(lon)), float(np.max(lon))
+        out, to_px = idx, None
+        for kind, material, natural in HILL_ORDER:
+            rings = [r for r in zones[kind] if r[:, 0].max() >= lo0 and r[:, 0].min() <= lo1
+                     and r[:, 1].max() >= la0 and r[:, 1].min() <= la1]
+            if not rings:
+                continue
+            to_px = to_px or grid_affine(lat, lon)
+            im = Image.new("L", (idx.shape[1], idx.shape[0]), 0)
+            draw = ImageDraw.Draw(im)
+            for r in rings:
+                draw.polygon(list(zip(*(np.asarray(v).tolist() for v in to_px(r[:, 0], r[:, 1])))), fill=255)
+            here = np.asarray(im) > 0
+            if natural:
+                here &= np.isin(out, HILL_NATURAL)
+            if here.any():
+                out = idx.copy() if out is idx else out
+                out[here] = material
+        return out
+    except Exception as e:
+        log.warning("surface: Gediminas Hill: %s: %s", type(e).__name__, e)
+        return idx
+
+
 def _vilnius_lots(kind):
     def select(feats):
         cls = feats.attrs.get("class")
@@ -1830,6 +1917,25 @@ LAYER_CAP = 9
 LOOKALIKE = ((GOLF_GREEN, GOLF_FAIRWAY), (BRICK, COBBLE), (GOLF_FAIRWAY, LAWN), (GOLF_ROUGH, GRASS), (PAVERS, ASPHALT),
              (DRYGRASS, GRASS), (CROP, DIRT), (FOREST, GRASS))
 
+# Vilnius's centre lists 11 materials before the cap (its footways are pavers and red bike paths besides everything
+# above): the pair (PAVERS, ASPHALT) turned every paved path and Pilies g. to asphalt in 7 of 11 blocks (Rapolas,
+# 2026-12-23, round_qa_dec23). There the layers nobody misses go first: the river bed's mud lies under water, "rock" is
+# the grass slopes above the Neris and round the castle hill; the paving goes last.
+VILNIUS_LOOKALIKE = ((GOLF_GREEN, GOLF_FAIRWAY), (GOLF_FAIRWAY, LAWN), (GOLF_ROUGH, GRASS), (DRYGRASS, GRASS),
+                     (DUSTY, GRASS), (MUD, DIRT), (ROCK, GRASS), (CROP, DIRT), (FOREST, GRASS), (BRICK, COBBLE),
+                     (PAVERS, ASPHALT))
+
+
+def _lookalike():
+    """LOOKALIKE, or VILNIUS_LOOKALIKE in a server with Vilnius's walks on."""
+    try:
+        import vilniuscity
+        if vilniuscity.ON and vilniuscity.WALKS_ON and vilniuscity._load_walks() is not None:
+            return VILNIUS_LOOKALIKE
+    except Exception:
+        pass
+    return LOOKALIKE
+
 
 def core_radius(square):
     """FOLD_CORE_R_M in samples `square` m apart (at least 1)."""
@@ -1847,7 +1953,7 @@ def fold_policy(counts, painted, core, n, square, cap=LAYER_CAP):
 
 
 def _fold_rules(cap):
-    return len(MATERIALS), FOLD_FROM, LOOKALIKE, FOLD_SHARE, FOLD_CORE_M2, cap
+    return len(MATERIALS), FOLD_FROM, _lookalike(), FOLD_SHARE, FOLD_CORE_M2, cap
 
 
 def fold_layers(idx, land, square, stages=None):
@@ -2110,7 +2216,7 @@ class Surface:
         for sid, rings in self.frontage_pad_items(lat, lon):
             (grass if sid.startswith(FRONTAGE_GRASS_PREFIX) else hard).extend(rings)
         idx = paint_frontage_pads(idx, lat, lon, grass, GRASS)
-        return paint_frontage_pads(idx, lat, lon, hard)
+        return paint_hill(paint_riverbank(paint_frontage_pads(idx, lat, lon, hard), lat, lon), lat, lon)
 
     def fuel_pads(self, lat, lon, strict=False):
         """[(lat (k,), lon (k,))] of the kept pads within the points' bounding box (the painters'; never waits), and

@@ -102,6 +102,9 @@ def material_json(base_vfs):
             st.update(ex.get("stage", {}))
             if ex.get("map"):
                 st["baseColorMap"] = base_vfs + "/landmarks/" + ex["map"]
+    if "cup_cream" in out:                                 # the CUP shapes wear the game's own textures
+        import vilnius_cup_textures as cuptex
+        out.update(cuptex.materials([n for n in out if n.startswith("cup_")], out))
     return out
 
 
@@ -243,7 +246,7 @@ def _planar_uv(P):
 # Map line (Overture path "Baltasis tiltas", from OpenStreetMap): south end by A. Gostauto g., north end on the Upes g.
 # kerb; is_bridge over 0 .. 95 % of it.
 BT_A = (54.6924070, 25.2719720)     # south end (ENU -70.0, -72.2 from 54.69306, 25.27306)
-BT_B = (54.6940286, 25.2746267)     # north end, on Upes g. (+100.8, +107.1)
+BT_B = (54.6940286, 25.2746267)     # the map line's north end: the MIDDLE of Upes g. (the deck stops at end_s)
 BT = dict(
     deck_half=2.88,                 # walking surface half width (6.1 m over the fascia; railings on the edges)
     fascia_half=3.05,
@@ -251,8 +254,10 @@ BT = dict(
     girder_depth=1.6,              # deck top to girder bottom
     # deck top height (m, the chunks' / DTM heights) along the line: at grade at Gostauto (DTM 95.4), level over the
     # river (water 86.4: 11.0 m to the deck top) and the park (DTM ~93.1: the pavilions' ground floor under it),
-    # down the north ramp's embankment (DTM 97.3 at 200 m) to the Upes g. kerb (96.4)
-    profile=[(0.0, 95.40), (6.0, 95.55), (48.0, 97.80), (200.0, 97.80), (214.0, 97.70), (247.6, 96.50)],
+    # down the north ramp's embankment (DTM 97.3 at 200 m) to the edge of Upes g. (its asphalt starts at 243.3 to 243.7 m,
+    # 96.4; the deck used to run on to its centre line, 2026-12-23)
+    profile=[(0.0, 95.40), (6.0, 95.55), (48.0, 97.80), (200.0, 97.80), (214.0, 97.70), (243.2, 96.46)],
+    end_s=243.2,
     piers=[97.0, 160.0, 180.0],     # no pier in the river (one ~90 m span, Rapolas's photo): north bank, park
     abut_s=(0.0, 6.0),
     ramp_from=188.0,                # solid embankment ramp (white side walls) from here to the end
@@ -330,7 +335,7 @@ def ground_fn():
 
 def build_baltasis(ground=None):
     F = Frame(BT_A, BT_B)
-    L = F.length
+    L = min(F.length, BT["end_s"])
     vis, col = Mesh(), Mesh()
     dh, fh, gd = BT["deck_half"], BT["fascia_half"], BT["girder_depth"]
     step = 4.0
@@ -386,6 +391,11 @@ def build_baltasis(ground=None):
             z0, z1 = deck_z(a) + 0.012, deck_z(b) + 0.012
             vis.quad(F.p(a, t - 0.06, z0), F.p(b, t - 0.06, z1), F.p(b, t + 0.06, z1), F.p(a, t + 0.06, z0), "bt_line",
                      out=[0, 0, 1])
+    # the apron: the deck's end dips under the street's asphalt, so no gap and no step is left between the two
+    ze = deck_z(L)
+    for m in (vis, col):
+        m.quad(F.p(L, -dh, ze), F.p(L + 1.6, -dh, ze - 0.16), F.p(L + 1.6, dh, ze - 0.16), F.p(L, dh, ze), "bt_deck",
+               out=[0, 0, 1])
     # end caps of the deck box (south abutment face, north end)
     s0 = 0.0
     z0 = deck_z(s0)
@@ -874,6 +884,9 @@ def main(argv=None):
         if a.check:
             continue
         os.makedirs(outdir, exist_ok=True)
+        if mid.startswith("cup_"):
+            import vilnius_landmark_cup as cup
+            cup.finish_textures(mid, vis)
         data = encode_shape(vis, col)
         path = os.path.join(outdir, mid + ".cdae")
         with open(path + ".tmp", "wb") as f:
@@ -900,8 +913,14 @@ def main(argv=None):
         hide_in_chunks(lod2, bk, check=a.check)
     if not a.check and entries:
         base_vfs = "/levels/beamng_earth/art/shapes/vilnius_lod2"
-        with open(os.path.join(outdir, "vilnius_landmark_models.materials.json"), "w", encoding="utf-8") as f:
-            json.dump(material_json(base_vfs), f, indent=2)
+        mat_path = os.path.join(outdir, "vilnius_landmark_models.materials.json")
+        mats = {}
+        if os.path.isfile(mat_path):                            # (other scripts' surfaces stay: churches, Rotuse, tunnel)
+            with open(mat_path, encoding="utf-8") as f:
+                mats = json.load(f)
+        mats.update(material_json(base_vfs))
+        with open(mat_path, "w", encoding="utf-8") as f:
+            json.dump(mats, f, indent=2)
         write_png1(os.path.join(outdir, "white.png"))
         for fn, writer in TEXTURES.items():
             writer(os.path.join(outdir, fn))
@@ -935,6 +954,11 @@ def main(argv=None):
         with open(man_path, "w", encoding="utf-8") as f:
             json.dump({"version": VERSION, "materials": "landmarks/vilnius_landmark_models.materials.json",
                        "load_radius_m": 1500, "landmarks": merged}, f, indent=2)
+        if "cup_garage" in {e["id"] for e in entries}:          # (the hill cut out of the garage: lua vilniusholes.lua)
+            import vilnius_cup_garage
+            import vilnius_landmark_cup as cup
+            F = cup.CFrame()
+            vilnius_cup_garage.write_holes(os.path.join(man_dir, "terrain_holes.json"), lambda x, y: cup._ab_to_lonlat(F, x, y))
     return 0 if all_ok else 1
 
 

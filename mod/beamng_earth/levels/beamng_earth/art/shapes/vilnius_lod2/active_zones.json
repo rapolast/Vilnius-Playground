@@ -1,0 +1,24 @@
+{
+  "active_zones": [
+    "aplinkkelis_east",
+    "aplinkkelis_north",
+    "aplinkkelis_south",
+    "aplinkkelis_west",
+    "naujamiestis",
+    "old_town",
+    "snipiskes",
+    "uzupis_rasos",
+    "zverynas_zirmunai"
+  ],
+  "available_zones": [
+    "aplinkkelis_east",
+    "aplinkkelis_north",
+    "aplinkkelis_south",
+    "aplinkkelis_west",
+    "naujamiestis",
+    "old_town",
+    "snipiskes",
+    "uzupis_rasos",
+    "zverynas_zirmunai"
+  ]
+}

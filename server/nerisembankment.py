@@ -180,6 +180,36 @@ def _is_bridge_road(rl, idx: int) -> bool:
     return False
 
 
+def _drawn_elsewhere(rl, cls_arr) -> np.ndarray:
+    """Which of the layer's paths are not drawn here: the flights the modelled quay has (vilniuscity.riverbank). The
+    paths painted in the ground were left out too (2026-12-22): paint under the aerial photo is hard to see, and the
+    riverside paths seemed gone (Rapolas, 2026-12-23). They are drawn again, except on the quay (_quay_union)."""
+    skip = np.zeros(len(rl), dtype=bool)
+    try:
+        import vilniuscity
+        bank = vilniuscity.riverbank()
+        if bank is not None and bank["steps"]:
+            skip |= (np.asarray(cls_arr).astype(str) == "steps") & np.isin(vilniuscity._way_ids(rl), list(bank["steps"]))
+    except Exception:       # (no city data: every path as before)
+        return np.zeros(len(rl), dtype=bool)
+    return skip
+
+
+def _quay_union(frame, clip_box):
+    """The modelled quay's paving near clip_box (its own mesh is the path there), or None."""
+    try:
+        import vilniuscity
+        bank = vilniuscity.riverbank()
+        polys = []
+        for ring in (bank or {}).get("paving", ()):
+            p = Polygon(_ll_to_enu(frame, np.asarray(ring, np.float64)[:, :2])).buffer(0.3)
+            if p.intersects(clip_box):
+                polys.append(p)
+        return unary_union(polys) if polys else None
+    except Exception:
+        return None
+
+
 def tile_chunks(frame, tx, ty, cells, tile_box, elev, near_roads) -> list[dict]:
     """Emit ground-hugging embankment footway/cycleway/path/steps chunks for tiles near a river."""
     river = river_union_for_box(frame, cells, tile_box, margin_m=CORRIDOR_M, water_classes=RIVER_CLASSES)
@@ -223,6 +253,7 @@ def tile_chunks(frame, tx, ty, cells, tile_box, elev, near_roads) -> list[dict]:
         if cw_polys:
             cw_union = unary_union(cw_polys)
 
+    quay = _quay_union(frame, clip_box)
     out_chunks = []
     seen_keys = set()
     for cell in cells:
@@ -232,9 +263,10 @@ def tile_chunks(frame, tx, ty, cells, tile_box, elev, near_roads) -> list[dict]:
         if rl is None or not len(rl):
             continue
         cls_arr = rl.attrs.get("class", ())
+        elsewhere = _drawn_elsewhere(rl, cls_arr)
         for i in range(len(rl)):
             c = str(cls_arr[i] or "") if i < len(cls_arr) else ""
-            if c not in EMBANKMENT_CLASSES:
+            if c not in EMBANKMENT_CLASSES or elsewhere[i]:
                 continue
             is_br = _is_bridge_road(rl, i)
             for ll in _iter_part_coords(rl.parts(i)):
@@ -253,6 +285,8 @@ def tile_chunks(frame, tx, ty, cells, tile_box, elev, near_roads) -> list[dict]:
                     continue
                 # Clip against driveable carriageways so paths never overwrite lanes
                 geom = clipped.difference(cw_union) if cw_union is not None else clipped
+                if quay is not None and not geom.is_empty:
+                    geom = geom.difference(quay)
                 if geom.is_empty:
                     continue
                 pieces = [geom] if isinstance(geom, LineString) else [

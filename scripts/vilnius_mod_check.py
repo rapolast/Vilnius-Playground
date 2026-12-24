@@ -29,6 +29,7 @@ OWN_FILES = [
     LUA + ("vilniushooks.lua",),
     LUA + ("vilniusqa.lua",),
     LUA + ("vilniuslook.lua",),
+    LUA + ("vilniusholes.lua",),
     ("scripts", "beamng_earth_vilnius", "modScript.lua"),
 ]
 
@@ -53,8 +54,10 @@ LUA_MARKERS = [
     ("core.lua", "vilniustraffic').update", "Vilnius traffic amount/style (covered by vilniushooks)"),
     ("core.lua", "vilniusbus').onVehicleSpawned", "VVT bus/trolleybus skins (covered by vilniushooks)"),
     ("navgraph.lua", "vilniustraffic').adjustGroupParams", "Lithuanian car mix (covered by vilniushooks)"),
+    ("core.lua", "vilniusholes').noteAnchor", "the CUP garage's ground cut comes only after the first drive (covered by vilniushooks)"),
     ("core.lua", "setRebaseDistance", "the Rebase distance slider is not saved"),
     ("weather.lua", "function M.realWinterShown", "real snow/ice shows under a weather preset or Off"),
+    ("weather.lua", "function M.setFogChoice", "the menu's fog sliders snap back with a fixed view distance"),
     ("winter.lua", "function M.realWinter()", "real snow/ice grip + status bar under a weather preset or Off"),
     ("trees.lua", "-- Vilnius's advertising boards", "billboards (vilnius_sync_ads.py re-adds it at start)"),
 ]
